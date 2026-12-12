@@ -15,14 +15,13 @@
 //
 
 // Tests verify catalog projection, category filtering and stable ordering
-// against the registered agent and ingestion components.
+// against the registered ingestion components.
 package service
 
 import (
 	"sort"
 	"testing"
 
-	_ "ragflow/internal/agent/component" // registers agent components
 	"ragflow/internal/agent/runtime"
 	_ "ragflow/internal/ingestion/component"         // registers ingestion main components
 	_ "ragflow/internal/ingestion/component/chunker" // registers chunker variants
@@ -60,16 +59,6 @@ func TestComponentsService_List_FilterIngestion(t *testing.T) {
 	}
 	wantNames := runtime.DefaultRegistry.NamesByCategory(runtime.CategoryIngestion)
 	assertComponentNameSet(t, "ingestion", namesOf(got), wantNames)
-}
-
-func TestComponentsService_List_FilterAgent(t *testing.T) {
-	svc := NewComponentsService()
-	got, err := svc.List(runtime.CategoryAgent)
-	if err != nil {
-		t.Fatalf("List(Agent) returned error: %v", err)
-	}
-	wantNames := runtime.DefaultRegistry.NamesByCategory(runtime.CategoryAgent)
-	assertComponentNameSet(t, "agent", namesOf(got), wantNames)
 }
 
 func TestComponentsService_List_FilterIngestionAndShared(t *testing.T) {

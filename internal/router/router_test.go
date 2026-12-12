@@ -1,7 +1,6 @@
 package router
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +13,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/handler"
 	"ragflow/internal/server"
-	"ragflow/internal/service"
 )
 
 func TestMain(m *testing.M) {
@@ -204,93 +202,6 @@ func TestRouterSetupRegistersApplyDatasetParserConfigRoute(t *testing.T) {
 	}
 }
 
-func TestRouterSetupRegistersSearchbotMindMapRoute(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	engine := gin.New()
-	r := &Router{
-		authHandler:      handler.NewAuthHandler(),
-		searchBotHandler: handler.NewSearchBotHandler(nil, nil, nil, nil),
-	}
-	r.Setup(engine)
-
-	resp := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/searchbots/mindmap", nil)
-	engine.ServeHTTP(resp, req)
-
-	if resp.Code == http.StatusNotFound {
-		t.Fatalf("POST /api/v1/searchbots/mindmap returned 404; MindMap route is not registered")
-	}
-	var body struct {
-		Code common.ErrorCode `json:"code"`
-	}
-	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
-		t.Fatalf("failed to decode response body: %v", err)
-	}
-	if body.Code != common.CodeDataError {
-		t.Fatalf("status=%d body=%s; want beta auth middleware to handle registered MindMap route", resp.Code, resp.Body.String())
-	}
-}
-
-func TestRouterSetupRegistersChatbotInfoOnce(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	engine := gin.New()
-	r := &Router{
-		authHandler: handler.NewAuthHandler(),
-		botHandler:  handler.NewBotHandler(nil),
-	}
-	r.Setup(engine)
-
-	resp := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/chatbots/dialog-1/info", nil)
-	engine.ServeHTTP(resp, req)
-
-	if resp.Code == http.StatusNotFound {
-		t.Fatalf("GET /api/v1/chatbots/:dialog_id/info returned 404; ChatbotInfo route is not registered")
-	}
-	var body struct {
-		Code common.ErrorCode `json:"code"`
-	}
-	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
-		t.Fatalf("failed to decode response body: %v", err)
-	}
-	if body.Code != common.CodeDataError {
-		t.Fatalf("status=%d body=%s; want beta auth middleware to handle registered ChatbotInfo route", resp.Code, resp.Body.String())
-	}
-}
-
-func TestRouterSetupRegistersChatMindMapRoute(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	engine := gin.New()
-	r := &Router{
-		authHandler: handler.NewAuthHandler(),
-		chatHandler: handler.NewChatHandler(
-			service.NewChatService(),
-			service.NewUserService(),
-		),
-	}
-	r.Setup(engine)
-
-	resp := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/mindmap", nil)
-	engine.ServeHTTP(resp, req)
-
-	if resp.Code == http.StatusNotFound {
-		t.Fatalf("POST /api/v1/chat/mindmap returned 404; Chat MindMap route is not registered")
-	}
-	var body struct {
-		Code common.ErrorCode `json:"code"`
-	}
-	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
-		t.Fatalf("failed to decode response body: %v", err)
-	}
-	if body.Code != common.CodeUnauthorized {
-		t.Fatalf("status=%d body=%s; want auth middleware to handle registered Chat MindMap route", resp.Code, resp.Body.String())
-	}
-}
-
 // TestRouterSetupPipelinesRoutesRequireAuth asserts that the pipeline
 // catalog endpoints are mounted behind the strict AuthMiddleware (the
 // authorized group), not the public apiNoAuth group. Built-in templates
@@ -336,9 +247,6 @@ func TestRouterSetupRegistersMCPRouteWithStrictAuth(t *testing.T) {
 	}
 	r.Setup(engine)
 
-	// MCP tools act with the caller's full identity, so the route must sit
-	// behind AuthMiddleware. Behind BetaAuthMiddleware the beta token embedded
-	// in share links would be accepted and answer HTTP 200 with code 102 here.
 	resp := httptest.NewRecorder()
 	engine.ServeHTTP(resp, httptest.NewRequest(http.MethodPost, "/api/v1/mcp", strings.NewReader(`{}`)))
 	if resp.Code != http.StatusUnauthorized {
@@ -346,7 +254,7 @@ func TestRouterSetupRegistersMCPRouteWithStrictAuth(t *testing.T) {
 	}
 }
 
-func TestRouterSetupRegistersDocumentImageRoutesWithBetaAuth(t *testing.T) {
+func TestRouterSetupRegistersDocumentImageRoutesWithAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	engine := gin.New()
@@ -355,11 +263,6 @@ func TestRouterSetupRegistersDocumentImageRoutesWithBetaAuth(t *testing.T) {
 	}
 	r.Setup(engine)
 
-	// These routes must sit behind BetaAuthMiddleware so the beta token a
-	// shared chat carries (?auth=...) can fetch the images its answer cites,
-	// matching Python's login_required(auth_types=[AUTH_JWT, AUTH_API,
-	// AUTH_BETA]). Behind the strict AuthMiddleware they answer HTTP 401 for
-	// beta tokens and shared chats render broken images.
 	paths := []string{
 		"/api/v1/documents/doc-1/thumbnail",
 		"/api/v1/documents/doc-1/images/kb-1-img-1",
@@ -370,21 +273,8 @@ func TestRouterSetupRegistersDocumentImageRoutesWithBetaAuth(t *testing.T) {
 			resp := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			engine.ServeHTTP(resp, req)
-
-			if resp.Code == http.StatusNotFound {
-				t.Fatalf("GET %s returned 404; route is not registered", path)
-			}
-			if resp.Code == http.StatusUnauthorized {
-				t.Fatalf("GET %s returned 401; route is behind the strict auth middleware instead of the beta one", path)
-			}
-			var body struct {
-				Code common.ErrorCode `json:"code"`
-			}
-			if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
-				t.Fatalf("failed to decode response body: %v", err)
-			}
-			if body.Code != common.CodeDataError {
-				t.Fatalf("status=%d body=%s; want beta auth middleware to handle registered route", resp.Code, resp.Body.String())
+			if resp.Code != http.StatusUnauthorized {
+				t.Fatalf("GET %s: status=%d, want 401", path, resp.Code)
 			}
 		})
 	}

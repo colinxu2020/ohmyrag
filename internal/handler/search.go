@@ -17,11 +17,9 @@
 package handler
 
 import (
-	"context"
 	"net/http"
 
 	"ragflow/internal/common"
-	"ragflow/internal/permission"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -33,9 +31,6 @@ import (
 type SearchHandler struct {
 	searchService *service.SearchService
 	userService   *service.UserService
-	modelFactory  *service.ModelFactory
-	askService    *service.AskService
-	sseWriter     SSEWriter
 }
 
 // NewSearchHandler create search handler
@@ -43,14 +38,7 @@ func NewSearchHandler(searchService *service.SearchService, userService *service
 	return &SearchHandler{
 		searchService: searchService,
 		userService:   userService,
-		sseWriter:     &ginSSEWriter{},
 	}
-}
-
-// SetCompletionDependencies wires the streaming search completion runtime.
-func (h *SearchHandler) SetCompletionDependencies(modelFactory *service.ModelFactory, askService *service.AskService) {
-	h.modelFactory = modelFactory
-	h.askService = askService
 }
 
 func getOwnerIDs(c *gin.Context) []string {
@@ -370,91 +358,4 @@ func (h *SearchHandler) UpdateSearch(c *gin.Context) {
 
 	// Return success response
 	common.RespondSuccess(c, result, "success")
-}
-
-// Completion authorizes and prepares the search before committing an SSE response.
-func (h *SearchHandler) Completion(c *gin.Context) {
-	common.StartOperationLog(c, "request_search_answer")
-	defer common.FinishOperationLog(c)
-
-	var req service.SearchCompletionsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.RespondError(c, common.CodeArgumentError, "question is required: "+err.Error())
-		return
-	}
-
-	searchSvc := h.searchService
-	if searchSvc == nil {
-		searchSvc = service.NewSearchService()
-	}
-	ctx := c.Request.Context()
-	plan, code, err := searchSvc.PrepareCompletion(ctx, c.Param("search_id"), &req)
-	if err != nil {
-		if respondPermissionErrorIf(c, err, true) {
-			return
-		}
-		if code == common.CodeServerError {
-			jsonInternalError(c, err)
-			return
-		}
-		common.RespondError(c, code, err.Error())
-		return
-	}
-	if plan == nil {
-		common.RespondError(c, common.CodeServerError, "completion plan is nil")
-		return
-	}
-
-	clearResponseWriteDeadline(c)
-	c.Header("Content-Type", "text/event-stream; charset=utf-8")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
-
-	writer := h.sseWriter
-	if writer == nil {
-		writer = &ginSSEWriter{}
-	}
-	common.FinishOperationLog(c)
-	if plan.ModelID == "" {
-		writer.Write(c, sseError("chat model not configured"))
-		return
-	}
-	if h.askService == nil {
-		writer.Write(c, sseError("ask service not configured"))
-		return
-	}
-	if h.modelFactory == nil {
-		writer.Write(c, sseError("model factory not configured"))
-		return
-	}
-
-	ctx, cancel := context.WithCancel(c.Request.Context())
-	defer cancel()
-	ctx = permission.WithTenantID(ctx, plan.TenantID)
-	adapter := &service.TenantStreamAdapter{Factory: h.modelFactory, ModelID: plan.ModelID, TenantID: plan.TenantID}
-	c.Request = c.Request.WithContext(ctx)
-
-	hadError := false
-	for delta := range h.askService.StreamWithOptions(ctx, adapter, plan.Question, plan.DatasetIDs, plan.Options) {
-		var ok bool
-		switch delta.Kind {
-		case service.AskDeltaAnswer:
-			ok = writer.Write(c, sseAnswer(delta.Value, nil, false, "success"))
-		case service.AskDeltaMarker:
-			ok = writer.Write(c, sseMarker(delta.Value))
-		case service.AskDeltaError:
-			hadError = true
-			ok = writer.Write(c, sseError(delta.Value))
-		case service.AskDeltaFinal:
-			ok = writer.Write(c, sseAnswer(delta.Value, delta.Refs, true, delta.Message))
-		}
-		if !ok || ctx.Err() != nil {
-			cancel()
-			break
-		}
-	}
-	if !hadError && ctx.Err() == nil {
-		writer.Write(c, "data: {\"code\": 0, \"message\": \"success\", \"data\": true}\n\n")
-	}
 }

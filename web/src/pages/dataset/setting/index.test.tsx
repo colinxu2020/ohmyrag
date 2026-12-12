@@ -126,11 +126,7 @@ let mockDefinition: {
   dsl?: { components: object };
   loading: boolean;
 } = { loading: false };
-let mockVersionList: { data: { id: string }[]; loading: boolean } = {
-  data: [],
-  loading: false,
-};
-jest.mock('@/hooks/use-agent-request', () => ({
+jest.mock('@/hooks/use-pipeline-request', () => ({
   useFetchPipelineDslByPipelineId: () => mockDefinition,
 }));
 jest.mock('@/ee/hooks/use-pipeline-operator-private', () => ({
@@ -145,9 +141,6 @@ jest.mock('@/utils/pipeline-operator', () => ({
 }));
 jest.mock('./parser-config', () => ({
   normalizeParserConfigForComparison: (config: unknown) => config,
-}));
-jest.mock('@/hooks/use-pipeline-version-request', () => ({
-  useFetchPipelineVersionList: () => mockVersionList,
 }));
 jest.mock('./use-reveal-submit-errors', () => ({
   useRevealSubmitErrors: () => ({}),
@@ -189,7 +182,6 @@ beforeEach(() => {
   mockInitialValues.parse_type = 1;
   mockInitialValues.pipeline_id = '';
   mockInitialValues.pipeline_version_id = '';
-  mockVersionList = { data: [], loading: false };
   mockDefinition = { loading: false };
   mockSave.mockReset().mockResolvedValue({ code: 0 });
   mockApply.mockReset().mockResolvedValue(
@@ -306,18 +298,6 @@ it.each(['unchanged parser settings', 'empty dataset'])(
   },
 );
 
-it('prompts for a pipeline version change', async () => {
-  setup();
-  fireEvent.change(screen.getByLabelText('pipeline version'), {
-    target: { value: 'version-2' },
-  });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'knowledgeConfiguration.save' }),
-  );
-  await screen.findByRole('alertdialog');
-  expect(mockApply).not.toHaveBeenCalled();
-});
-
 it('keeps the dialog open after failure and retries without saving again', async () => {
   mockApply.mockResolvedValueOnce(
     response({ code: 409, message: 'Stop parsing first' }),
@@ -371,52 +351,4 @@ it('disables both choices while applying settings', async () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
   );
   expect(mockApply).toHaveBeenCalledTimes(1);
-});
-
-it('blocks a name-only submit until the latest custom version and definition have loaded', async () => {
-  mockInitialValues.parse_type = 2;
-  mockInitialValues.pipeline_id = 'custom';
-  mockVersionList = { data: [], loading: true };
-  const { rerender } = setup();
-  const refresh = () => rerender(<DatasetSetting />);
-  const save = screen.getByRole('button', {
-    name: 'knowledgeConfiguration.save',
-  });
-  const submitForm = () =>
-    act(async () => {
-      fireEvent.submit(save.closest('form')!);
-    });
-  fireEvent.change(screen.getByLabelText('name'), {
-    target: { value: 'Renamed' },
-  });
-  expect(save).toBeDisabled();
-  await submitForm();
-  expect(mockSave).not.toHaveBeenCalled();
-  mockVersionList = { data: [{ id: 'latest' }], loading: false };
-  mockDefinition = { loading: false };
-  refresh();
-  await submitForm();
-  expect(mockSave).not.toHaveBeenCalled();
-  mockDefinition = {
-    dsl: {
-      components: {
-        'Parser:One': { obj: { component_name: 'Parser', params: {} } },
-      },
-    },
-    loading: false,
-  };
-  refresh();
-  await waitFor(() => expect(save).toBeEnabled());
-  fireEvent.click(save);
-  await waitFor(() =>
-    expect(mockSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Renamed',
-        pipeline_version_id: 'latest',
-        parser_config: mockInitialValues.parser_config,
-      }),
-      mockParserConfigDefaults,
-    ),
-  );
-  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });

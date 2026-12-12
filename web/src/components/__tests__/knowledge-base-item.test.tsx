@@ -30,7 +30,7 @@ jest.mock('@/hooks/use-knowledge-request', () => ({
   useFetchDatasetsByIds: jest.fn(),
 }));
 
-jest.mock('@/pages/agent/hooks/use-get-begin-query', () => ({
+jest.mock('@/components/ingestion/hooks/use-get-begin-query', () => ({
   useBuildQueryVariableOptions: jest.fn(),
 }));
 

@@ -1,4 +1,4 @@
-import type { MetadataType } from '@/pages/dataset/components/metedata/constant';
+import type { MetadataType } from '@/components/dataset-metadata/constant';
 
 /**
  * The metadata modal mounts this slot with the same props in every build;

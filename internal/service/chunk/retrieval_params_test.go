@@ -75,12 +75,6 @@ func TestRetrievalTestResolvesSavedRerankerInSearchTenant(t *testing.T) {
 		t.Errorf("saved reranker returned %v, want rerank pagination error", err)
 	}
 
-	opts := service.BuildAskStreamOptions(app.ID, app.SearchConfig)
-	req.TenantRerankID = opts.TenantRerankID
-	if _, err := svc.RetrievalTest(ctx, req); err == nil || !strings.Contains(err.Error(), "Pagination is not supported when rerank_mdl is specified") {
-		t.Errorf("saved reranker forwarded by Ask returned %v, want rerank pagination error", err)
-	}
-
 	otherModel := "other-team-model"
 	req.TenantRerankID = &otherModel
 	if _, err := svc.RetrievalTest(ctx, req); err == nil || !strings.Contains(err.Error(), "can use only its owner's model configuration") {
@@ -92,10 +86,10 @@ func floatPtr(v float64) *float64 { return &v }
 
 func intPtr(v int) *int { return &v }
 
-// TestResolveSearchbotRetrievalParams_EndpointDefaults: no request value and
+// TestResolveRetrievalParams_EndpointDefaults: no request value and
 // no saved config leaves the endpoint defaults.
-func TestResolveSearchbotRetrievalParams_EndpointDefaults(t *testing.T) {
-	threshold, weight, topK := resolveSearchbotRetrievalParams(&service.RetrievalTestRequest{}, nil)
+func TestResolveRetrievalParams_EndpointDefaults(t *testing.T) {
+	threshold, weight, topK := resolveRetrievalParams(&service.RetrievalTestRequest{}, nil)
 	if threshold != 0.0 {
 		t.Errorf("similarityThreshold = %v, want 0.0", threshold)
 	}
@@ -107,9 +101,9 @@ func TestResolveSearchbotRetrievalParams_EndpointDefaults(t *testing.T) {
 	}
 }
 
-// TestResolveSearchbotRetrievalParams_RequestWins: a request value beats the
+// TestResolveRetrievalParams_RequestWins: a request value beats the
 // saved config and the endpoint default.
-func TestResolveSearchbotRetrievalParams_RequestWins(t *testing.T) {
+func TestResolveRetrievalParams_RequestWins(t *testing.T) {
 	req := &service.RetrievalTestRequest{
 		SimilarityThreshold:    floatPtr(0.5),
 		VectorSimilarityWeight: floatPtr(0.8),
@@ -120,7 +114,7 @@ func TestResolveSearchbotRetrievalParams_RequestWins(t *testing.T) {
 		"vector_similarity_weight": 0.9,
 		"top_k":                    50,
 	}
-	threshold, weight, topK := resolveSearchbotRetrievalParams(req, searchConfig)
+	threshold, weight, topK := resolveRetrievalParams(req, searchConfig)
 	if threshold != 0.5 {
 		t.Errorf("similarityThreshold = %v, want 0.5", threshold)
 	}
@@ -132,15 +126,15 @@ func TestResolveSearchbotRetrievalParams_RequestWins(t *testing.T) {
 	}
 }
 
-// TestResolveSearchbotRetrievalParams_SavedConfigFallback: an omitted request
+// TestResolveRetrievalParams_SavedConfigFallback: an omitted request
 // value falls back to the saved config.
-func TestResolveSearchbotRetrievalParams_SavedConfigFallback(t *testing.T) {
+func TestResolveRetrievalParams_SavedConfigFallback(t *testing.T) {
 	searchConfig := map[string]interface{}{
 		"similarity_threshold":     0.2,
 		"vector_similarity_weight": 0.7,
 		"top_k":                    200,
 	}
-	threshold, weight, topK := resolveSearchbotRetrievalParams(&service.RetrievalTestRequest{}, searchConfig)
+	threshold, weight, topK := resolveRetrievalParams(&service.RetrievalTestRequest{}, searchConfig)
 	if threshold != 0.2 {
 		t.Errorf("similarityThreshold = %v, want 0.2 from search_config", threshold)
 	}
@@ -152,20 +146,20 @@ func TestResolveSearchbotRetrievalParams_SavedConfigFallback(t *testing.T) {
 	}
 }
 
-// TestResolveSearchbotRetrievalParams_KeywordsWeightConfig: a config carrying
+// TestResolveRetrievalParams_KeywordsWeightConfig: a config carrying
 // only keywords_similarity_weight drives vector as 1 - keywords.
-func TestResolveSearchbotRetrievalParams_KeywordsWeightConfig(t *testing.T) {
+func TestResolveRetrievalParams_KeywordsWeightConfig(t *testing.T) {
 	searchConfig := map[string]interface{}{"keywords_similarity_weight": 0.7}
-	_, weight, _ := resolveSearchbotRetrievalParams(&service.RetrievalTestRequest{}, searchConfig)
+	_, weight, _ := resolveRetrievalParams(&service.RetrievalTestRequest{}, searchConfig)
 	if math.Abs(weight-0.3) > 1e-9 {
 		t.Errorf("vectorSimilarityWeight = %v, want 0.3 (1 - 0.7)", weight)
 	}
 }
 
-// TestResolveSearchbotRetrievalParams_ExplicitZeroWins: an explicit zero
+// TestResolveRetrievalParams_ExplicitZeroWins: an explicit zero
 // overrides the saved config — it is how a caller disables the threshold floor
 // or selects a zero vector weight. Only a nil pointer means "omitted".
-func TestResolveSearchbotRetrievalParams_ExplicitZeroWins(t *testing.T) {
+func TestResolveRetrievalParams_ExplicitZeroWins(t *testing.T) {
 	req := &service.RetrievalTestRequest{
 		SimilarityThreshold:    floatPtr(0),
 		VectorSimilarityWeight: floatPtr(0),
@@ -176,7 +170,7 @@ func TestResolveSearchbotRetrievalParams_ExplicitZeroWins(t *testing.T) {
 		"vector_similarity_weight": 0.6,
 		"top_k":                    300,
 	}
-	threshold, weight, topK := resolveSearchbotRetrievalParams(req, searchConfig)
+	threshold, weight, topK := resolveRetrievalParams(req, searchConfig)
 	if threshold != 0 {
 		t.Errorf("similarityThreshold = %v, want the explicit 0", threshold)
 	}
@@ -188,11 +182,11 @@ func TestResolveSearchbotRetrievalParams_ExplicitZeroWins(t *testing.T) {
 	}
 }
 
-// TestResolveSearchbotRetrievalParams_PartialConfig: fields the saved config
+// TestResolveRetrievalParams_PartialConfig: fields the saved config
 // omits keep their endpoint defaults.
-func TestResolveSearchbotRetrievalParams_PartialConfig(t *testing.T) {
+func TestResolveRetrievalParams_PartialConfig(t *testing.T) {
 	searchConfig := map[string]interface{}{"similarity_threshold": 0.4}
-	threshold, weight, topK := resolveSearchbotRetrievalParams(&service.RetrievalTestRequest{}, searchConfig)
+	threshold, weight, topK := resolveRetrievalParams(&service.RetrievalTestRequest{}, searchConfig)
 	if threshold != 0.4 {
 		t.Errorf("similarityThreshold = %v, want 0.4 from search_config", threshold)
 	}

@@ -16,7 +16,7 @@
 
 from pathlib import Path
 
-from ragflow_sdk import Chat, Chunk, DataSet, Document, RAGFlow, Session
+from ragflow_sdk import Chunk, DataSet, Document, RAGFlow
 from test.testcases.utils.file_utils import create_txt_file
 
 
@@ -37,31 +37,6 @@ def list_all_documents(dataset: DataSet, *, limit: int | None = None, page_size:
         page += 1
 
 
-def list_all_sessions(chat_assistant: Chat, *, limit: int | None = None, page_size: int = REST_API_MAX_PAGE_SIZE) -> list[Session]:
-    page_size = min(page_size, REST_API_MAX_PAGE_SIZE)
-    sessions: list[Session] = []
-    page = 1
-    while True:
-        batch = chat_assistant.list_sessions(page=page, page_size=page_size)
-        sessions.extend(batch)
-        if limit is not None and len(sessions) >= limit:
-            return sessions[:limit]
-        if len(batch) < page_size:
-            return sessions
-        page += 1
-
-
-def valid_chat_llm_id(client: RAGFlow) -> str:
-    # SDK tests use the tenant's configured chat model; this helper discovers test fixture state, not SDK behavior.
-    res = client.get("/users/me/models")
-    data = res.json()
-    if data.get("code") == 0:
-        llm_id = (data.get("data") or {}).get("llm_id")
-        if llm_id:
-            return llm_id
-    raise Exception("No valid chat llm_id is configured for the current tenant")
-
-
 # DATASET MANAGEMENT
 def batch_create_datasets(client: RAGFlow, num: int) -> list[DataSet]:
     return [client.create_dataset(name=f"dataset_{i}") for i in range(num)]
@@ -69,10 +44,6 @@ def batch_create_datasets(client: RAGFlow, num: int) -> list[DataSet]:
 
 def delete_all_datasets(client: RAGFlow, *, page_size: int = 100) -> None:
     client.delete_datasets(delete_all=True)
-
-
-def delete_all_chats(client: RAGFlow, *, page_size: int = 100) -> None:
-    client.delete_chats(delete_all=True)
 
 
 # FILE MANAGEMENT WITHIN DATASET
@@ -91,10 +62,6 @@ def delete_all_documents(dataset: DataSet, *, page_size: int = 100) -> None:
     dataset.delete_documents(delete_all=True)
 
 
-def delete_all_sessions(chat_assistant: Chat, *, page_size: int = 100) -> None:
-    chat_assistant.delete_sessions(delete_all=True)
-
-
 def delete_all_chunks(document: Document, *, page_size: int = 100) -> None:
     document.delete_chunks(delete_all=True)
 
@@ -102,13 +69,3 @@ def delete_all_chunks(document: Document, *, page_size: int = 100) -> None:
 # CHUNK MANAGEMENT WITHIN DATASET
 def batch_add_chunks(document: Document, num: int) -> list[Chunk]:
     return [document.add_chunk(content=f"chunk test {i}") for i in range(num)]
-
-
-# CHAT ASSISTANT MANAGEMENT
-def batch_create_chat_assistants(client: RAGFlow, num: int) -> list[Chat]:
-    return [client.create_chat(name=f"test_chat_assistant_{i}") for i in range(num)]
-
-
-# SESSION MANAGEMENT
-def batch_add_sessions_with_chat_assistant(chat_assistant: Chat, num) -> list[Session]:
-    return [chat_assistant.create_session(name=f"session_with_chat_assistant_{i}") for i in range(num)]

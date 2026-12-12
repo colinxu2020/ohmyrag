@@ -9,76 +9,15 @@ import { useChangeDocumentParser } from './use-change-document-parser';
 
 const mockSave = jest.fn().mockResolvedValue(0);
 const mockRun = jest.fn().mockResolvedValue(0);
-const mockDsl = {
-  components: Object.fromEntries(
-    ['File', 'Parser:parse', 'Compiler:compile'].map((id) => [
-      id,
-      { obj: { component_name: id.split(':')[0], params: {} } },
-    ]),
-  ),
-  graph: {
-    nodes: [
-      { id: 'File', data: { form: {} } },
-      {
-        id: 'Parser:parse',
-        data: {
-          form: { setups: [{ fileFormat: 'pdf', parse_method: 'deepdoc' }] },
-        },
-      },
-      {
-        id: 'Compiler:compile',
-        data: {
-          form: {
-            compilation_template_group_id: 'pipeline-template-group',
-            llm_id: 'pipeline-model',
-          },
-        },
-      },
-    ],
-    edges: [
-      { source: 'File', target: 'Parser:parse' },
-      { source: 'Parser:parse', target: 'Compiler:compile' },
-    ],
-  },
-};
 const mockBuiltinDsl =
   require('../../../../../internal/ingestion/pipeline/template/ingestion_pipeline_general.json').dsl;
-let mockCustomDsl = mockDsl;
-// Per-version DSLs for the mocked pipeline; versions not listed here fall
-// back to mockCustomDsl so existing single-version tests keep working.
-let mockCustomDslByVersion: Record<string, typeof mockDsl> = {};
-// Published versions of the mocked pipeline; a test can empty this to model a
-// pinned version that has been pruned since the document was saved.
-let mockVersions: { id: string; title: string; created_at: string }[] = [
-  { id: 'version-1', title: 'v1', created_at: '' },
-];
-
-jest.mock('@/hooks/use-agent-request', () => ({
-  useFetchPipelineDslByPipelineId: (
-    _id: string,
-    versionId: string | undefined,
-    isBuiltin: boolean,
-  ) => ({
-    dsl: isBuiltin
-      ? mockBuiltinDsl
-      : (mockCustomDslByVersion[versionId ?? ''] ?? mockCustomDsl),
+jest.mock('@/hooks/use-pipeline-request', () => ({
+  useFetchPipelineDslByPipelineId: () => ({
+    dsl: mockBuiltinDsl,
     loading: false,
   }),
   useFetchBuiltinPipelines: () => ({
     options: [{ label: 'General', value: 'general' }],
-    loading: false,
-  }),
-}));
-jest.mock('@/hooks/use-pipeline-version-request', () => ({
-  useFetchPipelineVersionList: () => ({ data: mockVersions, loading: false }),
-  useFetchPipelineVersionCatalog: () => ({
-    data: [
-      {
-        id: 'pipeline',
-        name: 'Pipeline',
-        versions: mockVersions.map((v) => ({ ...v, name: v.title })),
-      },
-    ],
     loading: false,
   }),
 }));
@@ -92,21 +31,10 @@ jest.mock('@/hooks/use-document-request', () => ({
 }));
 jest.mock('@/components/parser-tree-select', () => ({
   ParserTreeSelect: ({ onChange }: any) => {
-    // A pipeline-side choice always carries a concrete version id: only
-    // version leaves are selectable in the merged parser tree select.
-    const choosePipeline = () => onChange('pipeline', 'pipeline', 'version-1');
-    const choosePipelineV2 = () =>
-      onChange('pipeline', 'pipeline', 'version-2');
     const chooseBuiltin = () => onChange('builtin', 'general');
     const clearParser = () => onChange(null, '');
     return (
       <>
-        <button type="button" onClick={choosePipeline}>
-          Choose pipeline
-        </button>
-        <button type="button" onClick={choosePipelineV2}>
-          Choose pipeline v2
-        </button>
         <button type="button" onClick={chooseBuiltin}>
           Choose builtin
         </button>
@@ -123,8 +51,10 @@ jest.mock('@/components/pipeline-operator-tabs/pipeline-operator-form', () => {
   const { useForm } = require('react-hook-form');
   const {
     useFormChangeCallback,
-  } = require('@/pages/agent/hooks/use-form-change-callback');
-  const { FormWrapper } = require('@/pages/agent/form/components/form-wrapper');
+  } = require('@/components/ingestion/hooks/use-form-change-callback');
+  const {
+    FormWrapper,
+  } = require('@/components/ingestion/form/components/form-wrapper');
   return {
     __esModule: true,
     default: ({ node, onValuesChange }: any) => {
@@ -147,7 +77,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 function Harness({
-  builtin = false,
+  builtin = true,
   chunkCount = 0,
   versionId = '',
   ingestionStatus,
@@ -203,9 +133,6 @@ function Harness({
 beforeEach(() => {
   mockSave.mockReset().mockResolvedValue(0);
   mockRun.mockReset().mockResolvedValue(0);
-  mockCustomDsl = mockDsl;
-  mockCustomDslByVersion = {};
-  mockVersions = [{ id: 'version-1', title: 'v1', created_at: '' }];
 });
 
 // useChangeDocumentParser (and the dialog's data hooks) need a query client;
@@ -316,150 +243,4 @@ it('saves the built-in parser', async () => {
     screen.queryByText('knowledgeDetails.parserConfigReparseTip'),
   ).not.toBeInTheDocument();
   expect(mockRun).not.toHaveBeenCalled();
-});
-
-it('saves after switching from a built-in parser to a pipeline', async () => {
-  renderHarness({ builtin: true });
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Choose pipeline' }));
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-  expect(mockSave.mock.calls[0][0]).toEqual(
-    expect.objectContaining({
-      parserId: '',
-      pipelineId: 'pipeline',
-      pipelineVersionId: 'version-1',
-      parse_type: 2,
-    }),
-  );
-});
-
-it('saves a copy of the repository enriched built-in pipeline', async () => {
-  mockCustomDsl =
-    require('../../../../../internal/ingestion/pipeline/template/ingestion_pipeline_enriched.json').dsl;
-  renderHarness({ builtin: true });
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Choose pipeline' }));
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-  expect(mockSave.mock.calls[0][0].pipelineId).toBe('pipeline');
-});
-
-it('saves after switching from a pipeline back to a built-in parser', async () => {
-  renderHarness({});
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Choose builtin' }));
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-  expect(mockSave.mock.calls[0][0]).toEqual(
-    expect.objectContaining({
-      parserId: 'general',
-      pipelineId: '',
-      pipelineVersionId: '',
-      parse_type: 1,
-    }),
-  );
-});
-
-it('still rejects a pipeline selection without a pipeline ID', async () => {
-  renderHarness({ builtin: true });
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Choose pipeline' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Clear parser' }));
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  expect(await screen.findByText('common.pleaseSelect')).toBeInTheDocument();
-  expect(mockSave).not.toHaveBeenCalled();
-});
-
-it('resets parser_config to the new version defaults after a version switch', async () => {
-  mockVersions = [
-    { id: 'version-2', title: 'v2', created_at: '' },
-    { id: 'version-1', title: 'v1', created_at: '' },
-  ];
-  mockCustomDslByVersion = {
-    'version-1': mockDsl,
-    'version-2': {
-      components: {
-        File: mockDsl.components.File,
-        'Compiler:compile': mockDsl.components['Compiler:compile'],
-      },
-      graph: {
-        nodes: [
-          { id: 'File', data: { form: {} } },
-          {
-            id: 'Compiler:compile',
-            data: {
-              form: {
-                compilation_template_group_id: 'v2-template-group',
-                llm_id: 'v2-model',
-              },
-            },
-          },
-        ],
-        edges: [{ source: 'File', target: 'Compiler:compile' }],
-      },
-    },
-  };
-  renderHarness({ versionId: 'version-1' });
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Choose pipeline v2' }));
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-  expect(mockSave.mock.calls[0][0]).toEqual(
-    expect.objectContaining({
-      pipelineId: 'pipeline',
-      pipelineVersionId: 'version-2',
-      parserConfig: expect.objectContaining({
-        // The saved 'document-model' pin belongs to version-1; after the
-        // switch only version-2's DSL defaults remain.
-        'Compiler:compile': expect.objectContaining({
-          compilation_template_group_id: 'v2-template-group',
-          llm_id: 'v2-model',
-        }),
-      }),
-    }),
-  );
-});
-
-it('keeps the saved parser_config across the latest-version prefill', async () => {
-  // Unpinned document: the form opens with an empty version and the prefill
-  // adopts the latest one — the saved config must survive intact.
-  renderHarness({});
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-  expect(mockSave.mock.calls[0][0]).toEqual(
-    expect.objectContaining({
-      pipelineId: 'pipeline',
-      pipelineVersionId: 'version-1',
-      parserConfig: expect.objectContaining({
-        'Compiler:compile': expect.objectContaining({
-          llm_id: 'document-model',
-        }),
-      }),
-    }),
-  );
-});
-
-it('blocks saving when the pinned pipeline version no longer exists', async () => {
-  mockVersions = [];
-  renderHarness({ versionId: 'version-1' });
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-
-  // The missing verdict derives from the loaded parser tree, so the
-  // unavailable message shows as soon as the dialog opens, without waiting
-  // for a save attempt.
-  expect(
-    await screen.findByText(
-      'knowledgeConfiguration.parserOptionUnavailableMessage',
-    ),
-  ).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-  await waitFor(() =>
-    expect(
-      screen.getByText('knowledgeConfiguration.parserOptionUnavailableMessage'),
-    ).toBeInTheDocument(),
-  );
-  expect(mockSave).not.toHaveBeenCalled();
 });

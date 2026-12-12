@@ -23,17 +23,14 @@ import pytest
 import requests
 from test.testcases.test_sdk_api.common import (
     batch_add_chunks,
-    batch_create_chat_assistants,
     batch_create_datasets,
     bulk_upload_documents,
-    delete_all_chats,
     delete_all_chunks,
     delete_all_datasets,
-    delete_all_sessions,
 )
 from test.testcases.configs import HOST_ADDRESS, PASSWORD, VERSION
 from pytest import FixtureRequest
-from ragflow_sdk import Chat, Chunk, DataSet, Document, RAGFlow
+from ragflow_sdk import Chunk, DataSet, Document, RAGFlow
 from test.testcases.utils import wait_for
 from test.testcases.utils.file_utils import (
     create_docx_file,
@@ -164,19 +161,6 @@ def _prepare_ci_environment(folder_name):
             "RAGFLOW_SDK_RERANK_ID": RERANK,
             "RAGFLOW_SDK_CHAT_CONFIGURED": "1",
         }
-        if folder_name == "test_dataset_mangement":
-            template, _ = api.call("GET", "/pipelines/general")
-            pipeline, _ = api.call(
-                "POST",
-                "/agents",
-                {
-                    "title": "SDK CI ingestion",
-                    "canvas_category": "dataflow_canvas",
-                    "dsl": template["dsl"],
-                },
-            )
-            version, _ = api.call("POST", f"/agents/{pipeline['id']}/publish", {})
-            env.update(RAGFLOW_SDK_PIPELINE_ID=pipeline["id"], RAGFLOW_SDK_PIPELINE_VERSION_ID=version["id"])
         return env
     finally:
         api.close()
@@ -260,28 +244,6 @@ def clear_datasets(request: FixtureRequest, client: RAGFlow):
     request.addfinalizer(cleanup)
 
 
-@pytest.fixture(scope="function")
-def clear_chat_assistants(request: FixtureRequest, client: RAGFlow):
-    def cleanup():
-        delete_all_chats(client)
-
-    request.addfinalizer(cleanup)
-
-
-@pytest.fixture(scope="function")
-def clear_session_with_chat_assistants(request, add_chat_assistants):
-    def cleanup():
-        for chat_assistant in chat_assistants:
-            try:
-                delete_all_sessions(chat_assistant)
-            except Exception:
-                pass
-
-    request.addfinalizer(cleanup)
-
-    _, _, chat_assistants = add_chat_assistants
-
-
 @pytest.fixture(scope="class")
 def add_dataset(request: FixtureRequest, client: RAGFlow) -> DataSet:
     def cleanup():
@@ -322,19 +284,3 @@ def add_chunks(request: FixtureRequest, add_document: tuple[DataSet, Document]) 
     # issues/6487
     sleep(1)
     return dataset, document, chunks
-
-
-@pytest.fixture(scope="class")
-def add_chat_assistants(request, client, add_document) -> tuple[DataSet, Document, list[Chat]]:
-    def cleanup():
-        try:
-            delete_all_chats(client)
-        except Exception:
-            pass
-
-    request.addfinalizer(cleanup)
-
-    dataset, document = add_document
-    dataset.async_parse_documents([document.id])
-    condition(dataset)
-    return dataset, document, batch_create_chat_assistants(client, 5)

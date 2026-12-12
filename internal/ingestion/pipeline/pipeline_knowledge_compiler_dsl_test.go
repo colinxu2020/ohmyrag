@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"ragflow/internal/dao"
 	"testing"
 
@@ -58,7 +57,7 @@ func installStubResolvers(t *testing.T, groupToTemplates map[string][]string, te
 }
 
 // TestKnowledgeCompilerDSL_FixtureDecodesAndBindsParams loads the
-// frontend-authored pipeline DSL (agent/templates/compiler.json) and verifies
+// frontend-authored pipeline DSL (testdata/compiler.json) and verifies
 // it decodes through NewPipelineFromDSL and that the Compiler node's authored
 // parameters survive intact. The frontend emits the operator as "Compiler" (its
 // canvas label) and does NOT set a "variant" — the variant is derived at runtime
@@ -66,7 +65,7 @@ func installStubResolvers(t *testing.T, groupToTemplates map[string][]string, te
 // singular compilation_template_group_id (see the frontend
 // accordion-operators.tsx restriction and the pipeline.tsx default).
 func TestKnowledgeCompilerDSL_FixtureDecodesAndBindsParams(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(repoRootFromPipelineTest(t), "internal", "agent", "templates", "compiler.json"))
+	raw, err := os.ReadFile("testdata/compiler.json")
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
@@ -114,7 +113,7 @@ func TestKnowledgeCompilerDSL_FixtureDecodesAndBindsParams(t *testing.T) {
 // rather than compiling with no template config.
 func TestKnowledgeCompilerDSL_FrontendDSLDecodesAndConstructs(t *testing.T) {
 	ctx := t.Context()
-	raw, err := os.ReadFile(filepath.Join(repoRootFromPipelineTest(t), "internal", "agent", "templates", "compiler.json"))
+	raw, err := os.ReadFile("testdata/compiler.json")
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}

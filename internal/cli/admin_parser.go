@@ -3281,7 +3281,6 @@ commandLoop:
 }
 
 // LIST USER 'user@example.com' INGESTION TASKS;
-// LIST USER 'user@example.com' CHATS;
 // LIST USER 'user@example.com' SEARCHES;
 // LIST USER 'user@example.com' MODELS; // all added models
 // LIST USER 'user@example.com' FILES;
@@ -3303,11 +3302,6 @@ func (p *Parser) parseAdminListUserCommand() (*Command, error) {
 		return p.parseAdminListUserIngestionTasks(userName)
 	case TokenDatasets:
 		return p.parseAdminListUserDatasetsEE(userName)
-	case TokenAgents:
-		return p.parseAdminListUserAgentsEE(userName)
-	case TokenChats:
-		p.nextToken()
-		cmd = NewCommand("admin_list_user_chats")
 	case TokenSearches:
 		p.nextToken()
 		cmd = NewCommand("admin_list_user_searches")
@@ -3330,7 +3324,7 @@ func (p *Parser) parseAdminListUserCommand() (*Command, error) {
 	case TokenDefault:
 		return p.parseAdminListUserDefaultModels(userName)
 	default:
-		return nil, fmt.Errorf("expected INGESTION or DATASETS or AGENTS or CHATS or SEARCHES or MODELS or FILES or KEYS or LOGS after USER")
+		return nil, fmt.Errorf("expected INGESTION or DATASETS or SEARCHES or MODELS or FILES or KEYS or LOGS after USER")
 	}
 
 	// Semicolon is optional

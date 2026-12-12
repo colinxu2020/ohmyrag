@@ -316,7 +316,7 @@ func cleanupResource(t *testing.T, c *ServerTestConfig, family, id string) {
 	t.Cleanup(func() {
 		path := "/" + family + "/" + id
 		var body any
-		if family == "chats" || family == "datasets" {
+		if family == "datasets" {
 			path = "/" + family
 			body = apiObject{"ids": []string{id}}
 		}
@@ -332,10 +332,6 @@ func cleanupResource(t *testing.T, c *ServerTestConfig, family, id string) {
 		// A bulk-delete envelope can report partial failures. Prove absence rather
 		// than treating a general error code as evidence that cleanup succeeded.
 		switch family {
-		case "agents":
-			restCode(t, restCall(t, c, http.MethodGet, "/agents/"+id, nil, nil), 200, 103)
-		case "chats":
-			restCode(t, restCall(t, c, http.MethodGet, "/chats/"+id, nil, nil), 200, 404)
 		case "searches":
 			restCode(t, restCall(t, c, http.MethodGet, "/searches/"+id, nil, nil), 200, 404)
 		case "datasets":

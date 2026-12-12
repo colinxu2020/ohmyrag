@@ -12,7 +12,7 @@ jest.mock(
   { virtual: true },
 );
 
-jest.mock('@/components/api-service/chat-overview-modal/api-content', () => ({
+jest.mock('@/components/api-service/overview/api-content', () => ({
   __esModule: true,
   default: ({
     source,
@@ -29,7 +29,7 @@ jest.mock('@/components/api-service/chat-overview-modal/api-content', () => ({
   ),
 }));
 
-jest.mock('@/components/api-service/chat-api-key-modal', () => ({
+jest.mock('@/components/api-service/api-key-modal', () => ({
   __esModule: true,
   default: () => <div>API key modal</div>,
 }));

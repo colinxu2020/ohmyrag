@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router';
 import { useActiveNavigation } from './app-sidebar/navigation';
 
 // Page-level pill tabs for sidebar groups with sibling list pages
-// (Context: Dataset/Memory, Application: Chat/Search).
 export function NavGroupTabs() {
   const { t } = useTranslation();
   const navigate = useNavigate();

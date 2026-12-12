@@ -419,7 +419,7 @@ docker compose -f docker/docker-compose-base.yml --profile infinity up -d
 ```
 
 The OSS executable runs all services in one Go process. It migrates the database, starts Admin and initializes the
-superuser, waits for API readiness, then starts Ingestor, Syncer and Chatter.
+superuser, waits for API readiness, then starts Ingestor and Syncer.
 Services run as goroutines, sharing process-wide connections, model resources and
 tokenizers. They stop together on failure or shutdown.
 Admin defaults to port 9381 and API to 9380. `--port 9400` overrides the API port;
@@ -427,17 +427,8 @@ Admin defaults to port 9381 and API to 9380. `--port 9400` overrides the API por
 and environment values apply when `--port` is omitted.
 `bash build.sh --run` builds and starts this executable.
 
-Chatter executes Chat and Agent turns through the REST API at `api.host` /
-`api.http_port`, using the first tenant API key whose user can run the bound
-chat or agent. A wildcard API host resolves to loopback for these requests. Create an API
-key before adding a channel; if all keys are deleted, channel execution is rejected.
-Channel configuration reconciliation and runtime status still use the existing
-database and Kvrocks paths. Completion requests carry validated channel context so
-conversation history, channel labels, and Agent workflow refresh/resume survive
-the HTTP boundary.
-
 To run an individual service, select exactly one of `--admin`, `--api`,
-`--ingestor`, `--syncer` or `--chatter`. Run `./bin/ragflow_server --migrate`
+`--ingestor` or `--syncer`. Run `./bin/ragflow_server --migrate`
 before starting individual services; it applies database migrations and exits.
 The `--admin` mode also initializes the superuser. Standalone DeepDoc inference
 servers require the enterprise edition.
@@ -580,69 +571,6 @@ Answer: Based on the sequence of frames provided, the video is a demonstration o
 Time: 75.582520
 ```
 Note: Both image and video understanding support streaming and thinking modes as well.
-
-### 5.8. Chat completions
-
-```
-RAGFlow(api/default)> chat completion 'hello'
-Answer: Hello! How can I assist you today? 😊
-Time: 1.591929
-```
-
-```
-RAGFlow(api/default)> CHAT COMPLETIONS '<question>' chat_id '<chat_id>';
-```
-
-```
-RAGFlow(api/default)> CHAT COMPLETIONS 'Explain the theory' \
-                      chat_id '<chat_id>' \
-                      session '<session_id>' llm 'glm-4.5-flash@test@zhipu-ai' stream true;
-```
-
-```
-RAGFlow(api/default)> CHAT COMPLETIONS 'Continue' \
-                      system 'You are a helpful assistant.' \
-                      history 'user:What is RAG?;assistant:RAG stands for Retrieval-Augmented Generation...' \
-                      history_delimiter ';';
-```
-
-### 5.9. Chat with OpenAI compatible API
-
-```
-RAGFlow(api/default)> openai_chat '<chat_id>' 'Hello, how are you?';
-Answer: Hello! I'm just a virtual assistant, so I don't have feelings, but I'm here and ready to help you with anything you need. How can I assist you today? 😊
-Time: 8.487349
-```
-
-```
-RAGFlow(api/default)> openai_chat '<chat_id>' 'Great, now what about x^3?' \
-                      system 'You are a math tutor. Always explain step by step.' \
-                      history 'user:What is the derivative of x^2?;assistant:The derivative of x^2 is 2x.';
-```
-
-```
-RAGFlow(api/default)> openai_chat '<chat_id>' 'Hello, how are you?' temperature 0.7 max_tokens 100;
-```
-
-```
-RAGFlow(api/default)> openai_chat '<chat_id>' "what's in the doc?" stream true \
-                      extra_body '{"reference":true,"reference_metadata":{"include":true,"fields":["author","title"]}}';
-```
-
-```
-RAGFlow(api/default)> openai_chat '7b1d58f263ca11f18121ab54cc8673a7' 'Hello' \
-                      extra_body '{"metadata_condition":{"logic":"and","conditions":[{"key":"doc_type","operator":"is","value":"faq"}]}}';
-```
-
-```
-RAGFlow(api/default)> openai_chat '<chat_id>' 'Hello, how are you?' temp 100;
-CLI error: OPENAI_CHAT: unknown option "temp" (valid: model, system, history, delimiter, temperature, max_tokens, stream, top_p, frequency_penalty, presence_penalty, extra_body)
-```
-
-```
-RAGFlow(api/default)> openai_chat '<chat_id>' 'Hello, how are you?' extra_body '{"ref":true}';
-CLI error: OPENAI_CHAT extra_body: unknown field "ref" (valid: reference, reference_metadata, metadata_condition)
-```
 
 ### 5.10. Generate Embeddings
 ```

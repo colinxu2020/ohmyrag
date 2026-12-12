@@ -70,7 +70,7 @@ type documentServiceIface interface {
 	GetMetadataSummary(ctx context.Context, kbID string, docIDs []string) (map[string]interface{}, error)
 	GetDocumentMetadataByID(ctx context.Context, docID string) (map[string]interface{}, error)
 	GetDocumentMetadataByIDs(ctx context.Context, kbID string, docIDs []string) (map[string]map[string]interface{}, error)
-	GetDocumentArtifact(ctx context.Context, filename string) (*document.ArtifactResponse, error)
+
 	GetDocumentPreview(ctx context.Context, docID string) (*document.DocumentPreview, error)
 	UploadLocalDocuments(ctx context.Context, kb *entity.Knowledgebase, files []*multipart.FileHeader, parentPath string, parserConfigOverride map[string]interface{}, status string) ([]map[string]interface{}, []string)
 	UploadWebDocument(ctx context.Context, kb *entity.Knowledgebase, name, url string) (map[string]interface{}, common.ErrorCode, error)
@@ -260,38 +260,6 @@ func documentImageContentType(data []byte) string {
 	default:
 		return ""
 	}
-}
-
-func (h *DocumentHandler) GetDocumentArtifact(c *gin.Context) {
-	_, code, msg := GetUser(c)
-	if code != common.CodeSuccess {
-		common.RespondError(c, code, msg)
-		return
-	}
-	filename := c.Param("filename")
-	ctx := c.Request.Context()
-	artifact, err := h.documentService.GetDocumentArtifact(ctx, filename)
-	if err != nil {
-		switch {
-		case errors.Is(err, document.ErrArtifactInvalidFilename),
-			errors.Is(err, document.ErrArtifactInvalidFileType),
-			errors.Is(err, document.ErrArtifactNotFound):
-			common.RespondError(c, common.CodeDataError, err.Error())
-
-		default:
-			common.RespondError(c, common.CodeExceptionError, err.Error())
-		}
-		return
-	}
-
-	c.Header("Content-Type", artifact.ContentType)
-	if artifact.ForceAttachment {
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("Content-Disposition", "attachment")
-	} else {
-		c.Header("Content-Disposition", fmt.Sprintf(`inline; filename="%s"`, artifact.SafeFilename))
-	}
-	c.Data(http.StatusOK, artifact.ContentType, artifact.Data)
 }
 
 // GetDocumentPreview distinguishes missing and empty documents from backend failures

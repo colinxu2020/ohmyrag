@@ -18,19 +18,10 @@ import { EmptyType } from '@/components/empty/constant';
 import Empty from '@/components/empty/empty';
 import { FileIcon } from '@/components/icon-font';
 import { ImageWithPopover } from '@/components/image';
-import { SkeletonCard } from '@/components/skeleton-card';
 import { TopSelect } from '@/components/top-select';
-import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { IReference } from '@/interfaces/database/chat';
 import { useAutoResizeTextarea } from '@/hooks/use-auto-resize-textarea';
 import { cn } from '@/lib/utils';
-import { isEmpty } from 'lodash';
-import { ListTree, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import {
   Dispatch,
   SetStateAction,
@@ -42,11 +33,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ISearchAppDetailProps } from '../next-searches/hooks';
 import PdfDrawer from './document-preview-modal';
-import ExpandableContent from './expandable-content';
 import { ISearchReturnProps } from './hooks';
 import './index.less';
-import MarkdownContent from './markdown-content';
-import MindMapSheet from './mindmap-sheet';
 import { RAGFlowLogo } from './ragflow-logo';
 import RetrievalDocuments from './retrieval-documents';
 import { sanitizeChunkText } from '@/utils/dom-util';
@@ -55,28 +43,19 @@ import classNames from 'classnames';
 export default function SearchingView({
   setIsSearching,
   searchData,
-  handleClickRelatedQuestion,
   handleTestChunk,
   setSelectedDocumentIds,
-  answer,
-  sendingLoading,
-  relatedQuestions,
-  isFirstRender,
   selectedDocumentIds,
   isSearchStrEmpty,
   searchStr,
-  stopOutputMessage,
   visible,
   hideModal,
   documentId,
   selectedChunk,
   clickDocumentButton,
-  mindMapVisible,
-  hideMindMapModal,
-  showMindMapModal,
-  mindMapLoading,
-  mindMap,
   chunks,
+  documents,
+  loading: retrievalLoading,
   total,
   handleSearch,
   pageSize,
@@ -93,7 +72,6 @@ export default function SearchingView({
   }, [setIsSearching]);
 
   const [searchText, setSearchText] = useState<string>('');
-  const [retrievalLoading, setRetrievalLoading] = useState(false);
   const searchInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -134,7 +112,6 @@ export default function SearchingView({
                 onChange={(e) => {
                   setSearchText(e.target.value);
                 }}
-                disabled={sendingLoading}
                 onKeyDown={(e) => {
                   if (
                     e.key === 'Enter' &&
@@ -158,7 +135,7 @@ export default function SearchingView({
                     size={16}
                     onClick={() => {
                       setSearchText('');
-                      handleClickRelatedQuestion('');
+                      handleSearch('');
                     }}
                   />
                 )}
@@ -167,18 +144,10 @@ export default function SearchingView({
                   type="button"
                   className="flex size-9 items-center justify-center rounded-full bg-text-primary text-bg-base shadow transition-opacity hover:opacity-90"
                   onClick={() => {
-                    if (sendingLoading) {
-                      stopOutputMessage();
-                    } else {
-                      handleSearch(searchText);
-                    }
+                    handleSearch(searchText);
                   }}
                 >
-                  {sendingLoading ? (
-                    <div className="size-2 bg-bg-base"></div>
-                  ) : (
-                    <Search size={18} />
-                  )}
+                  <Search size={18} />
                 </button>
               </div>
             </div>
@@ -188,45 +157,15 @@ export default function SearchingView({
             className="w-full mt-5 overflow-auto scrollbar-thin "
             style={{ height: 'calc(100vh - 250px)' }}
           >
-            {searchData.search_config.summary && !isSearchStrEmpty && (
-              <>
-                <div className="flex justify-start items-start text-text-primary text-2xl">
-                  {t('search.AISummary')}
-                </div>
-                {isEmpty(answer) && sendingLoading ? (
-                  <SkeletonCard className=" mt-2" />
-                ) : (
-                  answer.answer && (
-                    <div className="border rounded-lg p-4 mt-3">
-                      <ExpandableContent maxHeight={208}>
-                        <MarkdownContent
-                          loading={sendingLoading}
-                          content={answer.answer}
-                          reference={answer.reference ?? ({} as IReference)}
-                          clickDocumentButton={clickDocumentButton}
-                        />
-                      </ExpandableContent>
-                    </div>
-                  )
-                )}
-                {answer.answer && !sendingLoading && (
-                  <div className="w-full border-b border-border-default/80 my-6"></div>
-                )}
-              </>
-            )}
             {/* retrieval documents */}
-            {!isSearchStrEmpty && !sendingLoading && (
+            {!isSearchStrEmpty && (
               <section className="flex justify-start items-center gap-4">
                 <div className="w-44 ">
                   <RetrievalDocuments
                     selectedDocumentIds={selectedDocumentIds}
                     setSelectedDocumentIds={setSelectedDocumentIds}
-                    onTesting={(vals: string[]) =>
-                      handleTestChunk(vals, 1, pageSize)
-                    }
-                    setLoading={(loading: boolean) => {
-                      setRetrievalLoading(loading);
-                    }}
+                    onTesting={handleTestChunk}
+                    documents={documents}
                   ></RetrievalDocuments>
                 </div>
                 <div className="w-44">
@@ -298,76 +237,17 @@ export default function SearchingView({
                   })}
                 </>
               )}
-              {relatedQuestions?.length > 0 &&
-                searchData.search_config.related_search && (
-                  <>
-                    <div className="w-full border-b border-border-default/80 mt-6"></div>
-
-                    <div className="mt-6 w-full overflow-hidden opacity-100 max-h-96">
-                      <p className="text-text-primary mb-2 text-xl">
-                        {t('search.relatedSearch')}
-                      </p>
-                      <div className="mt-2 flex flex-wrap justify-start gap-2">
-                        {relatedQuestions?.map((x, idx) => (
-                          <Button
-                            key={idx}
-                            variant="transparent"
-                            className="bg-bg-card text-text-secondary"
-                            onClick={handleClickRelatedQuestion(
-                              x,
-                              searchData.search_config.summary,
-                            )}
-                          >
-                            {x}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
             </div>
             {!isSearchStrEmpty &&
               !retrievalLoading &&
-              !answer.answer &&
-              !sendingLoading &&
               total <= 0 &&
-              chunks?.length <= 0 &&
-              relatedQuestions?.length <= 0 && (
+              chunks?.length <= 0 && (
                 <div className="h-2/5 flex items-center justify-center">
                   <Empty type={EmptyType.SearchData} iconWidth={80} />
                 </div>
               )}
           </div>
         </div>
-        {!mindMapVisible &&
-          !isFirstRender &&
-          !isSearchStrEmpty &&
-          !isEmpty(searchData.search_config.kb_ids) &&
-          searchData.search_config.query_mindmap && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  onClick={showMindMapModal}
-                  variant={'outline'}
-                  // className="absolute top-16 translate-y-2 right-10 z-30 rounded-full size-6"
-                  className=" translate-y-2 ml-2 mt-16 z-30 rounded-full size-6"
-                >
-                  <ListTree />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-fit">
-                {t('chunk.mind')}
-              </PopoverContent>
-            </Popover>
-          )}
-        {mindMapVisible && (
-          <MindMapSheet
-            visible={mindMapVisible}
-            hideModal={hideMindMapModal}
-            data={mindMap}
-            loading={mindMapLoading}
-          ></MindMapSheet>
-        )}
       </div>
 
       {visible && (

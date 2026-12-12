@@ -36,7 +36,7 @@ import { useMemo } from 'react';
 import { PaginatedTableLayout } from '@/components/paginated-table-layout';
 import { ResourceMetadata } from '@/components/resource-metadata';
 import { ReactNode } from 'react';
-import { ShowManageMetadataModalProps } from '../components/metedata/interface';
+import { ShowManageMetadataModalProps } from '@/components/dataset-metadata/interface';
 import { hasManagePermissionPermission } from '@/ee/utils/permission-util';
 import ProcessLogModal from '../process-log-modal';
 import { DocumentInfoSheet } from './document-info-sheet';

@@ -45,7 +45,6 @@ import (
 	"ragflow/internal/server"
 	apipkg "ragflow/internal/server/api"
 	"ragflow/internal/server/bootstrap"
-	chatterpkg "ragflow/internal/server/chatter"
 	"ragflow/internal/server/config"
 	"ragflow/internal/server/deepdoc"
 	deepdocpkg "ragflow/internal/server/deepdoc"
@@ -83,7 +82,7 @@ func parseArgsFrom(argv []string) (*bootstrap.ServerArgs, error) {
 	allowNewerDatabase := app.Flag("not-check-database", "Start against a newer metadata database").Hidden().Bool()
 	validateFlags := registerEEFlags(app, args)
 
-	modes := []string{"admin", "api", "ingestor", "syncer", "chatter", "migrate"}
+	modes := []string{"admin", "api", "ingestor", "syncer", "migrate"}
 	modeFlags := make([]*bool, len(modes))
 	for i, mode := range modes {
 		modeFlags[i] = app.Flag(mode, fmt.Sprintf("Enable %s mode", mode)).Bool()
@@ -157,7 +156,7 @@ func parseArgsFrom(argv []string) (*bootstrap.ServerArgs, error) {
 
 func printHelp(_ *bootstrap.ServerArgs) {
 	fmt.Fprintf(os.Stderr, "Usage: %s [OPTIONS]\n\n", os.Args[0])
-	fmt.Fprintln(os.Stderr, "RAGFlow Server - runs admin, API, ingestor, syncer and chatter in one process by default.")
+	fmt.Fprintln(os.Stderr, "RAGFlow Server - runs admin, API, ingestor and syncer in one process by default.")
 	fmt.Fprintln(os.Stderr, "Default startup runs database migrations and initializes the superuser automatically.")
 	fmt.Fprintln(os.Stderr, "Default ports: admin 9381, API 9380.")
 	fmt.Fprintln(os.Stderr)
@@ -166,7 +165,6 @@ func printHelp(_ *bootstrap.ServerArgs) {
 	fmt.Fprintln(os.Stderr, "  --api              \tRun only the API server")
 	fmt.Fprintln(os.Stderr, "  --ingestor         \tRun only the ingestion worker")
 	fmt.Fprintln(os.Stderr, "  --syncer           \tRun only the file syncer")
-	fmt.Fprintln(os.Stderr, "  --chatter          \tRun only the chat-channel service")
 	fmt.Fprintln(os.Stderr, "  --migrate          \tRun database migrations and exit")
 	fmt.Fprintln(os.Stderr, "Run --migrate before starting individual services.")
 	fmt.Fprintln(os.Stderr)
@@ -452,19 +450,19 @@ func runServer(ctx context.Context, _ context.CancelFunc, arguments *bootstrap.S
 	}()
 	defer cancel()
 
-	var services *bootstrap.AgentServices
+	var services *bootstrap.Services
 	if needTokenizer {
 		if err = deepdocpkg.RegisterNativeDeepDoc(arguments); err != nil {
 			return fmt.Errorf("register in-process DeepDoc backend: %w", err)
 		}
-		closeTokenizer, err := bootstrap.InitializeAgentTokenizer()
+		closeTokenizer, err := bootstrap.InitializeTokenizer()
 		if err != nil {
 			return err
 		}
 		defer closeTokenizer()
 		bootstrap.SetIngestLog(serverName)
 		defer common.SyncIngestLog()
-		services = bootstrap.NewAgentServices()
+		services = bootstrap.NewServices()
 	}
 	// Stop and join service work before closing any process-wide resource.
 	defer cancel()
@@ -479,14 +477,12 @@ func runServer(ctx context.Context, _ context.CancelFunc, arguments *bootstrap.S
 		return ingestor.Run(ctx, serverType, serverName, cancel, arguments, services)
 	case common.ServerTypeFileSyncer:
 		return syncer.Run(ctx, serverType, serverName, cancel, arguments)
-	case common.ServerTypeChatter:
-		return chatterpkg.Run(ctx, serverType, arguments)
 	default:
 		return fmt.Errorf("unsupported server mode %q", *arguments.Mode)
 	}
 }
 
-func standaloneRun(ctx context.Context, cancel context.CancelFunc, arguments *bootstrap.ServerArgs, services *bootstrap.AgentServices) error {
+func standaloneRun(ctx context.Context, cancel context.CancelFunc, arguments *bootstrap.ServerArgs, services *bootstrap.Services) error {
 	runCtx, failCause := context.WithCancelCause(ctx)
 	fail := func(err error) {
 		cancel()
@@ -496,7 +492,7 @@ func standaloneRun(ctx context.Context, cancel context.CancelFunc, arguments *bo
 
 	var wg sync.WaitGroup
 
-	for _, mode := range []string{"admin", "api", "ingestor", "syncer", "chatter"} {
+	for _, mode := range []string{"admin", "api", "ingestor", "syncer"} {
 		if runCtx.Err() != nil {
 			break
 		}
@@ -521,7 +517,7 @@ func standaloneRun(ctx context.Context, cancel context.CancelFunc, arguments *bo
 	return cause
 }
 
-func startStandaloneService(ctx context.Context, fail func(error), cancel context.CancelFunc, wg *sync.WaitGroup, arguments *bootstrap.ServerArgs, services *bootstrap.AgentServices, mode string) error {
+func startStandaloneService(ctx context.Context, fail func(error), cancel context.CancelFunc, wg *sync.WaitGroup, arguments *bootstrap.ServerArgs, services *bootstrap.Services, mode string) error {
 	serviceArgs := *arguments
 	serviceArgs.Mode = &mode
 	serviceArgs.InitSuperUser = mode == "admin"
@@ -557,8 +553,6 @@ func startStandaloneService(ctx context.Context, fail func(error), cancel contex
 			runErr = ingestor.Run(ctx, common.ServerTypeStandalone, "standalone_ingestor", cancel, &serviceArgs, services)
 		case "syncer":
 			runErr = syncer.Run(ctx, common.ServerTypeStandalone, "standalone_syncer", cancel, &serviceArgs)
-		case "chatter":
-			runErr = chatterpkg.Run(ctx, common.ServerTypeStandalone, &serviceArgs)
 		}
 		if runErr != nil {
 			if !(errors.Is(runErr, context.Canceled) && ctx.Err() != nil) {

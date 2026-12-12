@@ -40,7 +40,6 @@ const {
   listPipelines,
   getMeta,
   getMetaFieldTypes,
-  retrievalTestShare,
 } = api;
 
 const methods = {
@@ -75,10 +74,6 @@ const methods = {
   getMetaFieldTypes: {
     url: getMetaFieldTypes,
     method: 'get',
-  },
-  retrievalTestShare: {
-    url: retrievalTestShare,
-    method: 'post',
   },
   listPipelines: {
     url: listPipelines,
@@ -126,21 +121,6 @@ const mapRetrievalResponse = (response: any) => {
     };
   }
   return response;
-};
-
-const toLegacyMetadataFilter = (condition?: Record<string, any>) => {
-  if (!condition?.conditions?.length) {
-    return undefined;
-  }
-  return {
-    method: 'manual',
-    logic: condition.logic,
-    manual: condition.conditions.map((item: Record<string, any>) => ({
-      key: item.name,
-      op: item.comparison_operator,
-      value: item.value,
-    })),
-  };
 };
 
 const mapDocumentToLegacy = (doc: Record<string, any>) => ({
@@ -204,23 +184,11 @@ const chunkService = {
       highlight: rest.highlight,
       cross_languages: rest.cross_languages,
       meta_data_filter: rest.meta_data_filter,
-      chat_id: rest.chat_id,
       use_kg: rest.use_kg,
       include_knowledge_compilation: rest.include_knowledge_compilation,
     };
     const response = await request.post(api.retrievalTest, {
       data,
-    });
-    return mapRetrievalResponse(response);
-  },
-  retrievalTestShare: async (params: Record<string, any>) => {
-    const response = await baseKbService.retrievalTestShare({
-      ...params,
-      doc_ids: params.doc_ids ?? params.document_ids,
-      size: params.size ?? params.page_size,
-      meta_data_filter:
-        params.meta_data_filter ??
-        toLegacyMetadataFilter(params.metadata_condition),
     });
     return mapRetrievalResponse(response);
   },

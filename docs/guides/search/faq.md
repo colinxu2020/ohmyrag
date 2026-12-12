@@ -9,12 +9,6 @@ sidebar_custom_props:
 
 # FAQ
 
-**What are the main differences between Search and Chat?**
-
-Search is designed for knowledge retrieval. It retrieves and displays relevant content from selected Datasets based on the user's query, helping users quickly locate the information they need.
-
-Chat is designed for knowledge-based question answering. In addition to retrieving relevant knowledge, it uses an LLM to understand questions and generate answers. It also supports multi-turn conversations and capabilities such as Agentic Retrieval, making it suitable for scenarios that require information synthesis, reasoning, and natural-language responses.
-
 **Why can't I find content that already exists in the Dataset?**
 
 The relevant chunks may not meet the **Similarity threshold**, or the query may differ significantly from the wording in the source content. Try lowering the similarity threshold, adjusting the **Keyword similarity weight**, or using more specific keywords.

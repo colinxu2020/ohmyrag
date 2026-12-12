@@ -27,14 +27,14 @@ import {
   initialTitleChunkerValues,
   initialTokenChunkerValues,
   initialTokenizerValues,
-} from '@/pages/agent/constant/pipeline';
-import { buildCompilationFormSchema } from '@/pages/agent/form/compilation-form';
-import { FormSchema as ExtractorFormSchema } from '@/pages/agent/form/extractor-form';
-import { FormSchema as ParserFormSchema } from '@/pages/agent/form/parser-form';
-import { buildTableChunkerFormSchema } from '@/pages/agent/form/table-chunker-form';
-import { FormSchema as TitleChunkerFormSchema } from '@/pages/agent/form/title-chunker-form';
-import { FormSchema as TokenChunkerFormSchema } from '@/pages/agent/form/token-chunker-form';
-import { FormSchema as TokenizerFormSchema } from '@/pages/agent/form/tokenizer-form';
+} from '@/components/ingestion/constant/pipeline';
+import { buildCompilationFormSchema } from '@/components/ingestion/form/compilation-form';
+import { FormSchema as ExtractorFormSchema } from '@/components/ingestion/form/extractor-form';
+import { FormSchema as ParserFormSchema } from '@/components/ingestion/form/parser-form';
+import { buildTableChunkerFormSchema } from '@/components/ingestion/form/table-chunker-form';
+import { FormSchema as TitleChunkerFormSchema } from '@/components/ingestion/form/title-chunker-form';
+import { FormSchema as TokenChunkerFormSchema } from '@/components/ingestion/form/token-chunker-form';
+import { FormSchema as TokenizerFormSchema } from '@/components/ingestion/form/tokenizer-form';
 import { getOperatorType } from '@/utils/pipeline-operator';
 import type { TFunction } from 'i18next';
 import { z } from 'zod';

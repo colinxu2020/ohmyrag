@@ -97,29 +97,6 @@ describe('useNavigatePage', () => {
     expect(result.current.location.pathname).toBe('/datasets');
   });
 
-  it('navigates to agent explore with session parameters', () => {
-    const { result } = renderNavigatePage('/agents');
-
-    act(() => {
-      result.current.navigation.navigateToAgentExplore('canvas-1', {
-        sessionId: 'session 1',
-        isNew: true,
-      });
-    });
-
-    expect(result.current.location.pathname).toBe('/agent/canvas-1/explore');
-    expect(result.current.location.search).toBe(
-      '?sessionId=session+1&isNew=true',
-    );
-
-    act(() => {
-      result.current.navigation.navigateToAgentExplore('canvas-2');
-    });
-
-    expect(result.current.location.pathname).toBe('/agent/canvas-2/explore');
-    expect(result.current.location.search).toBe('');
-  });
-
   it('navigates to dataset pages and sections with state', () => {
     const { result } = renderNavigatePage('/datasets');
 
@@ -159,13 +136,6 @@ describe('useNavigatePage', () => {
 
   const DetailNavigationCases = [
     {
-      name: 'chat',
-      initialPath: '/chats',
-      expectedPath: '/chat/chat-1',
-      navigate: (navigation: ReturnType<typeof useNavigatePage>) =>
-        navigation.navigateToChat('chat-1')(),
-    },
-    {
       name: 'search',
       initialPath: '/searches',
       expectedPath: '/search/search-1',
@@ -180,29 +150,8 @@ describe('useNavigatePage', () => {
         navigation.navigateToMemory('memory-1')(),
     },
     {
-      name: 'workflow',
-      initialPath: '/agents?canvas_category=agent',
-      expectedPath: '/agent/agent-1',
-      navigate: (navigation: ReturnType<typeof useNavigatePage>) =>
-        navigation.navigateToAgent('agent-1')(),
-    },
-    {
-      name: 'pipeline',
-      initialPath: '/agents?canvas_category=dataflow_canvas',
-      expectedPath: '/agent/pipeline-1',
-      navigate: (navigation: ReturnType<typeof useNavigatePage>) =>
-        navigation.navigateToAgent('pipeline-1')(),
-    },
-    {
-      name: 'built-in pipeline',
-      initialPath: '/agents?canvas_category=dataflow_canvas',
-      expectedPath: '/pipeline/general',
-      navigate: (navigation: ReturnType<typeof useNavigatePage>) =>
-        navigation.navigateToBuiltinPipeline('general')(),
-    },
-    {
       name: 'compilation template',
-      initialPath: '/agents?canvas_category=compilation_template_group',
+      initialPath: '/compilation-templates',
       expectedPath: '/compilation-templates/edit-next/group-1',
       navigate: (navigation: ReturnType<typeof useNavigatePage>) =>
         navigation.navigateToCompilationEditor('group-1'),
@@ -267,12 +216,12 @@ describe('useNavigatePage', () => {
     const { result } = renderNavigatePage('/');
 
     act(() => {
-      result.current.navigation.navigateToApplicationList(AppRoutes.Chats, {
+      result.current.navigation.navigateToApplicationList(AppRoutes.Searches, {
         isCreate: true,
       })();
     });
 
-    expect(result.current.location.pathname).toBe('/chats');
+    expect(result.current.location.pathname).toBe('/searches');
     expect(result.current.location.search).toBe('?isCreate=true');
 
     act(() => {
@@ -280,28 +229,6 @@ describe('useNavigatePage', () => {
     });
 
     expect(result.current.location.pathname).toBe('/searches');
-    expect(result.current.location.search).toBe('');
-  });
-
-  it('restores the compilation tab only when returning to agents', () => {
-    const { result } = renderNavigatePage(
-      '/compilation-templates/edit-next/group-1?source=agents',
-    );
-
-    act(() => {
-      result.current.navigation.navigateToAgentsFromCompilation('agents')();
-    });
-
-    expect(result.current.location.pathname).toBe('/agents');
-    expect(result.current.location.search).toBe(
-      '?canvas_category=compilation_template_group',
-    );
-
-    act(() => {
-      result.current.navigation.navigateToAgentsFromCompilation('settings')();
-    });
-
-    expect(result.current.location.pathname).toBe('/agents');
     expect(result.current.location.search).toBe('');
   });
 

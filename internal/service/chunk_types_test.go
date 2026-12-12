@@ -115,50 +115,6 @@ func TestNewSourcedChunks_EmptyStringSkipped(t *testing.T) {
 	}
 }
 
-func TestChunksFormat_Empty(t *testing.T) {
-	if got := ChunksFormat(nil); len(got) != 0 {
-		t.Errorf("expected empty for nil, got %d", len(got))
-	}
-	if got := ChunksFormat([]SourcedChunk{}); len(got) != 0 {
-		t.Errorf("expected empty for empty slice, got %d", len(got))
-	}
-}
-
-func TestChunksFormat_FieldMapping(t *testing.T) {
-	ck := SourcedChunk{
-		ID:               "abc",
-		Content:          "hello world",
-		DocID:            "doc1",
-		DocName:          "My Doc",
-		DatasetID:        "kb1",
-		ImageID:          "img1",
-		Positions:        "1-10",
-		URL:              "http://x.com",
-		Similarity:       0.95,
-		VectorSimilarity: 0.87,
-		TermSimilarity:   0.03,
-		DocType:          "pdf",
-		DocumentMetadata: map[string]interface{}{"author": "test"},
-	}
-	result := ChunksFormat([]SourcedChunk{ck})
-	if len(result) != 1 {
-		t.Fatalf("expected 1, got %d", len(result))
-	}
-	r := result[0]
-	if r["id"] != "abc" {
-		t.Errorf("id = %v", r["id"])
-	}
-	if r["content"] != "hello world" {
-		t.Errorf("content = %v", r["content"])
-	}
-	if r["document_name"] != "My Doc" {
-		t.Errorf("document_name = %v", r["document_name"])
-	}
-	if r["row_id"] != "abc" {
-		t.Errorf("row_id = %v", r["row_id"])
-	}
-}
-
 func TestGetMap_NilAndMissing(t *testing.T) {
 	if getMap(nil, "x") != nil {
 		t.Error("nil map should return nil")
@@ -219,39 +175,6 @@ func TestSourcedChunk_ZeroValue(t *testing.T) {
 	}
 	if ck.DocumentMetadata != nil {
 		t.Error("zero SourcedChunk should have nil DocumentMetadata")
-	}
-}
-
-func TestNewSourcedChunks_RoundTrip(t *testing.T) {
-	original := []SourcedChunk{{
-		ID:               "id1",
-		Content:          "content1",
-		DocID:            "doc1",
-		DocName:          "doc name",
-		DatasetID:        "kb1",
-		ImageID:          "img1",
-		Positions:        "1-5",
-		URL:              "http://x",
-		Similarity:       0.9,
-		VectorSimilarity: 0.8,
-		TermSimilarity:   0.1,
-		DocType:          "pdf",
-		DocumentMetadata: map[string]interface{}{"k": "v"},
-	}}
-	formatted := ChunksFormat(original)
-	roundTripped := NewSourcedChunks(formatted)
-	if len(roundTripped) != len(original) {
-		t.Fatalf("round trip length mismatch: %d vs %d", len(roundTripped), len(original))
-	}
-	r := roundTripped[0]
-	if r.ID != original[0].ID {
-		t.Error("ID mismatch after round trip")
-	}
-	if r.Content != original[0].Content {
-		t.Error("Content mismatch after round trip")
-	}
-	if r.DocName != original[0].DocName {
-		t.Error("DocName mismatch after round trip")
 	}
 }
 

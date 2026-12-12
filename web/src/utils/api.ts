@@ -174,19 +174,8 @@ const apiEndpoints = {
   boxWebAuthStart: () => `${restAPIv1}/connectors/box/oauth/web/start`,
   boxWebAuthResult: () => `${restAPIv1}/connectors/box/oauth/web/result`,
 
-  // chat channel
-  chatChannelSet: `${restAPIv1}/chat-channels`,
-  chatChannelList: `${restAPIv1}/chat-channels`,
-  chatChannelDetail: (id: string) => `${restAPIv1}/chat-channels/${id}`,
-  chatChannelUpdate: (id: string) => `${restAPIv1}/chat-channels/${id}`,
-  chatChannelDel: (id: string) => `${restAPIv1}/chat-channels/${id}`,
-  chatChannelRuntime: (id: string) =>
-    `${restAPIv1}/chat-channels/${id}/runtime`,
-
   // plugin
   llmTools: `${restAPIv1}/plugin/tools`,
-
-  chatsTranscriptions: `${restAPIv1}/chat/audio/transcription`,
 
   recentApps: `${restAPIv1}/recent-apps`,
 
@@ -331,37 +320,6 @@ const apiEndpoints = {
   getDatasetFilter: (datasetId: string) =>
     `${restAPIv1}/datasets/${datasetId}/documents?type=filter`,
 
-  // chat
-  createChat: `${restAPIv1}/chats`,
-  listChats: `${restAPIv1}/chats`,
-  getChat: (chatId: string) => `${restAPIv1}/chats/${chatId}`,
-  getAgenticRagConfig: (chatId: string) =>
-    `${restAPIv1}/chats/${chatId}/agentic-rag`,
-  updateChat: (chatId: string) => `${restAPIv1}/chats/${chatId}`,
-  patchChat: (chatId: string) => `${restAPIv1}/chats/${chatId}`,
-  deleteChat: (chatId: string) => `${restAPIv1}/chats/${chatId}`,
-  bulkDeleteChats: `${restAPIv1}/chats`,
-  createSession: (chatId: string) => `${restAPIv1}/chats/${chatId}/sessions`,
-  listSessions: (chatId: string) => `${restAPIv1}/chats/${chatId}/sessions`,
-  getSession: (chatId: string, sessionId: string) =>
-    `${restAPIv1}/chats/${chatId}/sessions/${sessionId}`,
-  updateSession: (chatId: string, sessionId: string) =>
-    `${restAPIv1}/chats/${chatId}/sessions/${sessionId}`,
-  removeSessions: (chatId: string) => `${restAPIv1}/chats/${chatId}/sessions`,
-  deleteMessage: (chatId: string, sessionId: string, msgId: string) =>
-    `${restAPIv1}/chats/${chatId}/sessions/${sessionId}/messages/${msgId}`,
-  thumbup: (chatId: string, sessionId: string, msgId: string) =>
-    `${restAPIv1}/chats/${chatId}/sessions/${sessionId}/messages/${msgId}/feedback`,
-  completionUrl: `${restAPIv1}/chat/completions`,
-  chatsTts: `${restAPIv1}/chat/audio/speech`,
-  searchCompletion: (searchId: string) =>
-    `${restAPIv1}/searches/${searchId}/completions`,
-  chatsMindmap: `${restAPIv1}/chat/mindmap`,
-  chatsRelatedQuestions: `${restAPIv1}/chat/recommendation`,
-
-  // next chat
-  fetchExternalChatInfo: (id: string) => `${restAPIv1}/chatbots/${id}/info`,
-
   // file manager
   listFile: `${restAPIv1}/files`,
   uploadFile: `${restAPIv1}/files`,
@@ -380,80 +338,6 @@ const apiEndpoints = {
   getSystemConfig: `${restAPIv1}/system/config`,
   setLangfuseConfig: `${restAPIv1}/langfuse/api-key`,
 
-  // flow
-  listAgentTemplate: `${restAPIv1}/agents/templates`,
-  listAgents: `${restAPIv1}/agents`,
-  listAgentVersions: `${restAPIv1}/agents/versions`,
-  listAgentTags: `${restAPIv1}/agents/tags`,
-  updateAgentTags: (agentId: string) => `${restAPIv1}/agents/${agentId}/tags`,
-  createAgent: `${restAPIv1}/agents`,
-  updateAgent: (agentId: string) => `${restAPIv1}/agents/${agentId}`,
-  deleteAgent: (agentId: string) => `${restAPIv1}/agents/${agentId}`,
-  agentChatCompletion: `${restAPIv1}/agents/chat/completions`,
-  resetAgent: (agentId: string) => `${restAPIv1}/agents/${agentId}/reset`,
-  testDbConnect: `${restAPIv1}/agents/test-db-connection`,
-  getInputElements: `${webAPI}/canvas/input_elements`,
-  debug: (agentId: string, componentId: string) =>
-    `${restAPIv1}/agents/${agentId}/components/${componentId}/debug`,
-  trace: (agentId: string, messageId: string) =>
-    `${restAPIv1}/agents/${agentId}/logs/${messageId}`,
-  sharedTrace: (sharedId: string, messageId: string) =>
-    `${restAPIv1}/agentbots/${sharedId}/logs/${messageId}`,
-  cancelCanvas: (taskId: string) => `${restAPIv1}/tasks/${taskId}/cancel`,
-  // agent
-  inputForm: (agentId: string, componentId: string) =>
-    `${restAPIv1}/agents/${agentId}/components/${componentId}/input-form`,
-  fetchVersionList: (id: string) => `${restAPIv1}/agents/${id}/versions`,
-  fetchVersion: (agentId: string, versionId: string) =>
-    `${restAPIv1}/agents/${agentId}/versions/${versionId}`,
-  deleteVersion: (agentId: string, versionId: string) =>
-    `${restAPIv1}/agents/${agentId}/versions/${versionId}`,
-  updateVersion: (agentId: string, versionId: string) =>
-    `${restAPIv1}/agents/${agentId}/versions/${versionId}`,
-  applyVersion: (agentId: string, versionId: string) =>
-    `${restAPIv1}/agents/${agentId}/versions/${versionId}/apply`,
-  getAgent: (id: string) => `${restAPIv1}/agents/${id}`,
-  uploadAgentFile: (id?: string) => `${restAPIv1}/agents/${id}/upload`,
-  createAgentSession: (agentId: string) =>
-    `${restAPIv1}/agents/${agentId}/sessions`,
-  fetchAgentLogs: (canvasId: string) => `${webAPI}/canvas/${canvasId}/sessions`,
-  fetchAgentSessions: (agentId: string) =>
-    `${restAPIv1}/agents/${agentId}/sessions`,
-  fetchAgentSessionById: (agentId: string, sessionId: string) =>
-    `${restAPIv1}/agents/${agentId}/sessions/${sessionId}`,
-  fetchExternalAgentInputs: (canvasId: string) =>
-    `${restAPIv1}/agentbots/${canvasId}/inputs`,
-  prompt: `${restAPIv1}/agents/prompts`,
-  getAttachmentFileDownload: (docId: string) =>
-    `${restAPIv1}/agents/attachments/${docId}/download`,
-  getAttachmentFilePreview: ({
-    docId,
-    ext,
-    mimeType,
-    filename,
-  }: {
-    docId: string;
-    ext?: string;
-    mimeType?: string;
-    filename?: string;
-  }) => {
-    const params = new URLSearchParams();
-    if (ext) params.set('ext', ext);
-    if (mimeType) params.set('mime_type', mimeType);
-    if (filename) params.set('filename', filename);
-    const query = params.toString();
-    return `${restAPIv1}/agents/attachments/${docId}/preview${query ? `?${query}` : ''}`;
-  },
-  downloadFile: `${restAPIv1}/agents/download`,
-  testWebhook: (id: string) => `${restAPIv1}/agents/${id}/webhook/test`,
-  issueAgentWebhookCredential: (id: string) =>
-    `${restAPIv1}/agents/${id}/webhook/credentials`,
-  revokeAgentWebhookCredential: (id: string) =>
-    `${restAPIv1}/agents/${id}/webhook/credentials`,
-  fetchWebhookTrace: (id: string) => `${restAPIv1}/agents/${id}/webhook/logs`,
-
-  // explore
-
   // compilation templates
   compilationTemplates: `${restAPIv1}/compilation-templates`,
   compilationTemplate: (id: string) =>
@@ -463,17 +347,6 @@ const apiEndpoints = {
     `${restAPIv1}/compilation-template-groups/${id}`,
   wikiPresets: `${restAPIv1}/compilation-templates/wiki-presets`,
 
-  // mcp server
-  listMcpServer: `${restAPIv1}/mcp/servers`,
-  getMcpServer: (id: string) => `${restAPIv1}/mcp/servers/${id}`,
-  createMcpServer: `${restAPIv1}/mcp/servers`,
-  updateMcpServer: (id: string) => `${restAPIv1}/mcp/servers/${id}`,
-  deleteMcpServer: (id: string) => `${restAPIv1}/mcp/servers/${id}`,
-  importMcpServer: `${restAPIv1}/mcp/servers/import`,
-  exportMcpServer: (id: string) =>
-    `${restAPIv1}/mcp/servers/${id}?mode=download`,
-  testMcpServer: (id: string) => `${restAPIv1}/mcp/servers/${id}/test`,
-
   // next-search
   createSearch: `${restAPIv1}/searches`,
   getSearchList: `${restAPIv1}/searches`,
@@ -481,14 +354,8 @@ const apiEndpoints = {
     `${restAPIv1}/searches/${params.search_id}`,
   getSearchDetail: (params: { search_id: string }) =>
     `${restAPIv1}/searches/${params.search_id}`,
-  getSearchDetailShare: `${restAPIv1}/searchbots/detail`,
   updateSearchSetting: (params: { search_id: string }) =>
     `${restAPIv1}/searches/${params.search_id}`,
-  askShare: `${restAPIv1}/searchbots/ask`,
-  mindmapShare: `${restAPIv1}/searchbots/mindmap`,
-  getRelatedQuestionsShare: `${restAPIv1}/searchbots/related-questions`,
-  retrievalTestShare: `${restAPIv1}/searchbots/retrieval`,
-
   // memory
   createMemory: `${restAPIv1}/memories`,
   getMemoryList: `${restAPIv1}/memories`,
@@ -523,8 +390,6 @@ const apiEndpoints = {
   adminDeleteUser: (username: string) => `${restAPIv1}/admin/users/${username}`,
   adminListUserDatasets: (username: string) =>
     `${restAPIv1}/admin/users/${username}/datasets`,
-  adminListUserAgents: (username: string) =>
-    `${restAPIv1}/admin/users/${username}/agents`,
 
   adminListServices: `${restAPIv1}/admin/services`,
   adminShowServiceDetails: (serviceId: string) =>

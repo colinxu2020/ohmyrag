@@ -101,42 +101,6 @@ func qualifiedOrderClause(table string, allowed map[string]struct{}, terms []Ord
 // defaultOrderColumn is the column every entity falls back to.
 const defaultOrderColumn = "create_time"
 
-// chatOrderableColumns allows the scalar dialog columns the list rows expose plus the base timestamp columns.
-var chatOrderableColumns = map[string]struct{}{
-	"id":                       {},
-	"tenant_id":                {},
-	"name":                     {},
-	"language":                 {},
-	"llm_id":                   {},
-	"tenant_llm_id":            {},
-	"prompt_type":              {},
-	"similarity_threshold":     {},
-	"vector_similarity_weight": {},
-	"top_n":                    {},
-	"rerank_candidates_count":  {},
-	"top_k":                    {},
-	"do_refer":                 {},
-	"rerank_id":                {},
-	"tenant_rerank_id":         {},
-	"status":                   {},
-	"create_time":              {},
-	"create_date":              {},
-	"update_time":              {},
-	"update_date":              {},
-}
-
-// chatSessionOrderableColumns allows the scalar conversation columns the list rows expose plus the base timestamp columns.
-var chatSessionOrderableColumns = map[string]struct{}{
-	"id":          {},
-	"dialog_id":   {},
-	"name":        {},
-	"user_id":     {},
-	"create_time": {},
-	"create_date": {},
-	"update_time": {},
-	"update_date": {},
-}
-
 // compilationTemplateGroupOrderableColumns keeps the four columns this list has
 // always accepted rather than every scalar column of the row, so moving the rule
 // here does not widen what callers can order by.
@@ -236,14 +200,6 @@ var userCanvasOrderableColumns = map[string]struct{}{
 	"create_date":     {},
 	"update_time":     {},
 	"update_date":     {},
-}
-
-func chatOrderClause(terms []OrderTerm) string {
-	return orderClause(chatOrderableColumns, terms, defaultOrderColumn)
-}
-
-func chatSessionOrderClause(terms []OrderTerm) string {
-	return orderClause(chatSessionOrderableColumns, terms, defaultOrderColumn)
 }
 
 func compilationTemplateGroupOrderClause(terms []OrderTerm) string {

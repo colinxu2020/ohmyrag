@@ -11,11 +11,11 @@ describe('matchesPath', () => {
   it('matches exact paths and path-segment boundaries', () => {
     expect(matchesPath('/datasets', '/datasets')).toBe(true);
     expect(matchesPath('/dataset/files/1', '/dataset')).toBe(true);
-    expect(matchesPath('/chat/abc', '/chat')).toBe(true);
+    expect(matchesPath('/search/abc', '/search')).toBe(true);
   });
 
   it('does not match loose substrings', () => {
-    expect(matchesPath('/user-setting/chat-channel', '/chat')).toBe(false);
+    expect(matchesPath('/searches', '/search')).toBe(false);
     expect(matchesPath('/searches', '/search')).toBe(false);
     expect(matchesPath('/datasets-extra', '/datasets')).toBe(false);
   });
@@ -33,15 +33,8 @@ describe('getActiveNavItemKey', () => {
     ['/dataset/retrieval/1', NavItemKey.Context],
     ['/memories', NavItemKey.Context],
     ['/memory/memory-message/1', NavItemKey.Context],
-    ['/chats', NavItemKey.Application],
-    ['/chat/1', NavItemKey.Application],
     ['/searches', NavItemKey.Application],
     ['/search/1', NavItemKey.Application],
-    ['/agents', NavItemKey.Studio],
-    ['/agent-templates', NavItemKey.Studio],
-    ['/agent/1', NavItemKey.Studio],
-    ['/pipeline/1', NavItemKey.Studio],
-    ['/agent-log-page/1', NavItemKey.Studio],
     ['/compilation-templates/edit-next', NavItemKey.Studio],
     ['/compilation-templates/edit-next/1', NavItemKey.Studio],
     ['/files', NavItemKey.Library],
@@ -70,8 +63,6 @@ describe('getActiveIntegrationKey', () => {
       `${Routes.Integrations}${Routes.DataSource}${Routes.DataSourceDetailPage}`,
       'data-source',
     ],
-    [`${Routes.Integrations}${Routes.ChatChannel}`, 'chat-channel'],
-    [`${Routes.Integrations}${Routes.Mcp}`, 'mcp'],
   ])('maps %s to %s', (pathname, expected) => {
     expect(getActiveIntegrationKey(pathname)).toBe(expected);
   });
@@ -91,15 +82,10 @@ describe('getActivePageTab', () => {
     expect(getActivePageTab('/memories')?.activePath).toBe('/memories');
   });
 
-  it('returns the application group with the active tab', () => {
-    expect(getActivePageTab('/chats')?.activePath).toBe('/chats');
-    expect(getActivePageTab('/searches')?.activePath).toBe('/searches');
-  });
-
   it('returns no group for pages outside tab groups', () => {
-    expect(getActivePageTab('/agents')).toBeUndefined();
+    expect(getActivePageTab('/compilation-templates')).toBeUndefined();
     expect(getActivePageTab('/dataset/files/1')).toBeUndefined();
-    expect(getActivePageTab('/chat/1')).toBeUndefined();
+    expect(getActivePageTab('/search/1')).toBeUndefined();
     expect(getActivePageTab('/')).toBeUndefined();
   });
 });

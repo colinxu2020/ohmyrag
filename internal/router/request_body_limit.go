@@ -10,11 +10,9 @@ import (
 	"ragflow/internal/common"
 )
 
-const agentWebhookRoute = "/api/v1/agents/:canvas_id/webhook"
-
 // requestBodyLimitMiddleware applies configurable limits to API request bodies.
 // Multipart upload routes use a shared limit; handlers may enforce lower
-// endpoint-specific limits. Public Agent webhooks retain their 10 MB ceiling.
+// endpoint-specific limits.
 func requestBodyLimitMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Body == nil || c.Request.Body == http.NoBody {
@@ -23,11 +21,7 @@ func requestBodyLimitMiddleware() gin.HandlerFunc {
 		}
 
 		limit := common.GetMaxJSONRequestBodyBytes()
-		fullPath := c.FullPath()
-		switch {
-		case fullPath == agentWebhookRoute:
-			limit = common.MaxWebhookRequestBodyBytes
-		case isMultipartUploadRequest(c):
+		if isMultipartUploadRequest(c) {
 			limit = common.GetMaxMultipartRequestBodyBytes()
 		}
 
@@ -48,8 +42,6 @@ func isMultipartUploadRequest(c *gin.Context) bool {
 
 	switch c.FullPath() {
 	case "/api/v1/files",
-		"/api/v1/agents/:canvas_id/upload",
-		"/api/v1/chat/audio/transcription",
 		"/api/v1/documents/upload",
 		"/api/v1/datasets/:dataset_id/documents":
 		return true

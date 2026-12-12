@@ -249,8 +249,6 @@ func (l *Lexer) lookupIdent(ident string) Token {
 		return Token{Type: TokenDatasets, Value: ident}
 	case "OF":
 		return Token{Type: TokenOf, Value: ident}
-	case "AGENTS":
-		return Token{Type: TokenAgents, Value: ident}
 	case "SEARCHES":
 		return Token{Type: TokenSearches, Value: ident}
 	case "ROLE":
@@ -311,12 +309,8 @@ func (l *Lexer) lookupIdent(ident string) Token {
 		return Token{Type: TokenProviders, Value: ident}
 	case "DEFAULT":
 		return Token{Type: TokenDefault, Value: ident}
-	case "CHATS":
-		return Token{Type: TokenChats, Value: ident}
 	case "CHAT":
 		return Token{Type: TokenChat, Value: ident}
-	case "OPENAI_CHAT":
-		return Token{Type: TokenOpenaiChat, Value: ident}
 	case "MESSAGE":
 		return Token{Type: TokenMessage, Value: ident}
 	case "IMAGE":
@@ -379,8 +373,6 @@ func (l *Lexer) lookupIdent(ident string) Token {
 		return Token{Type: TokenWS, Value: ident}
 	case "NEW":
 		return Token{Type: TokenNew, Value: ident}
-	case "AGENT":
-		return Token{Type: TokenAgent, Value: ident}
 	case "CORES":
 		return Token{Type: TokenCores, Value: ident}
 	case "CONCURRENCY":

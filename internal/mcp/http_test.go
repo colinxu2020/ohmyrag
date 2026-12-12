@@ -60,8 +60,6 @@ func TestSDKTransportsAndTools(t *testing.T) {
 							return nil, 0, nil
 						}
 						return []map[string]any{{"id": user, "name": "Dataset", "description": nil}}, 1, nil
-					}, func(context.Context, int, int, string, bool) ([]map[string]any, int64, error) {
-						return nil, 0, nil
 					},
 					func(ctx context.Context, req RetrievalRequest) (string, error) {
 						retrieval = req
@@ -79,7 +77,7 @@ func TestSDKTransportsAndTools(t *testing.T) {
 			defer h.Close()
 			ss := clientSession(t, hs.URL, mode, "alice")
 			tools, err := ss.ListTools(t.Context(), nil)
-			if err != nil || len(tools.Tools) != 3 {
+			if err != nil || len(tools.Tools) != 2 {
 				t.Fatalf("tools=%v err=%v", tools, err)
 			}
 			if tools.CacheScope != "private" {
@@ -114,17 +112,9 @@ func TestSDKTransportsAndTools(t *testing.T) {
 			if retrieval.Page != 1 || retrieval.PageSize != 10 || retrieval.TopK != 1024 || retrieval.SimilarityThreshold != .2 || retrieval.VectorSimilarityWeight != .3 {
 				t.Fatalf("defaults: %+v", retrieval)
 			}
-			for _, name := range []string{"ragflow_list_datasets", "ragflow_list_chats"} {
-				result, err := ss.CallTool(t.Context(), &sdk.CallToolParams{Name: name})
-				if err != nil || result.IsError {
-					t.Fatalf("%s: %v %v", name, result, err)
-				}
-				if name == "ragflow_list_chats" {
-					b, _ := json.Marshal(result)
-					if !strings.Contains(string(b), `"text":""`) {
-						t.Fatalf("empty text missing: %s", b)
-					}
-				}
+			result, err = ss.CallTool(t.Context(), &sdk.CallToolParams{Name: "ragflow_list_datasets"})
+			if err != nil || result.IsError {
+				t.Fatalf("list datasets: %v %v", result, err)
 			}
 			for _, args := range []map[string]any{{}, {"question": 3}, {"question": "x", "page": 0}, {"question": "x", "page": 1.5}, {"question": "x", "page_size": 101}, {"question": "x", "top_k": 1025}, {"question": "x", "keyword": "true"}, {"question": "x", "dataset_ids": []any{3}}, {"question": "x", "similarity_threshold": -1}, {"question": "x", "force_refresh": true}, {"question": "x", "force_refresh": false}} {
 				result, err := ss.CallTool(t.Context(), &sdk.CallToolParams{Name: "ragflow_retrieval", Arguments: args})
@@ -165,7 +155,7 @@ func TestConnectorPaginationAndNulls(t *testing.T) {
 		pages = append(pages, page)
 		sizes = append(sizes, size)
 		return []map[string]any{{"id": fmt.Sprint(page)}}, 2, nil
-	}, nil, nil)
+	}, nil)
 	text, err := c.ListDatasets(t.Context(), 1, -1, "create_time", true)
 	if err != nil || !reflect.DeepEqual(pages, []int{1, 2}) || !strings.Contains(text, `"description":null`) {
 		t.Fatalf("pages=%v text=%s err=%v", pages, text, err)
@@ -186,8 +176,6 @@ func TestConcurrentTenantsAndSSEOwnership(t *testing.T) {
 		return NewServiceConnector(func(ctx context.Context, _, _ int, _ string, _ bool) ([]map[string]any, int64, error) {
 			user := permission.UserIDFromContext(ctx)
 			return []map[string]any{{"id": user}}, 1, nil
-		}, func(context.Context, int, int, string, bool) ([]map[string]any, int64, error) {
-			return nil, 0, nil
 		}, nil)
 	}, Options{true, true, true})
 	hs := httptest.NewServer(h)
@@ -270,8 +258,6 @@ func TestProtocolErrorsAndCancellation(t *testing.T) {
 	started := make(chan context.Context, 1)
 	h := NewHandler(func(_ context.Context, key string) (string, error) { return key, nil }, func() Connector {
 		return NewServiceConnector(func(context.Context, int, int, string, bool) ([]map[string]any, int64, error) {
-			return nil, 0, nil
-		}, func(context.Context, int, int, string, bool) ([]map[string]any, int64, error) {
 			return nil, 0, nil
 		}, func(ctx context.Context, _ RetrievalRequest) (string, error) {
 			started <- ctx

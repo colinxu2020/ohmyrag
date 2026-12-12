@@ -72,12 +72,6 @@ jest.mock('@/components/ui/tooltip', () => ({
   FormTooltip: () => null,
 }));
 
-// The message input imports the voice recorder, which is not installed in the
-// test environment and is never rendered here (showAudio is off).
-jest.mock('@/components/ui/audio-button', () => ({
-  AudioButton: () => null,
-}));
-
 test('shows localized inline errors instead of native validation for decimals', async () => {
   const refetch = jest.fn();
   render(

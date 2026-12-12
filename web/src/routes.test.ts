@@ -8,7 +8,9 @@ describe('standalone page routes', () => {
     const globalRootRoute = routers.routes.find(
       (route) =>
         route.path === Routes.Root &&
-        route.children?.some((child) => child.path === Routes.Agents),
+        route.children?.some(
+          (child) => child.path === Routes.CompilationTemplates,
+        ),
     );
 
     expect(settingsRoute).toBeDefined();
@@ -39,46 +41,5 @@ describe('standalone page routes', () => {
         }),
       ]),
     );
-  });
-
-  it('renders agent templates outside the global root layout', () => {
-    const templatesRoute = routers.routes.find(
-      (route) => route.path === Routes.AgentTemplates,
-    );
-    const globalRootRoute = routers.routes.find(
-      (route) =>
-        route.path === Routes.Root &&
-        route.children?.some((child) => child.path === Routes.Agents),
-    );
-
-    expect(templatesRoute).toBeDefined();
-    expect(globalRootRoute).toBeDefined();
-    expect(
-      globalRootRoute?.children?.some(
-        (route) => route.path === Routes.AgentTemplates,
-      ) ?? false,
-    ).toBe(false);
-  });
-});
-
-describe('agent editor routes', () => {
-  it('registers Version history under the agent layout', () => {
-    const editorRootRoute = routers.routes.find(
-      (route) =>
-        route.path === Routes.Root &&
-        route.children?.some((child) => child.path === Routes.Agent),
-    );
-    const agentRoute = editorRootRoute?.children?.find(
-      (route) => route.path === Routes.Agent,
-    );
-    const agentLayoutRoute = agentRoute?.children?.find(
-      (route) => route.path === `${Routes.Agent}/:id`,
-    );
-
-    expect(
-      agentLayoutRoute?.children?.some(
-        (route) => route.path === Routes.AgentVersionHistory,
-      ),
-    ).toBe(true);
   });
 });

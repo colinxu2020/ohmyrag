@@ -34,21 +34,6 @@ func NewSearchDAO() *SearchDAO {
 	return &SearchDAO{}
 }
 
-// SearchDetailRow represents the joined detail payload used by the
-// share-detail endpoint.
-type SearchDetailRow struct {
-	ID           string         `gorm:"column:id"`
-	Avatar       *string        `gorm:"column:avatar"`
-	TenantID     string         `gorm:"column:tenant_id"`
-	Name         string         `gorm:"column:name"`
-	Description  *string        `gorm:"column:description"`
-	CreatedBy    string         `gorm:"column:created_by"`
-	SearchConfig entity.JSONMap `gorm:"column:search_config"`
-	UpdateTime   *int64         `gorm:"column:update_time"`
-	Nickname     *string        `gorm:"column:nickname"`
-	TenantAvatar *string        `gorm:"column:tenant_avatar"`
-}
-
 // ListByResourceIDs lists authorized Search Apps with optional resource-owner filtering and pagination.
 func (dao *SearchDAO) ListByResourceIDs(ctx context.Context, db *gorm.DB, resourceIDs, ownerIDs []string, page, pageSize int, terms []OrderTerm, keywords string) ([]*entity.SearchListItem, int64, error) {
 	if len(resourceIDs) == 0 {
@@ -133,36 +118,6 @@ func (dao *SearchDAO) GetByID(ctx context.Context, db *gorm.DB, id string) (*ent
 		return nil, err
 	}
 	return &search, nil
-}
-
-// GetDetailByID retrieves the share-detail payload by joining the search app
-// with its owner profile, matching Python SearchService.get_detail.
-func (dao *SearchDAO) GetDetailByID(ctx context.Context, db *gorm.DB, searchID string) (*SearchDetailRow, error) {
-	var detail SearchDetailRow
-	err := db.WithContext(ctx).Table("search").
-		Select(`
-			search.id,
-			search.avatar,
-			search.tenant_id,
-			search.name,
-			search.description,
-			search.created_by,
-			search.search_config,
-			search.update_time,
-			owner.nickname AS nickname,
-			tenant.avatar AS tenant_avatar
-		`).
-		Joins("LEFT JOIN user AS owner ON owner.id = search.user_id AND owner.status = ?", "1").
-		Joins("JOIN user AS tenant ON tenant.id = search.tenant_id AND tenant.status = ?", "1").
-		Where("search.id = ? AND search.status = ?", searchID, "1").
-		Scan(&detail).Error
-	if err != nil {
-		return nil, err
-	}
-	if detail.ID == "" {
-		return nil, nil
-	}
-	return &detail, nil
 }
 
 // GetByNameAndTenant gets search by name and tenant ID

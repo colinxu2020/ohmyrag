@@ -42,8 +42,6 @@ var builtinTemplateFS embed.FS
 // BuiltinPipelineMeta is the API-facing metadata for one built-in ingestion
 // pipeline template. The ParserID field is the value stored in the dataset's
 // parser_id column for built-in pipelines.
-// JSON tag "id" aligns with AgentItem.id for format consistency with
-// GET /api/v1/agents?canvas_category=dataflow_canvas.
 type BuiltinPipelineMeta struct {
 	ParserID    string `json:"id"`
 	Title       string `json:"title"`

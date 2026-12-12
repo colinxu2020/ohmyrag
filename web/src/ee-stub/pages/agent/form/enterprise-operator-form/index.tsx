@@ -1,4 +1,4 @@
-import type { INextOperatorForm } from '@/pages/agent/interface';
+import type { INextOperatorForm } from '@/components/ingestion/interface';
 
 export function EnterpriseOperatorForm(props: INextOperatorForm) {
   void props;

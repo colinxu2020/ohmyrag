@@ -27,7 +27,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	_ "ragflow/internal/agent/component" // registers agent components
 	"ragflow/internal/agent/runtime"
 	"ragflow/internal/handler"
 	_ "ragflow/internal/ingestion/component"         // registers ingestion main components
@@ -106,7 +105,7 @@ func TestComponentsHandler_NoFilter(t *testing.T) {
 	for _, d := range data {
 		seen[d.Category] = true
 	}
-	for _, cat := range []string{"agent", "ingestion"} {
+	for _, cat := range []string{"ingestion"} {
 		if !seen[cat] {
 			t.Errorf("expected category %q in unfiltered response; got categories %v", cat, seen)
 		}
@@ -151,31 +150,6 @@ func TestComponentsHandler_FilterMultiple(t *testing.T) {
 		runtime.DefaultRegistry.NamesByCategory(runtime.CategoryShared)...,
 	)
 	assertNameSet(t, "ingestion,shared", data, wantNames)
-}
-
-// TestComponentsHandler_FilterAgent verifies the
-// ?category=agent filter returns every agent component. The count
-// is derived from NamesByCategory(CategoryAgent) so any future
-// registration change just moves the value.
-func TestComponentsHandler_FilterAgent(t *testing.T) {
-	eng := newComponentsTestRig(t)
-	w := doRequest(t, eng, "/api/v1/components?category=agent")
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
-	}
-	_, _, data := decodeEnvelope(t, w.Body.Bytes())
-
-	wantNames := runtime.DefaultRegistry.NamesByCategory(runtime.CategoryAgent)
-	if len(wantNames) == 0 {
-		t.Fatal("no agent components registered; cannot run this test")
-	}
-	assertNameSet(t, "agent", data, wantNames)
-	for _, d := range data {
-		if d.Category != "agent" {
-			t.Errorf("agent-filtered component %q has category %q", d.Name, d.Category)
-		}
-	}
 }
 
 // TestComponentsHandler_InvalidCategory verifies an unknown category

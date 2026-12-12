@@ -67,7 +67,7 @@ bash build.sh --all
 
 Use `bash build.sh --go` to build the CLI and server. The build prepares missing native libraries.
 
-Start the required dependencies as described in [Start supporting services](../../develop/launch_ragflow_from_source.md#2-start-supporting-services), then follow [Launch the Go backend](../../develop/launch_ragflow_from_source.md#3-launch-the-go-backend). The OSS server runs database migrations and initializes the superuser automatically, then runs Admin, API, Ingestor, Syncer and Chatter in one Go process. The CLI connects to this server; it does not start it.
+Start the required dependencies as described in [Start supporting services](../../develop/launch_ragflow_from_source.md#2-start-supporting-services), then follow [Launch the Go backend](../../develop/launch_ragflow_from_source.md#3-launch-the-go-backend). The OSS server runs database migrations and initializes the superuser automatically, then runs Admin, API, Ingestor and Syncer in one Go process. The CLI connects to this server; it does not start it.
 
 From the repository root, start all backend services:
 

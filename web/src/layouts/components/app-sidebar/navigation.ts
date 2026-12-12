@@ -1,8 +1,5 @@
-import { AgentQuery } from '@/constants/agent';
-import { AgentListItemType } from '@/interfaces/database/agent';
 import { Routes } from '@/routes';
 import {
-  LucideBotMessageSquare,
   LucideHome,
   LucideLayoutGrid,
   LucideLibraryBig,
@@ -13,10 +10,8 @@ import {
 } from 'lucide-react';
 import { useMemo, type ComponentType } from 'react';
 import { useLocation } from 'react-router';
-import { ContextIcon, McpIcon, ModelIcon } from './nav-icons';
+import { ContextIcon, ModelIcon } from './nav-icons';
 
-// Match on path-segment boundaries, not a loose substring, so e.g.
-// "/user-setting/chat-channel" does not match the "/chat" prefix.
 export function matchesPath(pathname: string, candidate: string) {
   return pathname === candidate || pathname.startsWith(`${candidate}/`);
 }
@@ -61,24 +56,17 @@ export const NavItems: NavItem[] = [
   },
   {
     key: NavItemKey.Application,
-    path: Routes.Chats,
-    labelKey: 'sidebar.application',
+    path: Routes.Searches,
+    labelKey: 'header.search',
     icon: LucideLayoutGrid,
-    activeAliases: [Routes.Chat, Routes.Searches, Routes.Search],
+    activeAliases: [Routes.Search],
   },
   {
     key: NavItemKey.Studio,
-    path: Routes.Agents,
-    search: `?${AgentQuery.CanvasCategory}=${AgentListItemType.CompilationTemplateGroup}`,
-    labelKey: 'sidebar.studio',
+    path: Routes.CompilationTemplates,
+    labelKey: 'flow.tabList.compilationOperator',
     icon: LucideSparkles,
-    activeAliases: [
-      Routes.AgentTemplates,
-      Routes.Agent,
-      Routes.Pipeline,
-      Routes.AgentLogPage,
-      Routes.CompilationTemplatesEditNext,
-    ],
+    activeAliases: [Routes.CompilationTemplatesEditNext],
   },
   {
     key: NavItemKey.Library,
@@ -117,18 +105,6 @@ export const IntegrationChildren: IntegrationChild[] = [
     labelKey: 'setting.dataSources',
     icon: LucideServer,
   },
-  {
-    key: 'chat-channel',
-    path: `${Routes.Integrations}${Routes.ChatChannel}`,
-    labelKey: 'setting.chatChannels',
-    icon: LucideBotMessageSquare,
-  },
-  {
-    key: 'mcp',
-    path: `${Routes.Integrations}${Routes.Mcp}`,
-    labelKey: 'sidebar.mcp',
-    icon: McpIcon,
-  },
 ];
 
 export const IntegrationsNavItem = {
@@ -139,7 +115,7 @@ export const IntegrationsNavItem = {
 
 // Page-level pill tabs rendered above the list pages of a sidebar group.
 export interface PageTabGroup {
-  key: NavItemKey.Context | NavItemKey.Application;
+  key: NavItemKey.Context;
   tabs: { path: string; labelKey: string }[];
 }
 
@@ -149,13 +125,6 @@ export const PageTabGroups: PageTabGroup[] = [
     tabs: [
       { path: Routes.Datasets, labelKey: 'header.dataset' },
       { path: Routes.Memories, labelKey: 'header.memories' },
-    ],
-  },
-  {
-    key: NavItemKey.Application,
-    tabs: [
-      { path: Routes.Chats, labelKey: 'header.chat' },
-      { path: Routes.Searches, labelKey: 'header.search' },
     ],
   },
 ];

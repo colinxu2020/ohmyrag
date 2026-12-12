@@ -14,14 +14,14 @@
  *  limitations under the License.
  */
 
-import ChatApiKeyModal from '@/components/api-service/chat-api-key-modal';
-import ApiContent from '@/components/api-service/chat-overview-modal/api-content';
+import ApiKeyModal from '@/components/api-service/api-key-modal';
+import ApiContent from '@/components/api-service/overview/api-content';
 import { LangfuseCard } from '@/pages/user-setting/setting-model/langfuse';
 import apiDoc from '@parent/docs/references/http_api_reference.md?raw';
 import { UserSettingCloseButton } from '../components/user-setting-close-button';
 
 const renderApiKeyModal = (hideModal: () => void) => (
-  <ChatApiKeyModal hideModal={hideModal} idKey="dialogId" />
+  <ApiKeyModal hideModal={hideModal} />
 );
 
 const ApiPage = ({ additionalSource }: { additionalSource?: string }) => {

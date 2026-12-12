@@ -230,7 +230,7 @@ Docker menggunakan `docker/.env` dan `docker/docker-compose.yml`. Ikuti [panduan
    ./bin/ragflow_server
    ```
 
-   Versi open-source menjalankan semua layanan dalam satu proses Go. Server memigrasikan database, memulai Admin dan menginisialisasi superuser, lalu memulai API, Ingestor, Syncer, dan Chatter. Secara default, Admin mendengarkan di port `9381` dan API di port `9380`. Menghentikan proses akan menghentikan semua layanan. Atur layanan melalui `conf/service_conf.yaml` atau variabel lingkungan.
+   Versi open-source menjalankan semua layanan dalam satu proses Go. Server memigrasikan database, memulai Admin dan menginisialisasi superuser, lalu memulai API, Ingestor, dan Syncer. Secara default, Admin mendengarkan di port `9381` dan API di port `9380`. Menghentikan proses akan menghentikan semua layanan. Atur layanan melalui `conf/service_conf.yaml` atau variabel lingkungan.
 
 6. Jalankan `./bin/ragflow_server --help` untuk melihat opsi yang tersedia.
 

@@ -4,7 +4,7 @@ This guide documents the Go implementation of RAGFlow. Use `docker/.env`, `docke
 
 The OSS image runs all services in one `bin/ragflow_server` process. It migrates
 the database, starts Admin and initializes the superuser, starts API, then runs
-Ingestor, Syncer and Chatter in parallel. The entrypoint renders configuration,
+Ingestor and Syncer in parallel. The entrypoint renders configuration,
 starts nginx, and forwards server options unchanged. No service selection flags
 are needed. Stop the container to stop all services.
 

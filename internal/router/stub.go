@@ -48,7 +48,6 @@ func allowAll() gin.HandlerFunc {
 	}
 }
 
-func ToggleChat() gin.HandlerFunc    { return allowAll() }
 func ToggleDataset() gin.HandlerFunc { return allowAll() }
 func ToggleSearch() gin.HandlerFunc  { return allowAll() }
 func ToggleFile() gin.HandlerFunc    { return allowAll() }

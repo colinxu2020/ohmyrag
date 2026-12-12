@@ -87,12 +87,3 @@ func TestFeatureDisabledResponses(t *testing.T) {
 		})
 	}
 }
-
-func TestOpenAICompatFeatureDisabled(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(recorder)
-	writeOpenAICompatError(c, fmt.Errorf("parse upload: %w", license.ErrFeatureDisabled))
-	if recorder.Code != http.StatusForbidden || !strings.Contains(recorder.Body.String(), "permission_error") || !strings.Contains(recorder.Body.String(), license.ErrFeatureDisabled.Error()) {
-		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
-	}
-}

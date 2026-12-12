@@ -685,3 +685,19 @@ func TestMigrateIngestionLegacyConfigsVersionGateAndEmptyRows(t *testing.T) {
 		})
 	}
 }
+
+func databaseVersion(t *testing.T, db *gorm.DB) string {
+	t.Helper()
+	version, err := GetDatabaseMigrationVersion(t.Context(), db)
+	if err != nil {
+		t.Fatalf("failed to read database version: %v", err)
+	}
+	return version
+}
+
+func writeDatabaseVersion(t *testing.T, db *gorm.DB, version string) {
+	t.Helper()
+	if err := setDatabaseMigrationVersion(t.Context(), db, version); err != nil {
+		t.Fatalf("failed to write database version %s: %v", version, err)
+	}
+}

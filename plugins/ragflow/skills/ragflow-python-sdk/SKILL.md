@@ -2,8 +2,7 @@
 name: ragflow-python-sdk
 description: >-
   Script RAGFlow with the ragflow-sdk Python package: create datasets,
-  upload and parse documents, retrieve chunks, create chat assistants and
-  sessions and ask questions, plus the OpenAI-compatible chat endpoint. Use
+  upload and parse documents, and retrieve chunks. Use
   when building or automating a RAG pipeline on a RAGFlow server from code.
 ---
 
@@ -60,58 +59,6 @@ for c in chunks:
 ```
 
 All `document_ids` passed together must share an embedding model.
-
-## Chat
-
-```python
-assistant = rag.create_chat("Handbook bot", dataset_ids=[dataset.id])
-session = assistant.create_session()
-# ask() always yields Message objects; consume with next() when stream=False.
-answer = next(session.ask("How many vacation days do new hires get?", stream=False))
-print(answer.content)
-
-# Streaming yields intermediate content then a final full answer; take the last.
-parts = list(session.ask("And after five years?", stream=True))
-print(parts[-1].content)
-```
-
-## Agents
-
-Agent sessions use `rag.list_agents()` then `agent.create_session()`.
-An agent must already exist (create one in the RAGFlow UI first, or guard
-against an empty list); `list_agents()` returns `[]` when the account has
-none, and indexing `[0]` raises `IndexError`.
-`Session.ask()` yields `Message` objects without an event type, so filter on
-`content` instead. Streaming sends content deltas; join non-empty parts and
-ignore the empty final part (references may appear there). When the agent
-has thinking enabled, that join includes reasoning text before the final
-answer (the SDK drops `start_to_think`/`end_to_think` markers and does not
-expose a separate boundary):
-
-```python
-agent = rag.list_agents()[0]
-session = agent.create_session()
-parts = list(session.ask("Summarize the policy", stream=True))
-answer = "".join(part.content for part in parts if part.content)
-```
-
-## OpenAI-compatible endpoint
-
-```python
-import os
-from openai import OpenAI
-
-RAGFLOW_API_KEY = os.environ["RAGFLOW_API_KEY"]
-chat_id = assistant.id  # from create_chat above
-client = OpenAI(api_key=RAGFLOW_API_KEY, base_url=f"http://<host>/api/v1/openai/{chat_id}/chat")
-# OpenAI SDK merges extra_body into the top-level JSON; nest once so the
-# server sees {"extra_body": {"reference": true}}.
-client.chat.completions.create(
-    model="model",
-    messages=[{"role": "user", "content": "How many vacation days do new hires get?"}],
-    extra_body={"extra_body": {"reference": True}},
-)
-```
 
 ## Errors
 

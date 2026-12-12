@@ -215,17 +215,12 @@ const modelParamMap: ModelParamMap = {
   rerank_id: 'tenant_rerank_id',
 };
 
-// API endpoint whitelist for direct-model tenant id lookup. Group references
-// are mapped before this whitelist; /api/v1/chats remains excluded here so a
-// direct model never gets a stale tenant_* id injected by the legacy lookup.
+// API endpoint whitelist for direct-model tenant id lookup.
 const API_WHITELIST = [
   '/api/v1/users/me/models',
-  '/v1/canvas/set',
-  '/v1/canvas/setting',
   '/api/v1/searches/',
   '/api/v1/memories',
   '/api/v1/datasets',
-  '/v1/dataflow/set',
 ];
 
 // Check if the URL is in the whitelist

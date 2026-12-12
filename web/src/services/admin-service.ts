@@ -129,7 +129,6 @@ const {
   adminUpdateUserPassword,
   adminDeleteUser,
   adminListUserDatasets,
-  adminListUserAgents,
 
   adminListServices,
   adminShowServiceDetails,
@@ -192,10 +191,6 @@ export const getUserDetails = (email: string) =>
 export const listUserDatasets = (email: string) =>
   request.get<ResponseData<AdminService.ListUserDatasetItem[]>>(
     adminListUserDatasets(email),
-  );
-export const listUserAgents = (email: string) =>
-  request.get<ResponseData<AdminService.ListUserAgentItem[]>>(
-    adminListUserAgents(email),
   );
 export const updateUserStatus = (email: string, status: 'on' | 'off') =>
   request.put(adminUpdateUserStatus(email), { activate_status: status });

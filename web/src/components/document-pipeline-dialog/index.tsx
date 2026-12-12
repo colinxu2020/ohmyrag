@@ -71,7 +71,6 @@ export function DocumentPipelineDialog({
     operatorValues,
     showOperatorTabs,
     buildSubmitData,
-    versionOutdated,
     parserOptionMissing,
   } = useDocumentPipelineForm({
     parserId,
@@ -130,7 +129,6 @@ export function DocumentPipelineDialog({
                   <ParserTreeSelect
                     value={parserSelectValue}
                     onChange={handleParserSelect}
-                    outdated={versionOutdated}
                     invalid={fieldState.invalid || parserOptionMissing}
                     disabled={readOnly}
                   />

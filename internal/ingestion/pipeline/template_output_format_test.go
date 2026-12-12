@@ -17,9 +17,6 @@ package pipeline
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"ragflow/internal/common"
@@ -130,46 +127,5 @@ func assertNoParserOutputFormatInGraph(t *testing.T, ref string, root map[string
 				t.Errorf("%s: Parser node %s family %q declares output_format = %v; no parser reads the key", ref, id, fileFormat, value)
 			}
 		}
-	}
-}
-
-// TestAgentTemplatesCarryNoParserOutputFormat extends the pin to the seeded
-// canvas templates under internal/agent/templates. The dao seeder copies
-// their DSL verbatim into the canvas_template table, so a baked key there
-// reaches live canvases.
-// compiler.json is a bare DSL fixture without the metadata wrapper, so the
-// "dsl" key is optional.
-func TestAgentTemplatesCarryNoParserOutputFormat(t *testing.T) {
-	dir := filepath.Join("..", "..", "agent", "templates")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("read agent templates: %v", err)
-	}
-	checked := 0
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
-		}
-		var wrapper map[string]any
-		if err := json.Unmarshal(raw, &wrapper); err != nil {
-			t.Fatalf("decode %s: %v", name, err)
-		}
-		root, ok := wrapper["dsl"].(map[string]any)
-		if !ok {
-			root = wrapper
-		}
-		checked++
-		t.Run(name, func(t *testing.T) {
-			assertNoParserOutputFormatInParams(t, name, root)
-			assertNoParserOutputFormatInGraph(t, name, root)
-		})
-	}
-	if checked == 0 {
-		t.Fatal("no agent templates found")
 	}
 }

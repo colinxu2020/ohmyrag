@@ -15,7 +15,6 @@
  */
 
 import message from '@/components/ui/message';
-import { ListDeletionKey } from '@/constants/list-deletion';
 import { ICompilationTemplateGroup } from '@/interfaces/database/compilation-template';
 import {
   ICreateCompilationTemplateGroupRequestBody,
@@ -30,11 +29,9 @@ import {
   updateCompilationTemplateGroup,
 } from '@/services/compilation-template-group-service';
 import { isCreateCompilationTemplateGroup } from '@/utils/compilation-template-util';
-import { markListItemsDeleted } from '@/utils/list-deletion-util';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useMemo } from 'react';
 
-import { AgentKeys } from './use-agent-request';
 import {
   ModelResourceAccessUserIdContext,
   ModelResourceTenantIdContext,
@@ -98,8 +95,6 @@ export const useCreateCompilationTemplateGroup = () => {
           CompilationTemplateGroupApiAction.FetchCompilationTemplateGroups,
         ],
       });
-      queryClient.invalidateQueries({ queryKey: AgentKeys.list() });
-      queryClient.invalidateQueries({ queryKey: AgentKeys.filters() });
     },
   });
 
@@ -184,17 +179,6 @@ export const useDeleteCompilationTemplateGroup = () => {
             CompilationTemplateGroupApiAction.FetchCompilationTemplateGroups,
           ],
         });
-        // The agents page lists groups merged into /agents results.
-        queryClient.invalidateQueries({
-          queryKey: AgentKeys.list(),
-        });
-        queryClient.invalidateQueries({
-          queryKey: AgentKeys.filters(),
-        });
-        queryClient.invalidateQueries({
-          queryKey: AgentKeys.tags(),
-        });
-        markListItemsDeleted(ListDeletionKey.AgentList);
       }
       return data?.code;
     },

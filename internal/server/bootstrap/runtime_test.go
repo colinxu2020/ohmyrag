@@ -63,7 +63,6 @@ func TestStartHeartbeatDoesNotReportInCommunityEdition(t *testing.T) {
 		common.ServerTypeAPI,
 		common.ServerTypeIngestion,
 		common.ServerTypeFileSyncer,
-		common.ServerTypeChatter,
 	} {
 		t.Run(string(serverType), func(t *testing.T) {
 			if task := StartHeartbeat(serverType, "test-server", port, time.Hour); task != nil {

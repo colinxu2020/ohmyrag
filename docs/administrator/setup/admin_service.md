@@ -11,7 +11,7 @@ sidebar_custom_props: {
 
 The Go Admin Service provides the administration API used by the Web UI and the Go CLI. It manages users and configuration, checks infrastructure dependencies, and tracks Go API servers, ingestors, and file syncers that report heartbeats. The target Admin Service port is `9381`; the target Go API server port is `9380`.
 
-The OSS server starts Admin first, then API, Ingestor, Syncer and Chatter in the same process. MySQL, the configured document engine and storage service, the cache, and the message queue must be available to the Admin Service. For the default host-run configuration, see [Start supporting services](../../develop/launch_ragflow_from_source.md#2-start-supporting-services) for the dependency list, port settings, and readiness checks.
+The OSS server starts Admin first, then API, Ingestor and Syncer in the same process. MySQL, the configured document engine and storage service, the cache, and the message queue must be available to the Admin Service. For the default host-run configuration, see [Start supporting services](../../develop/launch_ragflow_from_source.md#2-start-supporting-services) for the dependency list, port settings, and readiness checks.
 
 ## Start from source
 
@@ -30,7 +30,7 @@ Run `./bin/ragflow_server --help` to verify the binary starts and lists its opti
 ```
 
 The OSS server runs all services in one Go process. It migrates the database, starts Admin and initializes the superuser,
-then starts API, Ingestor, Syncer and Chatter. No mode or initialization flags
+then starts API, Ingestor and Syncer. No mode or initialization flags
 are needed. Admin defaults to port `9381` and API to `9380`.
 
 If no superuser exists, startup creates `admin@ragflow.io`. Set

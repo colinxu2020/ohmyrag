@@ -17,11 +17,8 @@
 // Keys identifying each paged list whose search keywords and filter selection
 // are cleared after a deletion empties its current page.
 export const ListDeletionKey = {
-  AgentList: 'agentList',
   KnowledgeList: 'knowledgeList',
-  ChatList: 'chatList',
   SearchList: 'searchList',
   MemoryList: 'memoryList',
   FileList: 'fileList',
-  McpServerList: 'mcpServerList',
 } as const;

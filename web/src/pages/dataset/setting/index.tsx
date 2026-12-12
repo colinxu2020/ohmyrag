@@ -8,7 +8,6 @@ import { PageFrame } from '@/components/page-frame';
 import { ParserTreeSelect } from '@/components/parser-tree-select';
 import { SettingsFormLayout } from '@/components/settings-form-layout';
 import { useParserTreeData } from '@/components/parser-tree-select/use-parser-tree-data';
-import { usePrefillLatestPipelineVersion } from '@/components/parser-tree-select/use-prefill-latest-pipeline-version';
 import PipelineOperatorTabs from '@/components/pipeline-operator-tabs';
 import { Button, ButtonLoading } from '@/components/ui/button';
 import Divider from '@/components/ui/divider';
@@ -54,7 +53,6 @@ import {
   useSaveDatasetSetting,
 } from './hooks';
 import { normalizeParserConfigForComparison } from './parser-config';
-import { useFetchPipelineVersionList } from '@/hooks/use-pipeline-version-request';
 import { useRevealSubmitErrors } from './use-reveal-submit-errors';
 import { ApplyParserConfigDialog } from './apply-parser-config-dialog';
 import { hasManagePermissionPermission } from '@/ee/utils/permission-util';
@@ -182,28 +180,6 @@ function DatasetSettingForm() {
     ? (knowledgeDetails?.pipeline_version_id ?? '')
     : '';
 
-  // Reuse the select's catalog cache to prefill the latest saved version for
-  // unpinned datasets.
-  const { data: canvasVersions, loading: versionsLoading } =
-    useFetchPipelineVersionList(
-      parseType === ParseType.Pipeline && pipelineId ? pipelineId : undefined,
-    );
-  const latestVersionId = canvasVersions?.[0]?.id;
-  // Show the outdated bang only while the form still holds the SAVED pin:
-  // once the user picks a different (unsaved) version the bang would be
-  // misleading (design D3: hint only, never auto-upgrade).
-  const savedVersionOutdated =
-    !!knowledgeDetails?.pipeline_version_outdated &&
-    (pipelineVersionId ?? '') === (knowledgeDetails?.pipeline_version_id ?? '');
-
-  // Design section 8 (T37): an unpinned dataset still pre-selects the latest
-  // concrete canvas version once the version list resolves.
-  usePrefillLatestPipelineVersion(
-    form,
-    knowledgeDetails?.pipeline_version_id,
-    latestVersionId,
-  );
-
   // The saved parser_config overrides the DSL defaults only while the
   // selection matches the saved pipeline+version binding; a different version
   // renders that version's own DSL defaults. (The form's parser_config stays
@@ -211,8 +187,7 @@ function DatasetSettingForm() {
   const isSavedBindingSelected =
     !!selectedPipelineId &&
     selectedPipelineId === savedPipelineId &&
-    (!isPipelineMode ||
-      (pipelineVersionId ?? '') === (savedVersionId || latestVersionId || ''));
+    (!isPipelineMode || (pipelineVersionId ?? '') === (savedVersionId || ''));
 
   const {
     operatorNodes,
@@ -221,12 +196,10 @@ function DatasetSettingForm() {
     definitionUnavailable,
   } = usePipelineOperatorNodes({
     pipelineId: selectedPipelineId,
-    versionId: isPipelineMode ? pipelineVersionId : undefined,
     savedParserConfig: isSavedBindingSelected
       ? pipelineParserConfig
       : undefined,
     isBuiltin: !isPipelineMode,
-    versionPending: versionsLoading || (!!latestVersionId && !savedVersionId),
   });
 
   const { handleSave, loading: saveLoading } =
@@ -312,9 +285,7 @@ function DatasetSettingForm() {
         (data.parser_id || '') !== (savedValues?.parser_id || '') ||
         (data.pipeline_id || '') !== (savedValues?.pipeline_id || '') ||
         (data.pipeline_version_id || '') !==
-          (savedValues?.pipeline_version_id ||
-            (isPipelineMode && latestVersionId) ||
-            '') ||
+          (savedValues?.pipeline_version_id || '') ||
         !isEqual(parserConfig, savedParserConfig);
 
       // The tabs' starting values travel with the save: the version diff is
@@ -331,8 +302,6 @@ function DatasetSettingForm() {
     },
     [
       form,
-      isPipelineMode,
-      latestVersionId,
       handleSave,
       knowledgeDetails.document_count,
       operatorNodes,
@@ -469,7 +438,6 @@ function DatasetSettingForm() {
                             <ParserTreeSelect
                               value={parserSelectValue}
                               onChange={handleParserSelect}
-                              outdated={savedVersionOutdated}
                               invalid={fieldState.invalid}
                               disabled={readOnly}
                               accessUserId={knowledgeDetails?.user_id}

@@ -222,8 +222,6 @@ func (p *Parser) parseUserCommand() (*Command, error) {
 		return p.parseDevExplain()
 	case TokenChunk:
 		return p.parseDevChunk(false)
-	case TokenOpenaiChat:
-		return p.parseOpenaiChat()
 	case TokenLS, TokenCat, TokenSearch:
 		// For context engine
 		return p.parseFileSystemCommands()

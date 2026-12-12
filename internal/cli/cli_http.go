@@ -254,10 +254,6 @@ func (c *CLI) ExecuteAdminCommand(commandCount int, cmd *Command) (ResponseIf, e
 		return c.AdminListUserIngestionTasksCommand(commandCount, cmd)
 	case "admin_list_user_datasets":
 		return c.AdminListUserDatasetsCommand(commandCount, cmd)
-	case "admin_list_user_agents":
-		return c.AdminListUserAgentsCommand(commandCount, cmd)
-	case "admin_list_user_chats":
-		return c.AdminListUserChatsCommand(commandCount, cmd)
 	case "admin_list_user_searches":
 		return c.AdminListUserSearchesCommand(commandCount, cmd)
 	case "admin_list_user_models":
@@ -362,10 +358,6 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APIListDatasetDocumentsCommand(commandCount, cmd)
 	case "api_list_dataset_files":
 		return c.APIListDatasetFilesCommand(commandCount, cmd)
-	case "api_list_agents":
-		return c.APIListAgentsCommand(commandCount, cmd)
-	case "api_list_chats":
-		return c.APIListChatsCommand(commandCount, cmd)
 	case "api_list_searches":
 		return c.APIListSearchesCommand(commandCount, cmd)
 	case "api_list_memories":
@@ -379,10 +371,6 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APICreateAPIKeyCommand(commandCount, cmd)
 	case "api_create_dataset":
 		return c.APICreateDatasetCommand(commandCount, cmd)
-	case "api_create_agent":
-		return c.APICreateAgentCommand(commandCount, cmd)
-	case "api_create_chat":
-		return c.APICreateChatCommand(commandCount, cmd)
 	case "api_create_search":
 		return c.APICreateSearchCommand(commandCount, cmd)
 	case "api_create_memory":
@@ -449,14 +437,10 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APIDeleteProviderInstanceCommand(commandCount, cmd)
 	case "api_drop_dataset":
 		return c.APIDropDatasetCommand(commandCount, cmd)
-	case "api_drop_chat":
-		return c.APIDropChatCommand(commandCount, cmd)
 	case "api_drop_search":
 		return c.APIDropSearchCommand(commandCount, cmd)
 	case "api_drop_memory":
 		return c.APIDropMemoryCommand(commandCount, cmd)
-	case "api_drop_agent":
-		return c.APIDropAgentCommand(commandCount, cmd)
 	case "api_add_provider_instance":
 		return c.APIAddProviderInstanceCommand(commandCount, cmd)
 	case "api_list_provider_instances":
@@ -473,20 +457,10 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APIAddCustomModelCommand(commandCount, cmd)
 	case "api_chat_to_model":
 		return c.APIChatToModelCommand(commandCount, cmd)
-	case "api_openai_chat":
-		return c.APIOpenaiChatCommand(commandCount, cmd)
-	case "openai_chat_help":
-		printOpenaiChatHelp()
-		return nil, nil
 	case "api_embed_user_text":
 		return c.EmbedUserTextCommand(commandCount, cmd)
 	case "api_rarank_user_document":
 		return c.APIRerankUserDocumentCommand(commandCount, cmd)
-	case "chat completions":
-		return c.ChatCompletions(commandCount, cmd)
-	case "chat completions help":
-		printChatCompletionsHelp()
-		return nil, nil
 	case "tts_user_command":
 		return c.APITTSUserCommand(commandCount, cmd)
 	case "asr_user_command":

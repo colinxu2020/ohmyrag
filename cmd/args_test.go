@@ -134,7 +134,6 @@ func TestServerModeArguments(t *testing.T) {
 		{"api", common.ServerTypeAPI},
 		{"ingestor", common.ServerTypeIngestion},
 		{"syncer", common.ServerTypeFileSyncer},
-		{"chatter", common.ServerTypeChatter},
 		{"migrate", common.ServerTypeMigrate},
 	} {
 		t.Run(tt.mode, func(t *testing.T) {
@@ -164,7 +163,7 @@ func TestDisabledServerModeArguments(t *testing.T) {
 	for _, flags := range [][]string{
 		nil,
 		{"--no-migrate"},
-		{"--no-admin", "--no-api", "--no-ingestor", "--no-syncer", "--no-chatter", "--no-migrate"},
+		{"--no-admin", "--no-api", "--no-ingestor", "--no-syncer", "--no-migrate"},
 	} {
 		args, err := parseArgsFrom(append([]string{"server"}, flags...))
 		if err != nil {
@@ -181,7 +180,7 @@ func TestDisabledServerModeArguments(t *testing.T) {
 }
 
 func TestConflictingServerModeArguments(t *testing.T) {
-	modes := []string{"admin", "api", "ingestor", "syncer", "chatter", "migrate"}
+	modes := []string{"admin", "api", "ingestor", "syncer", "migrate"}
 	for i, first := range modes {
 		for _, second := range modes[i+1:] {
 			if _, err := parseArgsFrom([]string{"server", "--" + first, "--" + second}); err == nil {

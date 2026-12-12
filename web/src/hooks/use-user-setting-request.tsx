@@ -42,7 +42,6 @@ export const enum UserSettingApiAction {
   UserInfo = 'userInfo',
   TenantInfo = 'tenantInfo',
   SaveSetting = 'saveSetting',
-  FetchManualSystemTokenList = 'fetchManualSystemTokenList',
   FetchSystemTokenList = 'fetchSystemTokenList',
   RemoveSystemToken = 'removeSystemToken',
   CreateSystemToken = 'createSystemToken',
@@ -252,23 +251,6 @@ export const useFetchSystemVersion = () => {
   }, []);
 
   return { fetchSystemVersion, version, loading };
-};
-
-export const useFetchManualSystemTokenList = () => {
-  const {
-    data,
-    isPending: loading,
-    mutateAsync,
-  } = useMutation({
-    mutationKey: [UserSettingApiAction.FetchManualSystemTokenList],
-    mutationFn: async () => {
-      const { data } = await userService.listToken();
-
-      return data?.data ?? [];
-    },
-  });
-
-  return { data, loading, fetchSystemTokenList: mutateAsync };
 };
 
 export const useFetchSystemTokenList = () => {

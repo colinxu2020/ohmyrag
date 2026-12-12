@@ -18,9 +18,7 @@
 export enum RecentAppType {
   Dataset = 'dataset',
   Memory = 'memory',
-  Chat = 'chat',
   Search = 'search',
-  Agent = 'agent',
 }
 
 export interface IRecentApp {

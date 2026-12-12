@@ -19,12 +19,9 @@ import {
   AdminToken,
   AdminUserInfo,
   Authorization,
-  ThinkingLevel,
   Token,
   UserInfo,
 } from '@/constants/authorization';
-import { extraThinkingLevels } from '@/ee/hooks/use-thinking-levels';
-import { getSearchValue } from './common-util';
 
 type CredentialKeys = {
   authorization: string;
@@ -82,34 +79,11 @@ const storage = {
   getLanguage: (): string => {
     return localStorage.getItem('lng') as string;
   },
-  setThinkingLevel: (level: string) => {
-    localStorage.setItem(ThinkingLevel, level);
-  },
-  // The selector offers the naive ('0') and react ('5') levels; the edition
-  // overlay may add more (e.g. mode 8). A level persisted by a since-removed
-  // option falls back to the naive default rather than reaching the request
-  // as NaN.
-  getThinkingLevel: (): string => {
-    const level = localStorage.getItem(ThinkingLevel);
-    if (
-      level === '0' ||
-      level === '5' ||
-      extraThinkingLevels.has(level ?? '')
-    ) {
-      return level ?? '0';
-    }
-    return '0';
-  },
 };
 
 export const adminStorage = createCredentialStorage(AdminCredentialKeys);
 
-export const getAuthorization = () => {
-  const auth = getSearchValue('auth');
-  const authorization = auth ? 'Bearer ' + auth : storage.getAuthorization();
-
-  return authorization;
-};
+export const getAuthorization = () => storage.getAuthorization();
 
 export default storage;
 

@@ -1,7 +1,7 @@
 import {
   IBuiltInMetadataItem,
   IMetaDataReturnJSONSettings,
-} from '@/pages/dataset/components/metedata/interface';
+} from '@/components/dataset-metadata/interface';
 import { useCallback } from 'react';
 
 export type SaveBuiltinMetadataParams = {

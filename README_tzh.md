@@ -285,7 +285,7 @@ Docker 部署使用 `docker/.env` 和 `docker/docker-compose.yml`。鏡像、端
    ./bin/ragflow_server
    ```
 
-   開源版在一個 Go 程序中執行所有服務。啟動時先執行資料庫遷移，啟動 Admin 並初始化超級管理員，隨後啟動 API、Ingestor、Syncer 和 Chatter。Admin 預設監聽 `9381` 連接埠，API 預設監聽 `9380` 連接埠。停止此程序會停止所有服務。服務設定透過 `conf/service_conf.yaml` 或環境變數配置。
+   開源版在一個 Go 程序中執行所有服務。啟動時先執行資料庫遷移，啟動 Admin 並初始化超級管理員，隨後啟動 API、Ingestor 和 Syncer。Admin 預設監聽 `9381` 連接埠，API 預設監聽 `9380` 連接埠。停止此程序會停止所有服務。服務設定透過 `conf/service_conf.yaml` 或環境變數配置。
 
 6. 執行 `./bin/ragflow_server --help` 查看可用啟動參數。
 

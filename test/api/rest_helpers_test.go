@@ -185,7 +185,7 @@ func TestRESTHelperRedaction(t *testing.T) {
 			t.Fatalf("secret leaked: %s", body)
 		}
 	}
-	if strings.Contains(diagnosticURL("https://user:pass@host/chats?token=secret&page=2"), "secret") {
+	if strings.Contains(diagnosticURL("https://user:pass@host/datasets?token=secret&page=2"), "secret") {
 		t.Fatal("URL secret leaked")
 	}
 	if strings.Contains(diagnosticBody([]byte("token=secret")), "secret") {

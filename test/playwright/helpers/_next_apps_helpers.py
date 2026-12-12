@@ -25,9 +25,7 @@ def _goto_home(page, base_url: str) -> None:
 
 def _nav_click(page, testid: str) -> None:
     expected_path_map = {
-        "nav-chat": "/chats",
         "nav-search": "/searches",
-        "nav-agent": "/agents",
     }
     expected_path = expected_path_map.get(testid)
 
@@ -53,9 +51,7 @@ def _nav_click(page, testid: str) -> None:
         return
 
     nav_text_map = {
-        "nav-chat": "chat",
         "nav-search": "search",
-        "nav-agent": "agent",
     }
     label = nav_text_map.get(testid)
     if label:
@@ -95,9 +91,7 @@ def _open_create_from_list(
             create_btn.first.click()
         else:
             create_text_map = {
-                "create-chat": r"create\s+chat",
                 "create-search": r"create\s+search",
-                "create-agent": r"create\s+agent",
             }
             pattern = create_text_map.get(create_btn_testid)
             clicked = False
@@ -109,9 +103,7 @@ def _open_create_from_list(
 
             if not clicked:
                 empty_text_map = {
-                    "chats-empty-create": r"no chat app created yet",
                     "search-empty-create": r"no search app created yet",
-                    "agents-empty-create": r"no agent",
                 }
                 empty_pattern = empty_text_map.get(empty_testid)
                 if empty_pattern:
@@ -124,16 +116,6 @@ def _open_create_from_list(
                 fallback_card = page.locator(".border-dashed, [class*='border-dashed']").first
                 expect(fallback_card).to_be_visible(timeout=RESULT_TIMEOUT_MS)
                 fallback_card.click()
-    if modal_testid == "agent-create-modal":
-        menu = page.locator("[data-testid='agent-create-menu']")
-        if menu.count() > 0 and menu.first.is_visible():
-            create_blank = menu.locator("text=/create from blank/i")
-            if create_blank.count() > 0 and create_blank.first.is_visible():
-                create_blank.first.click()
-            else:
-                first_item = menu.locator("[role='menuitem']").first
-                expect(first_item).to_be_visible(timeout=RESULT_TIMEOUT_MS)
-                first_item.click()
     modal = page.locator(f"[data-testid='{modal_testid}']")
     expect(modal).to_be_visible(timeout=RESULT_TIMEOUT_MS)
     return modal
@@ -175,18 +157,10 @@ def _select_first_dataset_and_save(
     response_timeout_ms: int = 30000,
     post_save_ready_locator=None,
 ) -> None:
-    chat_root = page.locator("[data-testid='chat-detail']")
     search_root = page.locator("[data-testid='search-detail']")
     scope_root = None
     combobox_testid = None
     save_testid = None
-    try:
-        if chat_root.count() > 0 and chat_root.is_visible():
-            scope_root = chat_root
-            combobox_testid = "chat-datasets-combobox"
-            save_testid = "chat-settings-save"
-    except Exception:
-        pass
     if scope_root is None:
         try:
             if search_root.count() > 0 and search_root.is_visible():
@@ -214,7 +188,6 @@ def _select_first_dataset_and_save(
         settings_candidates = [
             scope_root.locator("button:has(svg.lucide-settings)"),
             scope_root.locator("button:has(svg[class*='settings'])"),
-            scope_root.locator("[data-testid='chat-settings']"),
             scope_root.locator("[data-testid='search-settings']"),
             scope_root.locator("button", has_text=re.compile(r"search settings", re.I)),
             scope_root.locator("button", has=scope_root.locator("svg.lucide-settings")),
@@ -351,7 +324,7 @@ def _select_first_dataset_and_save(
         kb_ids = payload.get("kb_ids")
         return isinstance(kb_ids, list) and len(kb_ids) > 0
 
-    response_url_pattern = "/api/v1/chats" if save_testid == "chat-settings-save" else "/api/v1/searches/"
+    response_url_pattern = "/api/v1/searches/"
     last_payload = {}
     last_combobox_text = ""
     last_list_text = ""
@@ -401,91 +374,6 @@ def _select_first_dataset_and_save(
     raise AssertionError(
         f"Dataset selection did not persist in save payload. save_testid={save_testid!r} payload={last_payload!r} combobox_text={last_combobox_text!r} list_text={last_list_text[:200]!r}"
     )
-
-
-def _send_chat_and_wait_done(page, text: str, timeout_ms: int = 60000) -> None:
-    textarea = page.locator("[data-testid='chat-textarea']")
-    expect(textarea).to_be_visible(timeout=RESULT_TIMEOUT_MS)
-    tag_name = ""
-    contenteditable = None
-    try:
-        tag_name = textarea.evaluate("el => el.tagName")
-    except Exception:
-        tag_name = ""
-    try:
-        contenteditable = textarea.get_attribute("contenteditable")
-    except Exception:
-        contenteditable = None
-
-    is_input = tag_name in ("INPUT", "TEXTAREA")
-    is_editable = is_input or contenteditable == "true"
-    if not is_editable:
-        raise AssertionError(f"chat-textarea is not an editable element. url={page.url} tag={tag_name!r} contenteditable={contenteditable!r}")
-
-    textarea.fill(text)
-    typed_value = ""
-    try:
-        if is_input:
-            typed_value = textarea.input_value()
-        else:
-            typed_value = textarea.inner_text()
-    except Exception:
-        typed_value = ""
-
-    if text not in (typed_value or ""):
-        textarea.click()
-        page.keyboard.press("Control+A")
-        page.keyboard.type(text)
-        try:
-            if is_input:
-                typed_value = textarea.input_value()
-            else:
-                typed_value = textarea.inner_text()
-        except Exception:
-            typed_value = ""
-        if text not in (typed_value or ""):
-            raise AssertionError(f"Failed to type prompt into chat-textarea. url={page.url} tag={tag_name!r} contenteditable={contenteditable!r} typed_value={typed_value!r}")
-
-    composer = textarea.locator("xpath=ancestor::form[1]")
-    if composer.count() == 0:
-        composer = textarea.locator("xpath=ancestor::div[1]")
-    send_button = None
-    if composer.count() > 0:
-        if hasattr(composer, "get_by_role"):
-            send_button = composer.get_by_role("button", name=re.compile(r"send message", re.I))
-        if send_button is None or send_button.count() == 0:
-            send_button = composer.locator("button", has_text=re.compile(r"send message", re.I))
-    if send_button is not None and send_button.count() > 0:
-        send_button.first.click()
-        send_used = True
-    else:
-        textarea.press("Enter")
-        send_used = False
-
-    status_marker = page.locator("[data-testid='chat-stream-status']").first
-    try:
-        expect(status_marker).to_have_attribute("data-status", "idle", timeout=timeout_ms)
-    except Exception as exc:
-        try:
-            # Some UI builds remove the stream-status marker when generation finishes.
-            expect(page.locator("[data-testid='chat-stream-status']")).to_have_count(0, timeout=timeout_ms)
-            return
-        except Exception:
-            pass
-        try:
-            marker_count = page.locator("[data-testid='chat-stream-status']").count()
-        except Exception:
-            marker_count = -1
-        try:
-            status_value = status_marker.get_attribute("data-status")
-        except Exception:
-            status_value = None
-        raise AssertionError(
-            "Chat stream status marker not idle within timeout. "
-            f"url={page.url} marker_count={marker_count} status={status_value!r} "
-            f"tag={tag_name!r} contenteditable={contenteditable!r} "
-            f"typed_value={typed_value!r} send_button_used={send_used}"
-        ) from exc
 
 
 def _wait_for_url_regex(page, pattern: str, timeout_ms: int = RESULT_TIMEOUT_MS) -> None:

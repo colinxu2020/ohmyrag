@@ -33,9 +33,9 @@ jest.mock('./components/app-sidebar/user-footer', () => ({
 }));
 
 describe('RootLayout sidebar providers', () => {
-  it('renders AppSidebar with the agent sidebar collapse provider', () => {
+  it('renders AppSidebar on the search detail page', () => {
     render(
-      <MemoryRouter initialEntries={['/agent/agent-1']}>
+      <MemoryRouter initialEntries={['/search/search-1']}>
         <RootLayout />
       </MemoryRouter>,
     );

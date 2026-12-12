@@ -183,9 +183,6 @@ func migrateColumnWidths(ctx context.Context, db *gorm.DB) error {
 		{&entity.UserTenant{}, "TenantTTSID", "user_tenant", "tenant_tts_id", common.GroupModelRefWidth},
 		{&entity.UserTenant{}, "TenantOCRID", "user_tenant", "tenant_ocr_id", common.GroupModelRefWidth},
 		{&entity.UserTenant{}, "TenantDecisionID", "user_tenant", "tenant_decision_id", common.GroupModelRefWidth},
-		{&entity.Chat{}, "TenantLLMID", "dialog", "tenant_llm_id", common.GroupModelRefWidth},
-		{&entity.Chat{}, "TenantDecisionID", "dialog", "tenant_decision_id", common.GroupModelRefWidth},
-		{&entity.Chat{}, "TenantRerankID", "dialog", "tenant_rerank_id", common.GroupModelRefWidth},
 		{&entity.Knowledgebase{}, "TenantEmbdID", "knowledgebase", "tenant_embd_id", common.GroupModelRefWidth},
 		{&entity.Memory{}, "TenantEmbdID", "memory", "tenant_embd_id", common.GroupModelRefWidth},
 		{&entity.Memory{}, "TenantLLMID", "memory", "tenant_llm_id", common.GroupModelRefWidth},
@@ -864,12 +861,6 @@ func modifyColumnTypes(ctx context.Context, db *gorm.DB) error {
 	}
 
 	specs := []columnSpec{
-		// dialog.top_k is deliberately absent. The entity field is int64, and the
-		// MySQL driver maps an int64 to bigint by width (getSchemaIntAndUnitType
-		// switches on field.Size, so a `type:int` tag cannot override it).
-		// AutoMigrate therefore rewrote the column back to bigint immediately
-		// after this pass ran, and the two owners traded the column on every
-		// startup. AutoMigrate is the single owner now.
 		// tenant_llm.api_key mirrors Python's TextField(null=True).
 		{
 			table: "tenant_llm", column: "api_key",
@@ -877,24 +868,6 @@ func modifyColumnTypes(ctx context.Context, db *gorm.DB) error {
 			definition: "text",
 		},
 		tenantModelInstanceAPIKeyColumnSpec,
-		// api_token.dialog_id mirrors Python's CharField(max_length=32, null=True).
-		{
-			table: "api_token", column: "dialog_id",
-			columnType: "varchar(32)", nullable: true,
-			definition: "varchar(32)",
-		},
-		// canvas_template.title/description mirror Python's JSONField, which is a
-		// nullable LONGTEXT.
-		{
-			table: "canvas_template", column: "title",
-			columnType: "longtext", nullable: true,
-			definition: "longtext NULL",
-		},
-		{
-			table: "canvas_template", column: "description",
-			columnType: "longtext", nullable: true,
-			definition: "longtext NULL",
-		},
 		// system_settings.value mirrors Python's EmptyStringTextField(null=False).
 		{
 			table: "system_settings", column: "value",

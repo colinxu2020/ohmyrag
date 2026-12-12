@@ -14,7 +14,6 @@ import (
 // Connector is the service boundary shared by both MCP transports.
 type Connector interface {
 	ListDatasets(context.Context, int, int, string, bool) (string, error)
-	ListChats(context.Context, int, int, string, bool) (string, error)
 	Retrieval(context.Context, RetrievalRequest) (string, error)
 }
 
@@ -61,10 +60,6 @@ func newServer(ctx context.Context, connector Connector) *sdk.Server {
 		text, err := connector.ListDatasets(ctx, input.Page, input.PageSize, "create_time", true)
 		return textResult(text), nil, err
 	})
-	sdk.AddTool(server, tools[2], func(ctx context.Context, _ *sdk.CallToolRequest, input pageInput) (*sdk.CallToolResult, any, error) {
-		text, err := connector.ListChats(ctx, input.Page, input.PageSize, "create_time", true)
-		return textResult(text), nil, err
-	})
 	requestContext := ctx
 	server.AddReceivingMiddleware(func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
@@ -77,21 +72,11 @@ func newServer(ctx context.Context, connector Connector) *sdk.Server {
 				if err != nil {
 					return nil, err
 				}
-				chats, err := connector.ListChats(ctx, 1, 30, "create_time", true)
-				if err != nil {
-					return nil, err
-				}
-				// Descriptions are built for this request, never stored on a shared server.
-				// They include this caller's datasets and chats, so the result is not shareable.
 				result := &sdk.ListToolsResult{Tools: make([]*sdk.Tool, len(tools))}
 				result.CacheScope = "private"
 				for i, tool := range tools {
 					copy := *tool
-					if i == 2 {
-						copy.Description += chats
-					} else {
-						copy.Description += datasets
-					}
+					copy.Description += datasets
 					result.Tools[i] = &copy
 				}
 				return result, nil
@@ -99,7 +84,7 @@ func newServer(ctx context.Context, connector Connector) *sdk.Server {
 			if method == "tools/call" {
 				call := req.(*sdk.CallToolRequest)
 				switch call.Params.Name {
-				case "ragflow_retrieval", "ragflow_list_datasets", "ragflow_list_chats":
+				case "ragflow_retrieval", "ragflow_list_datasets":
 				default:
 					result := textResult(fmt.Sprintf("Tool not found: %s", call.Params.Name))
 					result.IsError = true

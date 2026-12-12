@@ -4,8 +4,8 @@ import { Languages } from '@/components/cross-language-form-field';
 import { ParseDocumentType } from '@/components/layout-recognize-form-field';
 import { Operator } from '@/constants/agent';
 import { FileType } from '@/constants/file';
-import { normalizeParserFormValues } from '@/pages/agent/form/parser-form/utils';
-import { transformApiResponseToForm } from '@/pages/agent/form/title-chunker-form/hook';
+import { normalizeParserFormValues } from '@/components/ingestion/form/parser-form/utils';
+import { transformApiResponseToForm } from '@/components/ingestion/form/title-chunker-form/hook';
 import {
   getOperatorType,
   normalizeOperatorForm,

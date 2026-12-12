@@ -4,27 +4,6 @@ from typing import Any, List, Optional
 
 
 @dataclass
-class ChatSample:
-    t0: float
-    t1: Optional[float]
-    t2: Optional[float]
-    error: Optional[str] = None
-    response_text: Optional[str] = None
-
-    @property
-    def first_token_latency(self) -> Optional[float]:
-        if self.t1 is None:
-            return None
-        return self.t1 - self.t0
-
-    @property
-    def total_latency(self) -> Optional[float]:
-        if self.t2 is None:
-            return None
-        return self.t2 - self.t0
-
-
-@dataclass
 class RetrievalSample:
     t0: float
     t1: Optional[float]

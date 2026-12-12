@@ -24,7 +24,6 @@ import {
 } from '../next-searches/hooks';
 import { useCheckSettings } from './hooks';
 import './index.less';
-import { SearchEmbedButton } from './search-embed-button';
 import SearchHome from './search-home';
 import { SearchSetting } from './search-setting';
 import { SearchSidebar } from './sidebar';
@@ -73,10 +72,6 @@ export default function SearchPage() {
 
       <section className="min-h-0 min-w-0 flex-1 pt-2.5">
         <PageFrame>
-          <header className="flex shrink-0 justify-end p-5">
-            <SearchEmbedButton />
-          </header>
-
           <div
             className="min-h-0 flex-1"
             data-testid="search-detail-content-frame"

@@ -53,7 +53,7 @@ import { KnowledgeCell } from './knowledge-cell';
 import { LinkToDatasetDialog } from './link-to-dataset-dialog';
 import { UseMoveDocumentShowType } from './use-move-file';
 import { useNavigateToOtherFolder } from './use-navigate-to-folder';
-import { isFolderType, isKnowledgeBaseType } from './util';
+import { isFolderType, isKnowledgeBaseType } from '@/utils/file-type';
 
 type FilesTableProps = Pick<
   ReturnType<typeof useFetchFileList>,

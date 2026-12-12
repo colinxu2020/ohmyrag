@@ -49,33 +49,3 @@ func TestFloatFromSearchConfigKeepsNarrowContract(t *testing.T) {
 		})
 	}
 }
-
-// TestGenerationFloatFallsBackOnInvalidPersistedValue guards the end-to-end
-// path from a saved llm_setting to the LLM request body: a persisted string
-// such as "NaN" must fall back instead of producing a non-finite float.
-func TestGenerationFloatFallsBackOnInvalidPersistedValue(t *testing.T) {
-	for _, invalid := range []any{"NaN", "Inf", "0.7", json.Number("0.7"), int32(1)} {
-		got := generationFloat(map[string]interface{}{"temperature": invalid}, "temperature", 0.7)
-		if got == nil || *got != 0.7 {
-			t.Fatalf("generationFloat(temperature=%v) = %v, want fallback 0.7", invalid, got)
-		}
-	}
-}
-
-// TestGenerationFloatHonorsEnabledFlag covers the coupled {key}/{key}_enabled
-// pair: a disabled flag substitutes the fallback even when a valid value is
-// persisted, and an enabled flag keeps a valid persisted value.
-func TestGenerationFloatHonorsEnabledFlag(t *testing.T) {
-	if got := generationFloat(map[string]interface{}{
-		"temperature":         0.9,
-		"temperature_enabled": false,
-	}, "temperature", 0.7); got == nil || *got != 0.7 {
-		t.Fatalf("disabled flag = %v, want fallback 0.7", got)
-	}
-	if got := generationFloat(map[string]interface{}{
-		"temperature":         0.9,
-		"temperature_enabled": true,
-	}, "temperature", 0.7); got == nil || *got != 0.9 {
-		t.Fatalf("enabled flag = %v, want persisted 0.9", got)
-	}
-}

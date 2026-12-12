@@ -41,58 +41,34 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/engine"
-	"ragflow/internal/engine/kvrocks"
 	"ragflow/internal/server"
 	"ragflow/internal/server/bootstrap"
 )
 
-func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs, agentServices *bootstrap.AgentServices) error {
-	if !kvrocks.IsEnabled() {
-		return fmt.Errorf("API requires Kvrocks for shared channel runtime status")
-	}
-
+func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs, services *bootstrap.Services) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	globalConfig := server.GetConfig()
-
-	// Install the mode-8 Codex configuration before any chat path reads it. A
-	// missing endpoint keeps mode 8 disabled (the engine degrades to the
-	// regular pipeline).
-	apiServerCfg := globalConfig.GetAPIServerConfig()
-	service.SetCodexConfig(&apiServerCfg.Codex)
-	// Bind the mode 8 MCP handle/binding store to the shared Kvrocks, so
-	// authorization survives across the processes that mint (API) and resolve
-	// (/mcp/codex).
-	service.InstallCodexKVStore()
-	// Install the bridge's web-search seam: the /mcp/codex handler rebuilds a
-	// conversation's provider callback on demand (only for turns that enabled
-	// web search), so the credentials never enter the shared KV.
-	service.InstallCodexWebSearchResolver()
 
 	// Initialize service layer
 	userService := service.NewUserService()
 	userTenantService := service.NewUserTenantService()
 	documentService := document.NewDocumentService()
 	datasetsService := dataset.NewDatasetService()
-	metadataService := agentServices.MetadataService
+	metadataService := services.MetadataService
 	chunkService := chunk.NewChunkService()
 	tenantService := service.NewTenantService()
-	chatService := service.NewChatService()
-	chatChannelService := service.NewChatChannelService()
 	langfuseService := service.NewLangfuseService()
-	chatSessionService := service.NewChatSessionService()
-	openaiChatService := service.NewOpenAIChatService()
 	systemService := service.NewSystemService()
 	statsService := service.NewStatsService()
 	connectorService := service.NewConnectorService()
 	searchService := service.NewSearchService()
 	fileService := file.NewFileService(documentService)
-	memoryService := agentServices.MemoryService
-	mcpService := service.NewMCPService()
+	memoryService := services.MemoryService
 	modelProviderService := service.NewModelProviderService()
-	modelFactory := agentServices.ModelFactory
-	modelCallService := agentServices.ModelCallService
+	modelFactory := services.ModelFactory
+	modelCallService := services.ModelCallService
 	docEngine := engine.Get()
 	documentDAO := dao.NewDocumentDAO()
 
@@ -105,43 +81,15 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	systemHandler := handler.NewSystemHandler(systemService)
 	statsHandler := handler.NewStatsHandler(statsService)
 	chunkHandler := handler.NewChunkHandler(chunkService, userService)
-	chatHandler := handler.NewChatHandler(chatService, userService)
-	chatChannelHandler := handler.NewChatChannelHandler(chatChannelService)
 	langfuseHandler := handler.NewLangfuseHandler(langfuseService)
-	chatSessionHandler := handler.NewChatSessionHandler(chatSessionService, userService)
-	openaiChatHandler := handler.NewOpenAIChatHandler(openaiChatService)
 	connectorHandler := handler.NewConnectorHandler(connectorService, userService)
 	searchHandler := handler.NewSearchHandler(searchService, userService)
 	fileHandler := handler.NewFileHandler(fileService, userService)
 	memoryHandler := handler.NewMemoryHandler(memoryService)
-	mcpHandler := handler.NewMCPHandler(mcpService)
 
-	// MCP server endpoint — exposes RAGFlow capabilities as MCP tools
-	// (ragflow_retrieval, ragflow_list_datasets, ragflow_list_chats) to
-	// external AI clients via JSON-RPC over HTTP.
-	mcpServerHandler := handler.NewMCPServerHandler(datasetsService, chatService)
+	mcpServerHandler := handler.NewMCPServerHandler(datasetsService)
 	skillSearchHandler := handler.NewSkillSearchHandler(docEngine, documentService)
 	providerHandler := handler.NewProviderHandler(userService, modelProviderService, modelCallService)
-	agentService := agentServices.AgentService
-	agentHandler := handler.NewAgentHandler(ctx, agentService, fileService)
-
-	// Public chatbot/agentbot endpoints (api/v1/chatbots/...,
-	// api/v1/agentbots/...) and the agent attachment download.
-	// BotService delegates the agentBot completion to agentService so
-	// both paths share the same canvas runner.
-	botService := service.NewBotService(agentService)
-	botHandler := handler.NewBotHandler(botService)
-
-	searchBotHandler := handler.NewSearchBotHandler(
-		searchService,
-		tenantService,
-		modelFactory,
-		chunkService,
-	)
-	askService := service.NewAskService(chunkService, nil, 0, 0)
-	searchBotHandler.SetAskService(askService)
-	chatHandler.SetMindMapDependencies(searchService, tenantService, modelFactory, chunkService)
-	searchHandler.SetCompletionDependencies(modelFactory, askService)
 	pluginHandler := handler.NewPluginHandler(service.NewPluginService())
 	modelHandler := handler.NewModelHandler(service.NewModelProviderService())
 
@@ -171,25 +119,17 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 		systemHandler,
 		statsHandler,
 		chunkHandler,
-		chatHandler,
-		chatChannelHandler,
 		langfuseHandler,
-		chatSessionHandler,
 		connectorHandler,
 		searchHandler,
 		fileHandler,
 		memoryHandler,
-		mcpHandler,
 		mcpServerHandler,
 		skillSearchHandler,
 		providerHandler,
-		agentHandler,
-		searchBotHandler,
 		difyRetrievalHandler,
 		pluginHandler,
 		modelHandler,
-		openaiChatHandler,
-		botHandler,
 		componentsHandler,
 		pipelineHandler,
 		compilationTemplateHandler,
@@ -202,7 +142,7 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	ginEngine.RemoveExtraSlash = true
 	// Only honor X-Forwarded-For / X-Real-IP from the configured proxies
 	// (default: the loopback nginx bundled in the image), never from every
-	// peer. c.ClientIP() feeds the agent webhook ip_whitelist gate and the
+	// peer. c.ClientIP() feeds the
 	// login audit records, so gin's trust-everything default would let any
 	// caller pick its own address.
 	if err := common.ConfigureTrustedProxies(ginEngine, globalConfig.GetAPIServerConfig().TrustedProxies); err != nil {
@@ -223,9 +163,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 
 	// Setup routes
 	r.Setup(ginEngine)
-
-	cache := service.NewChatChannelRuntimeCache(kvrocks.Get().GetClient())
-	service.SetChatChannelRuntimeProvider(cache.Read)
 
 	apiServerConfig := globalConfig.GetAPIServerConfig()
 
@@ -266,13 +203,10 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	var mcpListener net.Listener
 	mcpConfig := apiServerConfig.MCP
 	if mcpConfig.Enabled {
-		mcpHandler, err := mcpServerHandler.NewStandalone(ctx, authHandler, mcpConfig)
 		if err != nil {
 			return err
 		}
 
-		mcpCloser = mcpHandler
-		defer mcpHandler.Close()
 		mcpAddr := net.JoinHostPort(strings.Trim(mcpConfig.Host, "[]"), strconv.Itoa(mcpConfig.Port))
 		mcpListener, err = net.Listen("tcp", mcpAddr)
 		if err != nil {
@@ -281,7 +215,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 		defer mcpListener.Close()
 		mcpSrv = &http.Server{
 			Addr:              mcpAddr,
-			Handler:           mcpHandler,
 			BaseContext:       func(net.Listener) context.Context { return ctx },
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       60 * time.Second,

@@ -21,7 +21,7 @@ import "testing"
 // The model-reference migration walks a fixed column list; a reference column
 // missing from it would be skipped silently.
 func TestModelIDColumnsCoverDecision(t *testing.T) {
-	for _, table := range []string{"tenant", "dialog"} {
+	for _, table := range []string{"tenant"} {
 		found := false
 		for _, column := range modelIDStringColumns[table] {
 			if column == "decision_id" {

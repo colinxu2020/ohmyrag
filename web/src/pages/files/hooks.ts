@@ -5,7 +5,7 @@ import { IFile } from '@/interfaces/database/file-manager';
 import { ConnectFileToKnowledgeMode } from '@/interfaces/request/file-manager';
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { isFolderType } from './util';
+import { isFolderType } from '@/utils/file-type';
 
 export const useGetFolderId = () => {
   const [searchParams] = useSearchParams();

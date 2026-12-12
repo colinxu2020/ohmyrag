@@ -34,15 +34,15 @@ describe('AudioPreviewer', () => {
       data: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/mpeg' }),
     });
 
-    render(<AudioPreviewer url="/api/v1/agents/attachments/doc1/preview" />);
+    render(<AudioPreviewer url="/api/v1/documents/doc1/preview" />);
 
     await waitFor(() =>
       expect(screen.getByTestId('document-audio-player')).toBeInTheDocument(),
     );
-    expect(MockRequest).toHaveBeenCalledWith(
-      '/api/v1/agents/attachments/doc1/preview',
-      { method: 'GET', responseType: 'blob' },
-    );
+    expect(MockRequest).toHaveBeenCalledWith('/api/v1/documents/doc1/preview', {
+      method: 'GET',
+      responseType: 'blob',
+    });
     expect(
       screen.getByTestId('document-audio-player').getAttribute('src'),
     ).toBe('blob:audio/mpeg');
@@ -51,7 +51,7 @@ describe('AudioPreviewer', () => {
   it('renders an error state and no player when the response carries no blob', async () => {
     MockRequest.mockResolvedValue({ data: { code: 1999 } });
 
-    render(<AudioPreviewer url="/api/v1/agents/attachments/doc2/preview" />);
+    render(<AudioPreviewer url="/api/v1/documents/doc2/preview" />);
 
     await waitFor(() =>
       expect(screen.getByTestId('document-audio-error')).toBeInTheDocument(),
@@ -72,8 +72,8 @@ describe('AudioPreviewer', () => {
         }),
     );
 
-    const oldUrl = '/api/v1/agents/attachments/old/preview';
-    const newUrl = '/api/v1/agents/attachments/new/preview';
+    const oldUrl = '/api/v1/documents/old/preview';
+    const newUrl = '/api/v1/documents/new/preview';
     const { rerender } = render(<AudioPreviewer url={oldUrl} />);
     rerender(<AudioPreviewer url={newUrl} />);
 

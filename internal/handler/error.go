@@ -20,7 +20,6 @@ import (
 	"errors"
 	"net/http"
 	"ragflow/internal/license"
-	"strings"
 
 	"ragflow/internal/common"
 	"ragflow/internal/service"
@@ -56,9 +55,7 @@ func HandleNoRoute(c *gin.Context) {
 	// the Python API render as HTTP 200 / code 100 with the exception's repr()
 	// as the message. gin instead falls through to NoRoute, so emit the same
 	// body here to keep the error paths byte-for-byte aligned.
-	if isOAuthLoginNoRoute(c) ||
-		(c.Request.Method == http.MethodPost && c.Request.URL.Path == "/api/v1/chats//sessions") ||
-		(c.Request.Method == http.MethodPatch && strings.HasSuffix(c.Request.URL.Path, "/sessions/")) {
+	if isOAuthLoginNoRoute(c) {
 		common.RespondError(c, common.CodeExceptionError, "<MethodNotAllowed '405: Method Not Allowed'>")
 		return
 	}

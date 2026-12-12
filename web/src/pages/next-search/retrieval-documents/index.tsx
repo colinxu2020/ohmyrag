@@ -31,11 +31,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
-import {
-  useAllTestingResult,
-  useChunkIsTesting,
-  useSelectTestingResult,
-} from '@/hooks/use-knowledge-request';
+import type { ITestingResult } from '@/interfaces/database/dataset';
 import { cn } from '@/lib/utils';
 import { CheckIcon, ChevronDown, Files, XIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -45,38 +41,18 @@ interface IProps {
   onTesting(documentIds: string[]): void;
   setSelectedDocumentIds(documentIds: string[]): void;
   selectedDocumentIds: string[];
-  setLoading?: (loading: boolean) => void;
+  documents: ITestingResult['documents'];
 }
 
 const RetrievalDocuments = ({
   onTesting,
   selectedDocumentIds,
   setSelectedDocumentIds,
-  setLoading,
+  documents,
 }: IProps) => {
   const { t } = useTranslation();
-  const { documents: documentsAll } = useAllTestingResult();
-  const { documents } = useSelectTestingResult();
-  const isTesting = useChunkIsTesting();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
 
-  useEffect(() => {
-    if (isTesting) {
-      setLoading?.(true);
-    } else {
-      setLoading?.(false);
-    }
-  }, [isTesting, setLoading]);
-
-  const latestDocuments =
-    documentsAll?.length > documents?.length ? documentsAll : documents;
-  // Keep the last non-empty list so the popover anchor is not unmounted
-  // while a new testing request is pending.
-  const documentsRef = useRef(latestDocuments);
-  if (latestDocuments?.length) {
-    documentsRef.current = latestDocuments;
-  }
-  const useDocuments = documentsRef.current;
   const [selectedValues, setSelectedValues] =
     useState<string[]>(selectedDocumentIds);
 
@@ -85,25 +61,17 @@ const RetrievalDocuments = ({
   }, [selectedDocumentIds]);
 
   const multiOptions = useMemo(() => {
-    if (!useDocuments || !useDocuments.length) {
+    if (!documents || !documents.length) {
       return [];
     }
-    return useDocuments?.map((item) => {
+    return documents?.map((item) => {
       return {
         label: item.doc_name,
         value: item.doc_id,
         disabled: item.doc_name === 'Disabled User',
-        // suffix: (
-        //   <div className="flex justify-between gap-3 ">
-        //     <div>{item.count}</div>
-        //     <div>
-        //       <Eye />
-        //     </div>
-        //   </div>
-        // ),
       };
     });
-  }, [useDocuments]);
+  }, [documents]);
 
   // The last selection handed to the parent. Compared on close so a re-render
   // with fresh props cannot make us fire the search twice.
@@ -172,7 +140,7 @@ const RetrievalDocuments = ({
   return (
     <Popover open={isPopoverOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        {useDocuments?.length > 0 && (
+        {documents?.length > 0 && (
           <Button
             onClick={handleTogglePopover}
             className={cn(
@@ -183,7 +151,7 @@ const RetrievalDocuments = ({
               <div className="flex flex-wrap items-center gap-2">
                 <Files />
                 <span>
-                  {selectedDocumentIds?.length ?? 0}/{useDocuments?.length ?? 0}
+                  {selectedDocumentIds?.length ?? 0}/{documents?.length ?? 0}
                 </span>
                 {t('knowledgeDetails.subbarFiles')}
               </div>

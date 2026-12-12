@@ -70,12 +70,6 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 		&entity.User{},
 		&entity.Tenant{},
 		&entity.UserTenant{},
-		&entity.API4Conversation{},
-		&entity.API4ConversationMessage{},
-		&entity.API4ConversationReference{},
-		&entity.ChatSession{},
-		&entity.ConversationMessage{},
-		&entity.ConversationReference{},
 	); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}

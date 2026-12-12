@@ -24,9 +24,6 @@ def benchmark_server():
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self):
-            self.send_body(b'{"code":0,"data":{"id":"chat","llm_id":"fixture-model"}}')
-
         def do_POST(self):
             self.rfile.read(int(self.headers.get("Content-Length", "0")))
             with self.server.lock:
@@ -39,10 +36,6 @@ def benchmark_server():
             if self.path.endswith("/retrieval"):
                 bodies = [b'{"code":0,"data":{"chunks":[]}}', b'{"code":102}', b'{"code":0}', b"[]"]
                 self.send_body(bodies[index], status=503 if index == 2 else 200)
-            else:
-                content = b'data: {"choices":[{"delta":{"content":"answer"}}]}\n\n'
-                bodies = [content + b"data: [DONE]\n\n", content, content + b"data: [DONE]\n\n", content + b'data: {"error":{"message":"failed"}}\n\n']
-                self.send_body(bodies[index], status=503 if index == 2 else 200, content_type="text/event-stream; charset=utf-8")
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.requests = 0
@@ -57,15 +50,14 @@ def benchmark_server():
         server.server_close()
 
 
-@pytest.mark.parametrize("command", ["chat", "retrieval"])
 @pytest.mark.parametrize("concurrency", [1, 2])
-def test_cli_finishes_mixed_workload_and_reports_only_successful_latency(benchmark_server, command, concurrency):
+def test_cli_finishes_mixed_workload_and_reports_only_successful_latency(benchmark_server, concurrency):
     repo = Path(__file__).resolve().parents[3]
     args = [
         sys.executable,
         "-m",
         "benchmark",
-        command,
+        "retrieval",
         "--base-url",
         f"http://127.0.0.1:{benchmark_server.server_port}",
         "--api-key",
@@ -77,10 +69,7 @@ def test_cli_finishes_mixed_workload_and_reports_only_successful_latency(benchma
         "--json",
         "--print-response",
     ]
-    if command == "chat":
-        args += ["--chat-id", "chat", "--model", "fixture-model", "--message", "hello"]
-    else:
-        args += ["--dataset-id", "dataset", "--question", "hello"]
+    args += ["--dataset-id", "dataset", "--question", "hello"]
     env = {**os.environ, "PYTHONPATH": str(repo / "test"), "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
     result = subprocess.run(args, cwd=repo, env=env, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 1, result.stderr
@@ -92,9 +81,6 @@ def test_cli_finishes_mixed_workload_and_reports_only_successful_latency(benchma
     assert report["success_qps"] == pytest.approx(report["qps"] / 5)
     assert len(report["errors"]) == 4
     assert len(report["responses"]) == 5
-    latency = "total_latency" if command == "chat" else "latency"
+    latency = "latency"
     assert report[latency]["count"] == 1
-    if command == "chat":
-        assert report["first_token_latency"]["count"] == 1
-        assert any("[error]" in response and "answer" in response for response in report["responses"])
     assert "Traceback" not in result.stderr

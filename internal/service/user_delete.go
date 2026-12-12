@@ -454,14 +454,11 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 		return err
 	}
 	owner := data.ownedTenantID
-	var chatIDs, canvasIDs, conversationIDs, apiConversationIDs []string
+	var canvasIDs []string
 	var connectorIDs, providerIDs, instanceIDs, modelIDs []string
 	var ingestionTaskIDs, pipelineLogIDs, memoryTaskIDs []string
 	var err error
 	if owner != "" {
-		if chatIDs, err = selectIDs(&entity.Chat{}, "tenant_id = ?", owner); err != nil {
-			return err
-		}
 		if connectorIDs, err = selectIDs(&entity.Connector{}, "tenant_id = ?", owner); err != nil {
 			return err
 		}
@@ -470,26 +467,6 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 		}
 	}
 	if canvasIDs, err = selectIDs(&entity.UserCanvas{}, "user_id = ?", userID); err != nil {
-		return err
-	}
-	if len(chatIDs) > 0 {
-		conversationIDs, err = selectIDs(&entity.ChatSession{}, "dialog_id IN ? OR user_id = ?", chatIDs, userID)
-		if err != nil {
-			return err
-		}
-	} else {
-		conversationIDs, err = selectIDs(&entity.ChatSession{}, "user_id = ?", userID)
-		if err != nil {
-			return err
-		}
-	}
-	apiDialogIDs := append(append([]string{}, chatIDs...), canvasIDs...)
-	if len(apiDialogIDs) > 0 {
-		apiConversationIDs, err = selectIDs(&entity.API4Conversation{}, "dialog_id IN ? OR user_id = ?", apiDialogIDs, userID)
-	} else {
-		apiConversationIDs, err = selectIDs(&entity.API4Conversation{}, "user_id = ?", userID)
-	}
-	if err != nil {
 		return err
 	}
 	if len(providerIDs) > 0 {
@@ -542,32 +519,6 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 		if err = tx.Model(&entity.MemoryTask{}).Where("memory_id IN ?", memoryIDs(data.memories)).Pluck("task_id", &memoryTaskIDs).Error; err != nil {
 			return err
 		}
-	}
-	for _, child := range []struct {
-		label string
-		model interface{}
-		ids   []string
-	}{
-		{"conversation messages", &entity.ConversationMessage{}, conversationIDs},
-		{"conversation references", &entity.ConversationReference{}, conversationIDs},
-		{"API conversation messages", &entity.API4ConversationMessage{}, apiConversationIDs},
-		{"API conversation references", &entity.API4ConversationReference{}, apiConversationIDs},
-	} {
-		if err := removeIDs(child.label, child.model, "conversation_id", child.ids); err != nil {
-			return err
-		}
-	}
-	if err := removeIDs("conversations", &entity.ChatSession{}, "id", conversationIDs); err != nil {
-		return err
-	}
-	if err := removeIDs("API conversations", &entity.API4Conversation{}, "id", apiConversationIDs); err != nil {
-		return err
-	}
-	if err := removeIDs("chat channels", &entity.ChatChannel{}, "chat_id", chatIDs); err != nil {
-		return err
-	}
-	if err := removeIDs("chats", &entity.Chat{}, "id", chatIDs); err != nil {
-		return err
 	}
 	if err := removeIDs("agent versions", &entity.UserCanvasVersion{}, "user_canvas_id", canvasIDs); err != nil {
 		return err
@@ -679,10 +630,8 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 			label string
 			model interface{}
 		}{
-			{"chat channels", &entity.ChatChannel{}},
 			{"searches", &entity.Search{}},
 			{"memories", &entity.Memory{}},
-			{"MCP servers", &entity.MCPServer{}},
 			{"skill search configurations", &entity.SkillSearchConfig{}},
 			{"compilation templates", &entity.CompilationTemplate{}},
 			{"compilation template groups", &entity.CompilationTemplateGroup{}},

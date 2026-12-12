@@ -60,11 +60,7 @@ type Service struct {
 	documentDAO          *dao.DocumentDAO
 	taskDAO              *dao.TaskDAO
 	kbDAO                *dao.KnowledgebaseDAO
-	canvasDAO            *dao.UserCanvasDAO
-	chatDAO              *dao.ChatDAO
-	chatSessionDAO       *dao.ChatSessionDAO
 	apiTokenDAO          *dao.APITokenDAO
-	api4ConvDAO          *dao.API4ConversationDAO
 	ingestionTaskDAO     *dao.IngestionTaskDAO
 	ingestionTaskLogDao  *dao.IngestionTaskLogDAO
 	ingestionTaskSvc     *servicepkg.IngestionTaskService
@@ -89,11 +85,7 @@ func NewService() *Service {
 		documentDAO:          dao.NewDocumentDAO(),
 		taskDAO:              dao.NewTaskDAO(),
 		kbDAO:                dao.NewKnowledgebaseDAO(),
-		canvasDAO:            dao.NewUserCanvasDAO(),
-		chatDAO:              dao.NewChatDAO(),
-		chatSessionDAO:       dao.NewChatSessionDAO(),
 		apiTokenDAO:          dao.NewAPITokenDAO(),
-		api4ConvDAO:          dao.NewAPI4ConversationDAO(),
 		ingestionTaskDAO:     dao.NewIngestionTaskDAO(),
 		ingestionTaskLogDao:  dao.NewIngestionTaskLogDAO(),
 		ingestionTaskSvc:     servicepkg.NewIngestionTaskService(),
@@ -573,8 +565,6 @@ func (s *Service) ListUserAPITokens(ctx context.Context, username string) ([]map
 			"user_id":     token.UserID,
 			"tenant_id":   token.TenantID,
 			"token":       token.Token,
-			"beta":        token.Beta,
-			"dialog_id":   token.DialogID,
 			"source":      token.Source,
 			"create_time": token.CreateTime,
 			"create_date": token.CreateDate,
@@ -604,13 +594,11 @@ func (s *Service) GenerateUserAPIToken(ctx context.Context, username string) (ma
 
 	// 3. Generate API token
 	key := common.GenerateAPIToken()
-	beta := common.GenerateBetaAPIToken()
 
 	apiToken := &entity.APIToken{
 		TenantID: tenantID,
 		UserID:   &user.ID,
 		Token:    key,
-		Beta:     &beta,
 	}
 
 	// 4. Save API token
@@ -622,7 +610,6 @@ func (s *Service) GenerateUserAPIToken(ctx context.Context, username string) (ma
 		"user_id":     user.ID,
 		"tenant_id":   tenantID,
 		"token":       key,
-		"beta":        beta,
 		"create_time": apiToken.CreateTime,
 		"create_date": apiToken.CreateDate,
 		"update_time": apiToken.UpdateTime,

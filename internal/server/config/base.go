@@ -55,6 +55,5 @@ func (c *Config) InitDefaults() {
 	c.serverNames["api"] = "ragflow-api"
 	c.serverNames["ingestor"] = "ragflow-ingestor"
 	c.serverNames["syncer"] = "ragflow-syncer"
-	c.serverNames["chatter"] = "ragflow-chatter"
 	c.serverNames["deepdoc"] = "ragflow-deepdoc"
 }

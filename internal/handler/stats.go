@@ -16,15 +16,7 @@
 
 package handler
 
-import (
-	"errors"
-	"time"
-
-	"ragflow/internal/common"
-	"ragflow/internal/service"
-
-	"github.com/gin-gonic/gin"
-)
+import "ragflow/internal/service"
 
 type StatsHandler struct {
 	statsService *service.StatsService
@@ -35,34 +27,4 @@ func NewStatsHandler(statsService *service.StatsService) *StatsHandler {
 	return &StatsHandler{
 		statsService: statsService,
 	}
-}
-
-// GetChatStats returns API conversation statistics for the current user's tenant.
-func (h *StatsHandler) GetChatStats(c *gin.Context) {
-	now := time.Now()
-	fromDate := c.DefaultQuery("from_date", now.AddDate(0, 0, -7).Format("2006-01-02 00:00:00"))
-	toDate := c.DefaultQuery("to_date", now.Format("2006-01-02 15:04:05"))
-	if len(toDate) == 10 {
-		toDate += " 23:59:59"
-	}
-
-	var source *string
-	if _, ok := c.GetQuery("canvas_id"); ok {
-		agentSource := "agent"
-		source = &agentSource
-	}
-	ctx := c.Request.Context()
-
-	// Get stats
-	stats, err := h.statsService.GetChatStats(ctx, fromDate, toDate, source)
-	if err != nil {
-		code := common.CodeExceptionError
-		if errors.Is(err, service.ErrTenantNotFound) {
-			code = common.CodeDataError
-		}
-		common.RespondError(c, code, err.Error())
-		return
-	}
-
-	common.RespondSuccess(c, stats, "success")
 }

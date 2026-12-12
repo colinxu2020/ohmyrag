@@ -39,14 +39,6 @@ func TestListResponsePrintOutHandlesMalformedData(t *testing.T) {
 			new: func(data map[string]interface{}) ResponseIf { return &ListSyncLogsResponse{Data: data} },
 		},
 		{
-			name: "agents", totalKey: "total", listKey: "canvas",
-			new: func(data map[string]interface{}) ResponseIf { return &ListAgentsResponse{Data: data} },
-		},
-		{
-			name: "chats", totalKey: "total", listKey: "chats",
-			new: func(data map[string]interface{}) ResponseIf { return &ListChatsResponse{Data: data} },
-		},
-		{
 			name: "searches", totalKey: "total", listKey: "search_apps",
 			new: func(data map[string]interface{}) ResponseIf { return &ListSearchesResponse{Data: data} },
 		},
@@ -115,14 +107,6 @@ func TestListResponsePrintOutDisplaysValidData(t *testing.T) {
 		{
 			name: "sync logs", totalKey: "total", listKey: "logs",
 			new: func(data map[string]interface{}) ResponseIf { return &ListSyncLogsResponse{Data: data} },
-		},
-		{
-			name: "agents", totalKey: "total", listKey: "canvas",
-			new: func(data map[string]interface{}) ResponseIf { return &ListAgentsResponse{Data: data} },
-		},
-		{
-			name: "chats", totalKey: "total", listKey: "chats",
-			new: func(data map[string]interface{}) ResponseIf { return &ListChatsResponse{Data: data} },
 		},
 		{
 			name: "searches", totalKey: "total", listKey: "search_apps",

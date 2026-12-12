@@ -24,7 +24,7 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/engine"
-	"ragflow/internal/entity"
+	modelModule "ragflow/internal/entity/models"
 	"ragflow/internal/rag/prompts"
 	"regexp"
 
@@ -35,8 +35,6 @@ import (
 	"github.com/kaptinlin/jsonrepair"
 
 	"go.uber.org/zap"
-
-	modelModule "ragflow/internal/entity/models"
 )
 
 var extraNewlinesRe = regexp.MustCompile(`\n{3,}`)
@@ -889,28 +887,6 @@ func ApplyMetaDataFilter(
 	}
 
 	return baseDocIDs
-}
-
-// chatMetadataDocIDs is shared by standard retrieval and the agent's corpus tools.
-func (s *ChatPipelineService) chatMetadataDocIDs(ctx context.Context, chat *entity.Chat, question string, model *modelModule.ChatModel, docIDs, kbIDs []string) []string {
-	if chat.MetaDataFilter == nil || len(*chat.MetaDataFilter) == 0 || len(kbIDs) == 0 || question == "" {
-		return docIDs
-	}
-	var meta common.MetaData
-	var err error
-	if s.MetadataSvc != nil {
-		meta, err = s.MetadataSvc.GetFlattedMetaByKBs(ctx, kbIDs)
-	}
-	if err != nil {
-		common.Warn("loadMetaData failed; skipping meta_data_filter", zap.Error(err))
-		return docIDs
-	}
-	chatRef := &ChatModelRef{TenantID: chat.TenantID, Ref: strings.TrimSpace(chat.LLMID), Model: model}
-	if filtered := ApplyMetaDataFilter(ctx, *chat.MetaDataFilter, meta, question, chatRef, docIDs, kbIDs); filtered != nil {
-		common.Debug("meta_data_filter applied", zap.Int("filtered_count", len(filtered)), zap.Int("pre_filter_count", len(docIDs)))
-		return filtered
-	}
-	return docIDs
 }
 
 func constrainDocIDs(baseDocIDs, filteredDocIDs []string) []string {

@@ -160,8 +160,3 @@ func GenerateAPIToken() string {
 	// Use URL-safe base64 encoding
 	return "ragflow-" + base64.RawURLEncoding.EncodeToString(bytesArray)
 }
-
-// GenerateBetaAPIToken generates a beta access key
-func GenerateBetaAPIToken() string {
-	return GenerateUUID()
-}

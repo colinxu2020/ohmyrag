@@ -250,23 +250,6 @@ class TestDatasetUpdate:
             dataset.update(payload)
         assert client.list_datasets(id=dataset.id)[0].parser_id == original
 
-    def test_pipeline_mode_and_switch_back(self, client, add_dataset_func, integration_settings):
-        pipeline_id = integration_settings.get("pipeline_id")
-        version_id = integration_settings.get("pipeline_version_id")
-        if not pipeline_id or not version_id:
-            pytest.fail("Set RAGFLOW_SDK_PIPELINE_ID and RAGFLOW_SDK_PIPELINE_VERSION_ID to an accessible versioned ingestion pipeline")
-        dataset = add_dataset_func
-        dataset.update({"parse_type": 2, "pipeline_id": pipeline_id, "pipeline_version_id": version_id})
-        assert dataset.parse_type == 2
-        assert dataset.pipeline_id == pipeline_id
-        assert client.list_datasets(id=dataset.id)[0].pipeline_id == pipeline_id
-        dataset.update({"parse_type": 1, "parser_id": "general"})
-        assert dataset.parse_type == 1
-        assert dataset.pipeline_id is None
-        retrieved = client.list_datasets(id=dataset.id)[0]
-        assert retrieved.parse_type == 1
-        assert retrieved.pipeline_id is None
-
     def test_pagerank(self, client, add_dataset_func, integration_settings):
         engine = integration_settings.get("doc_engine")
         if not engine:

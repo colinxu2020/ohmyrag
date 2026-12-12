@@ -126,7 +126,7 @@ func TestSearchServiceCreateAndUpdateRoundTrip(t *testing.T) {
 	// The owner can update name + merge config.
 	req = &UpdateSearchRequest{
 		Name:         "Updated Name",
-		SearchConfig: map[string]interface{}{"summary": true, "keywords_similarity_weight": 0.7},
+		SearchConfig: map[string]interface{}{"highlight": true, "keywords_similarity_weight": 0.7},
 	}
 	updated, err := NewSearchService().UpdateSearch(ctx, created.SearchID, req)
 	if err != nil {
@@ -135,7 +135,7 @@ func TestSearchServiceCreateAndUpdateRoundTrip(t *testing.T) {
 	if updated.Name != "Updated Name" {
 		t.Fatalf("expected updated name, got %q", updated.Name)
 	}
-	if updated.SearchConfig["summary"] != true {
+	if updated.SearchConfig["highlight"] != true {
 		t.Fatalf("expected merged search_config, got %#v", updated.SearchConfig)
 	}
 	keywordsWeight, keywordsOK := updated.SearchConfig["keywords_similarity_weight"].(float64)

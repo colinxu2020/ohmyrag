@@ -72,7 +72,6 @@ const (
 	AdminMode               CommandLineMode = "admin"
 	IngestorMode            CommandLineMode = "ingestor" // If we want to access ingestor
 	SyncerMode              CommandLineMode = "syncer"   // If we want to access syncer
-	ChatterMode             CommandLineMode = "chatter"  // If we want to access chatter
 	DefaultAPIServer                        = "default"
 	DefaultIngestorServer                   = "default"
 	DefaultFileSyncerServer                 = "default"
@@ -247,10 +246,6 @@ func ParseArgs(args []string) (*CommandLineConfig, error) {
 			commandLineConfig.CLIMode = IngestorMode
 			commandLineConfig.Interactive = true
 			commandLineConfig.OutputFormat = OutputFormatTable
-		case "--chatter":
-			commandLineConfig.CLIMode = ChatterMode
-			commandLineConfig.Interactive = true
-			commandLineConfig.OutputFormat = OutputFormatTable
 		case "--syncer":
 			commandLineConfig.CLIMode = SyncerMode
 			commandLineConfig.Interactive = true
@@ -311,7 +306,7 @@ func ParseArgs(args []string) (*CommandLineConfig, error) {
 				continue
 			case "-v", "--verbose", "--help", "-help", "--version", "-V":
 				continue
-			case "--admin", "--ingestor", "--syncer", "--chatter":
+			case "--admin", "--ingestor", "--syncer":
 				return nil, fmt.Errorf("unexpected parameter: %s", arg)
 			}
 
@@ -470,7 +465,7 @@ func ParseArgs(args []string) (*CommandLineConfig, error) {
 				return nil, fmt.Errorf("token is invalid in ingestor mode")
 			case "-f", "--config":
 				return nil, fmt.Errorf("config is invalid in ingestor mode")
-			case "--admin", "--api", "--syncer", "--chatter":
+			case "--admin", "--api", "--syncer":
 				return nil, fmt.Errorf("unexpected parameter: %s", arg)
 			}
 
@@ -530,7 +525,7 @@ func ParseArgs(args []string) (*CommandLineConfig, error) {
 				return nil, fmt.Errorf("token is invalid in ingestor mode")
 			case "-f", "--config":
 				return nil, fmt.Errorf("config is invalid in ingestor mode")
-			case "--admin", "--api", "--chatter":
+			case "--admin", "--api":
 				return nil, fmt.Errorf("unexpected parameter: %s", arg)
 			}
 
@@ -1083,8 +1078,6 @@ Commands (User Mode):
   SHOW VERSION;                                          - Show version info
   PING;                                                  - Ping server
   LIST DATASETS;                                         - List user datasets
-  LIST AGENTS;                                           - List user agents
-  LIST CHATS;                                            - List user chats
   LIST PROVIDERS;                                        - List model providers
   LIST DEFAULT MODELS;                                   - List default models
   LIST KEYS;                                             - List API keys
@@ -1104,10 +1097,6 @@ Commands (User Mode):
   USE MODEL 'model@instance@provider';                   - Set current model for chat
   CHAT MESSAGE 'message';                                - Chat using current model
   CHAT WITH 'model@instance@provider' MESSAGE 'message'; - Chat with specified model
-  OPENAI_CHAT 'chat_id' 'message' [options] ;            - OpenAI-compatible chat
-                                                           (run openai_chat -h for detailed options)
-  CHAT COMPLETIONS 'question' [options] ;                - Chat completions via /api/v1/chat/completions
-                                                           (run chat completions -h for detailed options)
   RESYNC DATASET 'name';                                 - Rebuild a dataset's index by re-ingesting every document
 
 Commands (Admin Mode):
@@ -1273,104 +1262,6 @@ Datasets syntax (full filter set):
         document_ids ['d1', 'd2'];
     search 'manual' on datasets 'kb1' with
         metadata_condition '{"logic":"and","conditions":[{"name":"author","comparison_operator":"=","value":"Luo"}]}';
-`
-	fmt.Println(help)
-}
-
-// printOpenaiChatHelp prints help for the OPENAI_CHAT command.
-func printOpenaiChatHelp() {
-	help := `OPENAI_CHAT — hit POST /api/v1/openai/<chat_id>/chat/completions
-
-Syntax:
-  OPENAI_CHAT 'chat_id' 'message'
-       [system "..."]
-       [history "user:...;assistant:...;user:..."]
-       [history_delimiter "<char>"]
-       [model <string>]
-       [temperature <float>] [max_tokens <int>] [stream <bool>]
-       [top_p <float>] [frequency_penalty <float>] [presence_penalty <float>]
-       [extra_body <json>] ;
-
-Required positional:
-  'chat_id'   the dialog id (becomes the URL path segment)
-  'message'   the user message content
-
-Named options (any order; all optional with defaults):
-  system            '...'           override the system prompt
-  history           '...'           prior turns: user:...;assistant:...;user:...
-  history_delimiter '...'           turn separator for history (default ';')
-  model             '...'           'model' (sentinel) or composite (default 'model')
-  temperature       <float>         0..2  (default 0)
-  max_tokens        <int>           (default 0 = server/model default)
-  stream            <bool>          true|false  (default false)
-  top_p             <float>         0..1
-  frequency_penalty <float>         -2..2
-  presence_penalty  <float>         -2..2
-  extra_body        <json>          '{"reference":true,...}'
-
-Defaults:
-  model       'model'  — server resolves to the dialog's configured LLM
-  stream      false
-  temperature 0
-  history_delimiter ';'      — commas in content survive unchanged
-
-extra_body allowlist:
-  reference            bool
-  reference_metadata   { include?: bool, fields?: string[] }
-  metadata_condition   { logic?: "and"|"or", conditions?: [{key, operator, value}] }
-
-Examples:
-  OPENAI_CHAT 'cid' 'Hello, how are you?';
-  OPENAI_CHAT 'cid' 'Hello' model 'Qwen/Qwen3-8B@ling@SILICONFLOW' temperature 0.7 max_tokens 512;
-  OPENAI_CHAT 'cid' 'Hello' stream true;
-  OPENAI_CHAT 'cid' 'next' system 'You are concise.' history 'user:q1;assistant:a1';
-  OPENAI_CHAT 'cid' 'Hello' extra_body '{"reference":true,"metadata_condition":{"logic":"and","conditions":[{"key":"doc_type","operator":"is","value":"faq"}]}}';
-`
-	fmt.Println(help)
-}
-
-// printChatCompletionsHelp prints help for the CHAT COMPLETIONS command.
-func printChatCompletionsHelp() {
-	help := `CHAT COMPLETIONS — hit POST /api/v1/chat/completions
-
-Syntax:
-  CHAT COMPLETIONS 'question'
-       chat_id '...'
-       [session "..."] [llm "..."]
-       [system "..."] [history "..."] [history_delimiter "<char>"]
-       [temperature <float>] [max_tokens <int>] [stream <bool>]
-       [top_p <float>] [frequency_penalty <float>] [presence_penalty <float>]
-       [legacy <bool>] ;
-
-Required positional:
-  'question'  the user question
-
-Named options (any order; all optional with defaults):
-  chat_id           '...'  the dialog id (optional)
-  session           '...'  existing session/conversation id
-  llm               '...'  override the dialog's LLM
-  system            '...'  override the system prompt
-  history           '...'  prior turns: user:...;assistant:...;user:...
-  history_delimiter '...'  turn separator for history (default ';')
-  temperature       <float>  0..2  (default 0)
-  max_tokens        <int>    (default 0 = server/model default)
-  stream            <bool>   true|false  (default false)
-  top_p             <float>  0..1
-  frequency_penalty <float>  -2..2
-  presence_penalty  <float>  -2..2
-  legacy            <bool>   use legacy SSE format
-
-Defaults:
-  stream            false
-  temperature       0
-  history_delimiter ';'
-
-Examples:
-  CHAT COMPLETIONS 'Hello, how are you?' chat_id 'cid';
-  CHAT COMPLETIONS 'Explain quantum computing' chat_id 'cid' stream true;
-  CHAT COMPLETIONS 'Next question' chat_id 'cid' session 'sess-abc123';
-  CHAT COMPLETIONS 'What about X?' chat_id 'cid' system 'You are a helpful assistant.' history 'user:Tell me about Y;assistant:Y is...';
-  CHAT COMPLETIONS 'Summarize' chat_id 'cid' llm 'Qwen/Qwen3-8B@ling@SILICONFLOW' temperature 0.7 max_tokens 512;
 `
 	fmt.Println(help)
 }

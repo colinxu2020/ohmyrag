@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"ragflow/internal/agent/canvas"
-	_ "ragflow/internal/agent/component"
 	"ragflow/internal/agent/runtime"
 	"ragflow/internal/common"
 	kvrocks "ragflow/internal/engine/kvrocks"
@@ -547,4 +546,8 @@ func progressSinkContext(ctx context.Context) (context.Context, context.CancelFu
 		return context.WithCancel(ctx)
 	}
 	return context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+}
+
+func init() {
+	runtime.InstallDefaultRegistryFactory()
 }

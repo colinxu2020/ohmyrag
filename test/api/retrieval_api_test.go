@@ -370,31 +370,3 @@ func TestRESTRetrievalChunkDeletionConsistency(t *testing.T) {
 	}
 	waitRESTRetrievalIDs(t, f.request(), nil)
 }
-
-func TestRESTRelatedQuestions(t *testing.T) {
-	path := "/searchbots/related-questions"
-	for _, token := range []string{"", "invalid-api-key"} {
-		config := *TestConfig
-		config.APIKey = token
-		restCode(t, restCall(t, &config, http.MethodPost, path, apiObject{"question": "botanical archives"}, nil), 200, 102)
-	}
-	restCode(t, restCall(t, TestConfig, http.MethodPost, path, apiObject{}, nil), 200, 101)
-	t.Run("generation", func(t *testing.T) {
-		chat := createRESTChat(t, nil)
-		if model, ok := chat["llm_id"].(string); !ok || model == "" {
-			t.Skip("related questions requires a configured default chat model")
-		}
-		ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
-		defer cancel()
-		questions := array(t, restOK(t, restCallContext(t, ctx, TestConfig, http.MethodPost, path, apiObject{"question": "How can botanical archives preserve coriander specimens?"}, nil))["data"])
-		if len(questions) == 0 {
-			t.Fatal("related question generation returned no questions")
-		}
-		for _, item := range questions {
-			question, ok := item.(string)
-			if !ok || strings.TrimSpace(question) == "" || strings.Contains(question, "**ERROR**") {
-				t.Fatalf("invalid generated question: %v", item)
-			}
-		}
-	})
-}

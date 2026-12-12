@@ -1,10 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-const mockNavigateToChat = jest.fn();
 const mockNavigateToDataset = jest.fn();
 const mockNavigateToMemory = jest.fn();
 const mockNavigateToSearch = jest.fn();
-const mockNavigateToAgent = jest.fn();
 
 const mockUseFetchRecentApps = jest.fn();
 
@@ -14,12 +12,9 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('@/hooks/logic-hooks/navigate-hooks', () => ({
   useNavigatePage: () => ({
-    navigateToChat: (id: string) => () => mockNavigateToChat(id),
     navigateToDataset: (id: string) => () => mockNavigateToDataset(id),
     navigateToMemory: (id: string) => () => mockNavigateToMemory(id),
     navigateToSearch: (id: string) => () => mockNavigateToSearch(id),
-    navigateToAgent: (id: string, category: string) => () =>
-      mockNavigateToAgent(id, category),
   }),
 }));
 
@@ -28,7 +23,6 @@ jest.mock('@/hooks/use-recent-app-request', () => ({
 }));
 
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { AgentCategory } from '@/constants/agent';
 import { RecentAppType } from '@/interfaces/database/recent-app';
 import { Recents } from './recents';
 
@@ -45,14 +39,12 @@ const RecentApps = [
     name: 'Memory',
     update_time: 40,
   },
-  { id: 'chat-1', type: RecentAppType.Chat, name: 'Chat', update_time: 30 },
   {
     id: 'search-1',
     type: RecentAppType.Search,
     name: 'Search',
     update_time: 20,
   },
-  { id: 'agent-1', type: RecentAppType.Agent, name: 'Agent', update_time: 10 },
 ];
 
 beforeAll(() => {
@@ -93,18 +85,11 @@ describe('Recents', () => {
 
     fireEvent.click(screen.getByText('Dataset'));
     fireEvent.click(screen.getByText('Memory'));
-    fireEvent.click(screen.getByText('Chat'));
     fireEvent.click(screen.getByText('Search'));
-    fireEvent.click(screen.getByText('Agent'));
 
     expect(mockNavigateToDataset).toHaveBeenCalledWith('dataset-1');
     expect(mockNavigateToMemory).toHaveBeenCalledWith('memory-1');
-    expect(mockNavigateToChat).toHaveBeenCalledWith('chat-1');
     expect(mockNavigateToSearch).toHaveBeenCalledWith('search-1');
-    expect(mockNavigateToAgent).toHaveBeenCalledWith(
-      'agent-1',
-      AgentCategory.AgentCanvas,
-    );
   });
 
   it('shows the empty state when there are no recent apps', () => {

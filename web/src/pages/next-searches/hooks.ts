@@ -29,7 +29,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from 'ahooks';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router';
+import { useParams } from 'react-router';
 
 export const SearchKeys = {
   filters: () => ['searchFilters'] as const,
@@ -208,24 +208,6 @@ interface DeleteSearchResponse {
   message: string;
 }
 
-export interface IllmSettingProps {
-  llm_id: string;
-  parameter: string;
-  temperature?: number;
-  top_p?: number;
-  frequency_penalty?: number;
-  presence_penalty?: number;
-  temperature_enabled?: boolean;
-  top_p_enabled?: boolean;
-  frequency_penalty_enabled?: boolean;
-  presence_penalty_enabled?: boolean;
-}
-interface IllmSettingEnableProps {
-  temperatureEnabled?: boolean;
-  topPEnabled?: boolean;
-  presencePenaltyEnabled?: boolean;
-  frequencyPenaltyEnabled?: boolean;
-}
 export interface ISearchAppDetailProps {
   avatar: any;
   created_by: string;
@@ -236,23 +218,17 @@ export interface ISearchAppDetailProps {
   search_config: {
     cross_languages: string[];
     doc_ids: string[];
-    chat_id: string;
     highlight: boolean;
     kb_ids: string[];
     keyword: boolean;
-    query_mindmap: boolean;
-    related_search: boolean;
     rerank_id: string;
     use_rerank?: boolean;
     similarity_threshold: number;
-    summary: boolean;
-    llm_setting: IllmSettingProps & IllmSettingEnableProps;
     top_k: number;
     rerank_candidates_count: number;
     use_kg: boolean;
     keywords_similarity_weight?: number;
     web_search: boolean;
-    chat_settingcross_languages: string[];
     meta_data_filter?: {
       method: string;
       manual: { key: string; op: string; value: string }[];
@@ -269,26 +245,13 @@ interface SearchDetailResponse {
   message: string;
 }
 
-export const useFetchSearchDetail = (tenantId?: string) => {
-  const { id } = useParams();
-
-  const [searchParams] = useSearchParams();
-  const shared_id = searchParams.get('shared_id');
-  const searchId = id || shared_id;
+export const useFetchSearchDetail = () => {
+  const { id: searchId } = useParams();
 
   const { data, isLoading, isError } = useQuery<SearchDetailResponse, Error>({
     queryKey: ['searchDetail', searchId],
-    enabled: !shared_id || !!tenantId,
     queryFn: async () => {
-      let res;
-      if (shared_id) {
-        res = await searchService.getSearchDetailShare(
-          { params: { search_id: searchId, tenant_id: tenantId } },
-          true,
-        );
-      } else {
-        res = await searchService.getSearchDetail({ search_id: searchId });
-      }
+      const res = await searchService.getSearchDetail({ search_id: searchId });
       const response = res.data;
       if (response.code !== 0) {
         throw new Error(response.message || 'Failed to fetch search detail');
@@ -356,7 +319,7 @@ export const useUpdateSearch = () => {
       }
       return response.data;
     },
-    onSuccess: (data, variables) => {
+    onSuccess: (_, variables) => {
       message.success(t('message.updated'));
       queryClient.invalidateQueries({
         queryKey: ['searchDetail', variables.search_id],
@@ -379,27 +342,27 @@ export const useRenameSearch = () => {
   const { navigateToSearch } = useNavigatePage();
   const {
     visible: openCreateModal,
-    hideModal: hideChatRenameModal,
-    showModal: showChatRenameModal,
+    hideModal: hideSearchRenameModal,
+    showModal: showSearchRenameModal,
   } = useSetModalState();
   const { updateSearch } = useUpdateSearch();
   const { createSearch } = useCreateSearch();
   const [loading, setLoading] = useState(false);
 
-  const handleShowChatRenameModal = useCallback(
+  const handleShowSearchRenameModal = useCallback(
     (record?: ISearchAppProps) => {
       if (record) {
         setSearch(record);
       }
-      showChatRenameModal();
+      showSearchRenameModal();
     },
-    [showChatRenameModal],
+    [showSearchRenameModal],
   );
 
   const handleHideModal = useCallback(() => {
-    hideChatRenameModal();
+    hideSearchRenameModal();
     setSearch({} as ISearchAppProps);
-  }, [hideChatRenameModal]);
+  }, [hideSearchRenameModal]);
 
   const onSearchRenameOk = useCallback(
     async (name: string, callBack?: () => void) => {
@@ -447,6 +410,6 @@ export const useRenameSearch = () => {
     onSearchRenameOk,
     openCreateModal,
     hideSearchRenameModal: handleHideModal,
-    showSearchRenameModal: handleShowChatRenameModal,
+    showSearchRenameModal: handleShowSearchRenameModal,
   };
 };

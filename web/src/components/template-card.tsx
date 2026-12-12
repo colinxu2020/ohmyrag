@@ -1,9 +1,7 @@
 import { HomeCard } from '@/components/home-card';
 import { Button } from '@/components/ui/button';
 import { TemplateCardLayout } from '@/constants/template-card';
-import { IFlowTemplate } from '@/interfaces/database/agent';
 import { cn } from '@/lib/utils';
-import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 type TemplateCardProps = {
@@ -56,32 +54,6 @@ export function TemplateCard({
           </div>
         ) : undefined
       }
-    />
-  );
-}
-
-type WorkflowTemplateCardProps = {
-  template: IFlowTemplate;
-  language: keyof IFlowTemplate['title'];
-  onUse: (template: IFlowTemplate) => void;
-};
-
-export function WorkflowTemplateCard({
-  template,
-  language,
-  onUse,
-}: WorkflowTemplateCardProps) {
-  const handleUse = useCallback(() => {
-    onUse(template);
-  }, [onUse, template]);
-
-  return (
-    <TemplateCard
-      name={template.title[language]}
-      description={template.description[language]}
-      avatar={template.avatar}
-      onUse={handleUse}
-      layout={TemplateCardLayout.FooterAction}
     />
   );
 }

@@ -50,14 +50,13 @@ export function SearchDropdown({
     dataset.operator_permission ?? 0,
     dataset.tenant_id,
   );
-  const handleShowChatRenameModal: MouseEventHandler<HTMLDivElement> =
-    useCallback(
-      (e) => {
-        e.stopPropagation();
-        showSearchRenameModal(dataset);
-      },
-      [dataset, showSearchRenameModal],
-    );
+  const handleShowRenameModal: MouseEventHandler<HTMLDivElement> = useCallback(
+    (e) => {
+      e.stopPropagation();
+      showSearchRenameModal(dataset);
+    },
+    [dataset, showSearchRenameModal],
+  );
   const handleDelete: MouseEventHandler<HTMLDivElement> = useCallback(() => {
     deleteSearch({ search_id: dataset.id });
   }, [dataset.id, deleteSearch]);
@@ -76,7 +75,7 @@ export function SearchDropdown({
           manageItems={
             <DropdownMenuItem
               justifyBetween={false}
-              onClick={handleShowChatRenameModal}
+              onClick={handleShowRenameModal}
             >
               <PenLine /> {t('common.rename')}
             </DropdownMenuItem>

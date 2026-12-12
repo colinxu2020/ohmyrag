@@ -139,45 +139,6 @@ func TestAgentEventsParallelItemsKeepDistinctInvocations(t *testing.T) {
 	}
 }
 
-func TestAgentEventsCompiledLoopIncludesIterationsAndParent(t *testing.T) {
-	var events []common.AgentEvent
-	ctx := WithAgentEventSink(t.Context(), func(event common.AgentEvent) { events = append(events, event) })
-	run := func(ctx context.Context, _ map[string]any) (*CanvasState, error) {
-		state := NewCanvasState("lease", "")
-		ctx = WithState(ctx, state)
-		c := counterLoopDSL(1, 3, 10)
-		bump := c.Components["bump"]
-		bump.DisplayName = "Increase counter"
-		c.Components["bump"] = bump
-		compiled, err := Compile(ctx, c)
-		if err != nil {
-			return state, err
-		}
-		_, err = compiled.Workflow.Invoke(ctx, map[string]any{})
-		return state, err
-	}
-	for range NewRunner().Run(ctx, run, "agent", "session", nil, map[string]any{}) {
-	}
-	starts := 0
-	ids := map[string]bool{}
-	parent := ""
-	for _, event := range events {
-		if event.NodeID == "loop" && event.EventType == "node_started" {
-			parent = event.ExecutionID
-		}
-		if event.NodeID == "bump" && event.EventType == "node_started" {
-			starts++
-			ids[event.ExecutionID] = true
-			if event.ParentExecutionID != parent || parent == "" || event.NodeName != "Increase counter" {
-				t.Fatalf("bad loop child metadata: %+v", event)
-			}
-		}
-	}
-	if starts != 3 || len(ids) != 3 || events[len(events)-1].Status != "completed" {
-		t.Fatalf("missing loop iterations: %+v", events)
-	}
-}
-
 func TestAgentEventsCompiledParallelLogsEveryItem(t *testing.T) {
 	var events []common.AgentEvent
 	ctx := WithAgentEventSink(t.Context(), func(event common.AgentEvent) { events = append(events, event) })

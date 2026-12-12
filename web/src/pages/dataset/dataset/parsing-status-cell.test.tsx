@@ -16,7 +16,6 @@ jest.mock('./reparse-dialog', () => ({
 
 const mockRunDocumentByIds = jest.fn();
 const mockShowReparseDialog = jest.fn();
-const mockUseDocumentPipelineVersion = jest.fn();
 const mockWarning = jest.fn();
 
 jest.mock('./use-run-document', () => ({
@@ -26,11 +25,6 @@ jest.mock('./use-run-document', () => ({
     showModal: mockShowReparseDialog,
     hideModal: jest.fn(),
   }),
-}));
-
-jest.mock('./use-document-pipeline-version', () => ({
-  useDocumentPipelineVersion: (record: unknown) =>
-    mockUseDocumentPipelineVersion(record),
 }));
 
 jest.mock('@/components/ui/message', () => ({
@@ -128,11 +122,6 @@ describe('ParsingStatusCell', () => {
     mockWarning.mockClear();
     mockShowLog.mockClear();
     mockShowChangeParserModal.mockClear();
-    mockUseDocumentPipelineVersion.mockReset();
-    mockUseDocumentPipelineVersion.mockReturnValue({
-      version: undefined,
-      missing: false,
-    });
   });
 
   it('shows the queued chip for CREATED tasks', () => {
@@ -326,8 +315,6 @@ describe('ParsingStatusCell', () => {
     expect(mockShowReparseDialog).not.toHaveBeenCalled();
   });
 
-  // The outdated bang (design D1/D2/D3) lives in the parser dropdown button,
-  // so it is covered here against ParseDropdownButton.
   function renderDropdown(overrides: Record<string, any> = {}) {
     const record = { ...baseRecord, ...overrides } as any;
     return render(
@@ -343,135 +330,9 @@ describe('ParsingStatusCell', () => {
     );
   }
 
-  it('labels a pipeline document by its version title and alias', () => {
-    mockUseDocumentPipelineVersion.mockReturnValue({
-      version: {
-        id: 'v1',
-        title: 'geek pipeline 2026-10-29 11:47:29',
-        alias: '111',
-      },
-      missing: false,
-    });
-    renderDropdown({
-      pipeline_id: 'canvas-1',
-      pipeline_name: 'My pipeline',
-      pipeline_version_id: 'v1',
-    });
-
-    expect(
-      screen.getByText('geek pipeline 2026-10-29 11:47:29'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('111')).toBeInTheDocument();
-    expect(screen.queryByText('My pipeline')).not.toBeInTheDocument();
-  });
-
-  it('falls back to the pipeline name while the version is unresolved', () => {
-    renderDropdown({
-      pipeline_id: 'canvas-1',
-      pipeline_name: 'My pipeline',
-      pipeline_version_id: 'v1',
-    });
-
-    expect(screen.getByText('My pipeline')).toBeInTheDocument();
-  });
-
   it('keeps the plain parser label for built-in parsers', () => {
     renderDropdown({ pipeline_id: '', chunk_method: 'naive' });
 
     expect(screen.getByText('General')).toBeInTheDocument();
-  });
-
-  it('shows the outdated bang when the pinned pipeline version is not the latest', () => {
-    renderDropdown({
-      pipeline_id: 'canvas-1',
-      pipeline_version_outdated: true,
-    });
-    const bang = screen.getByText('!');
-    expect(bang).toBeInTheDocument();
-    expect(bang).toHaveClass('text-destructive');
-  });
-
-  it('hides the outdated bang for up-to-date or unpinned documents', () => {
-    renderDropdown({
-      pipeline_id: 'canvas-1',
-      pipeline_version_outdated: false,
-    });
-    expect(screen.queryByText('!')).not.toBeInTheDocument();
-
-    renderDropdown({ pipeline_id: '', pipeline_version_outdated: false });
-    expect(screen.queryByText('!')).not.toBeInTheDocument();
-  });
-
-  it('shows the unavailable display when the bound pipeline version was deleted', () => {
-    mockUseDocumentPipelineVersion.mockReturnValue({
-      version: undefined,
-      missing: true,
-    });
-    renderDropdown({
-      pipeline_id: 'canvas-1',
-      pipeline_name: 'My pipeline',
-      pipeline_version_id: 'v1',
-    });
-
-    expect(
-      screen.getByText('knowledgeConfiguration.parserOptionUnavailable'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('My pipeline')).not.toBeInTheDocument();
-  });
-
-  // A deleted pin is the stronger signal, so the outdated bang stays hidden
-  // while the binding is missing (same precedence as ParserTreeSelect).
-  it('hides the outdated bang while the binding is missing', () => {
-    mockUseDocumentPipelineVersion.mockReturnValue({
-      version: undefined,
-      missing: true,
-    });
-    renderDropdown({
-      pipeline_id: 'canvas-1',
-      pipeline_version_id: 'v1',
-      pipeline_version_outdated: true,
-    });
-
-    expect(screen.queryByText('!')).not.toBeInTheDocument();
-  });
-
-  it('warns and blocks parsing when the bound pipeline version was deleted', () => {
-    mockUseDocumentPipelineVersion.mockReturnValue({
-      version: undefined,
-      missing: true,
-    });
-    renderParseCell({
-      pipeline_id: 'canvas-1',
-      pipeline_version_id: 'v1',
-      ingestion_status: IngestionTaskStatus.COMPLETED,
-      chunk_count: 3,
-    });
-
-    fireEvent.click(screen.getByTestId('document-parse-toggle'));
-
-    expect(mockWarning).toHaveBeenCalledWith(
-      'knowledgeConfiguration.parserOptionUnavailableMessage',
-    );
-    expect(mockRunDocumentByIds).not.toHaveBeenCalled();
-    expect(mockShowReparseDialog).not.toHaveBeenCalled();
-  });
-
-  // Cancelling never touches the pipeline, so a missing binding must not
-  // block stopping a running parse.
-  it('still cancels a running parse when the binding is missing', () => {
-    mockUseDocumentPipelineVersion.mockReturnValue({
-      version: undefined,
-      missing: true,
-    });
-    renderParseCell({
-      pipeline_id: 'canvas-1',
-      pipeline_version_id: 'v1',
-      ingestion_status: IngestionTaskStatus.RUNNING,
-    });
-
-    fireEvent.click(screen.getByTestId('document-parse-toggle'));
-
-    expect(mockWarning).not.toHaveBeenCalled();
-    expect(mockRunDocumentByIds).toHaveBeenCalledTimes(1);
   });
 });

@@ -32,7 +32,7 @@ import {
   initialTitleChunkerValues,
   initialTokenChunkerValues,
   initialTokenizerValues,
-} from '@/pages/agent/constant/pipeline';
+} from '@/components/ingestion/constant/pipeline';
 import {
   normalizeTokenChunkerFormValues,
   transformCompilationParams,
@@ -41,7 +41,7 @@ import {
   transformParserParams,
   transformTitleChunkerParams,
   transformTokenChunkerParams,
-} from '@/pages/agent/utils';
+} from '@/components/ingestion/utils';
 import { cloneDeep, isEmpty, isPlainObject, omit } from 'lodash';
 
 export const FileNodeId = 'File';

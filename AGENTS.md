@@ -11,9 +11,9 @@ Use this file as the local operating guide for the current codebase. Prefer the 
 - Keep refactors centered on the owning abstraction, not on adjacent compatibility layers.
 
 ## Current stack
-- Backend: The OSS entrypoint `cmd/ragflow_server.go` runs Admin, API, Ingestor, Syncer, and Chatter in one Go process, with automatic standalone database migrations and superuser initialization; the CLI runs from `cmd/ragflow-cli.go`. The Docker entrypoint starts this same single-process server, and the frontend development server uses fixed Go backend proxy routes. The Python API, admin, and workers have been removed; the backend is Go-only.
+- Backend: The OSS entrypoint `cmd/ragflow_server.go` runs Admin, API, Ingestor, and Syncer in one Go process, with automatic standalone database migrations and superuser initialization; the CLI runs from `cmd/ragflow-cli.go`. The Docker entrypoint starts this same single-process server, and the frontend development server uses fixed Go backend proxy routes. The Python API, admin, and workers have been removed; the backend is Go-only.
 - Frontend: React + TypeScript + Vite in `web/`. When working under `web/`, read and follow `web/AGENTS.md` for frontend conventions.
-- The Go module contains the server, ingestion, parsing, agent runtime, CLI, and supporting services.
+- The Go module contains the server, ingestion, parsing, CLI, and supporting services.
 - Runtime services commonly include MySQL/PostgreSQL, Kvrocks, NATS JetStream, MinIO, ClickHouse, and Elasticsearch/Infinity/OpenSearch depending on configuration.
 
 ## Go-only backend
@@ -28,7 +28,7 @@ Use this file as the local operating guide for the current codebase. Prefer the 
 - `cmd/ragflow_server.go`: single-process OSS Go server entrypoint; accepts configuration, version, log-level, profiling, and help options. DeepDoc runs in-process.
 - `cmd/ragflow-cli.go`: Go CLI entrypoint.
 - `internal/`: main Go application code. Important subtrees:
-- `internal/agent/`: Go agent runtime, canvas execution, components, tool bindings, workflow helpers.
+- `internal/agent/`: execution graph and runtime shared by built-in ingestion pipelines.
 - `internal/admin/`: Go admin routes, handlers, and services.
 - `internal/binding/`: Go tokenizer binding to the Infinity Rust analyzer. The source under `cpp/` builds the Windows tokenizer DLL.
 - `internal/cli/`: CLI parsing, HTTP transport, command execution, response formatting.

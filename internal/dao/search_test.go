@@ -20,10 +20,30 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"ragflow/internal/testutil"
 
 	"ragflow/internal/entity"
 )
+
+func setupSearchDAOTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
+		Logger:         testutil.NewDBLogger(),
+		TranslateError: true,
+	})
+	if err != nil {
+		t.Fatalf("failed to open sqlite: %v", err)
+	}
+
+	if err = db.AutoMigrate(&entity.User{}, &entity.Search{}); err != nil {
+		t.Fatalf("failed to migrate: %v", err)
+	}
+
+	return db
+}
 
 func int64Ptr(v int64) *int64 {
 	return &v
@@ -73,7 +93,7 @@ func assertSearchOrder(t *testing.T, rows []*entity.SearchListItem, want []strin
 // `orderby` value that is an expression rather than an allowed column name
 // leaves the rows in the default create_time order.
 func TestSearchDAOListByResourceIDsOrderByExpressionFallsBack(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	seedOrderableSearches(t, db)
 	ctx := t.Context()
@@ -93,7 +113,7 @@ func TestSearchDAOListByResourceIDsOrderByExpressionFallsBack(t *testing.T) {
 // TestSearchDAOListByResourceIDsWithOwnerFilterOrderByExpressionFallsBack
 // covers the same query with an owner_ids filter.
 func TestSearchDAOListByResourceIDsWithOwnerFilterOrderByExpressionFallsBack(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	seedOrderableSearches(t, db)
 	ctx := t.Context()
@@ -113,7 +133,7 @@ func TestSearchDAOListByResourceIDsWithOwnerFilterOrderByExpressionFallsBack(t *
 // TestSearchDAOListOrderByAllowedColumn checks that the allowlist still honors
 // a real column in both directions.
 func TestSearchDAOListOrderByAllowedColumn(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	seedOrderableSearches(t, db)
 	ctx := t.Context()
@@ -179,7 +199,7 @@ func seedSearchRowsWithCreateTime(t *testing.T, db *gorm.DB, tenantID string, co
 // SearchService.ListSearches returns that total as the response's total field
 // and no longer slices the returned rows itself.
 func TestSearchDAOListByResourceIDsPaginatesInSQL(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	seedSearchRowsWithCreateTime(t, db, "t1", 5)
 	ctx := t.Context()
@@ -216,7 +236,7 @@ func TestSearchDAOListByResourceIDsPaginatesInSQL(t *testing.T) {
 // COUNT followed by the paged Scan: the second statement must still select the
 // joined user columns instead of inheriting count(*) from the first one.
 func TestSearchDAOListByResourceIDsKeepsJoinedOwnerColumnsWhenPaginated(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	seedSearchRowsWithCreateTime(t, db, "t1", 3)
 	ctx := t.Context()
@@ -248,7 +268,7 @@ func TestSearchDAOListByResourceIDsKeepsJoinedOwnerColumnsWhenPaginated(t *testi
 // TestSearchDAOListByResourceIDsKeepsOwnerFilter pins owner_ids to the search
 // owner's user_id, independently of the tenant that contains the search.
 func TestSearchDAOListByResourceIDsKeepsOwnerFilter(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	ctx := t.Context()
 	d := NewSearchDAO()
@@ -291,7 +311,7 @@ func TestSearchDAOListByResourceIDsKeepsOwnerFilter(t *testing.T) {
 // real DELETE on the `search` table. A soft delete (status = "0") only hid the
 // row from the permission layer and left it in MySQL.
 func TestSearchDAODeleteByIDRemovesRow(t *testing.T) {
-	db := setupSearchDetailDAOTestDB(t)
+	db := setupSearchDAOTestDB(t)
 	pushDB(t, db)
 	seedOrderableSearches(t, db)
 	ctx := t.Context()

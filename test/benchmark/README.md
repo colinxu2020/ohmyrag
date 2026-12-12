@@ -2,17 +2,17 @@
 
 Run (from repo root):
 ```
-  PYTHONPATH=./test uv run -m benchmark [global flags] <chat|retrieval> [command flags]
+  PYTHONPATH=./test uv run -m benchmark [global flags] retrieval [command flags]
   Global flags can be placed before or after the command.
 ```
 
 If you run from another directory:
 ```
-  PYTHONPATH=/Directory_name/ragflow/test uv run -m benchmark [global flags] <chat|retrieval> [command flags]
+  PYTHONPATH=/Directory_name/ragflow/test uv run -m benchmark [global flags] retrieval [command flags]
 ```
 
 JSON args:
-  For --dataset-payload, --chat-payload, --messages-json, --extra-body, --payload
+  For --dataset-payload, --payload
   - Pass inline JSON: '{"key": "value"}'
   - Or use a file: '@/path/to/file.json'
 
@@ -88,7 +88,7 @@ Auth and bootstrap flags (used when --api-key is not provided)
     Env: RAGFLOW_TENANT_TTS_ID
 ```
 
-Dataset/document flags (shared by chat and retrieval)
+Dataset/document flags
 ```
   --dataset-id
     Existing dataset ID.
@@ -111,26 +111,6 @@ Dataset/document flags (shared by chat and retrieval)
     Delete created resources after run.
 ```
 
-Chat command flags
-```
-  --chat-id
-    Existing chat ID. If omitted, a chat is created.
-  --chat-name
-    Chat name when creating a new chat.
-    Env: RAGFLOW_CHAT_NAME
-  --chat-payload
-    JSON body for chat creation (see API docs).
-  --model
-    Model field for OpenAI-compatible completion request.
-    Env: RAGFLOW_CHAT_MODEL
-  --message
-    Single user message (required unless --messages-json is provided).
-  --messages-json
-    JSON list of OpenAI-format messages (required unless --message is provided).
-  --extra-body
-    JSON extra_body for OpenAI-compatible request.
-```
-
 Retrieval command flags
 ```
   --question
@@ -148,23 +128,6 @@ Model selection guidance
       {"name": "...", "embedding_model": "<model_name>@<provider>"}
 ```
     Or set tenant defaults via --set-tenant-info with --tenant-embd-id.
-  - Chat model is tied to the chat assistant.
-    Set during chat creation using --chat-payload:
-```
-      {"name": "...", "llm_id": "<model_name>@<provider>", "llm_setting": {}}
-```
-    Or set tenant defaults via --set-tenant-info with --tenant-llm-id.
-  - --model is required by the OpenAI-compatible endpoint but does not override
-    the chat assistant's configured model on the server.
-
-What this CLI can do
-  - This is a benchmark CLI. It always runs either a chat or retrieval benchmark
-    and prints a report.
-  - It can create datasets, upload documents, trigger parsing, and create chats
-    as part of a benchmark run (setup for the benchmark).
-  - It is not a general admin CLI; there are no standalone "create-only" or
-    "manage" commands. Use the reports to capture created IDs for reuse.
-
 ## Interpreting failures and throughput
 
 Each measured request contributes one success or failure, including when using
@@ -172,17 +135,8 @@ Each measured request contributes one success or failure, including when using
 response payloads, and API errors are recorded as failed samples so the remaining
 iterations can run and produce a report. There are no automatic retries: a retry
 would hide the original failure and change the measured workload. Authentication
-and dataset/chat setup are outside the measured requests; setup failures still
+and dataset setup are outside the measured requests; setup failures still
 stop the command.
-
-A successful chat sample requires non-empty assistant content **and** a stream
-completion marker (`[DONE]` or a non-empty `finish_reason`). Receiving some text
-before an unexpected EOF is a failed, partial response. Partial text remains
-available with `--print-response`, but failed samples are excluded from both
-first-token and total-latency statistics. Completion measures protocol success,
-not answer quality: a `length` finish reason can still indicate an answer limited
-by the model's token budget. An empty retrieval result with `code: 0` is a
-successful API request, not evidence of good retrieval quality.
 
 Reports distinguish:
 
@@ -224,38 +178,6 @@ Do I need the dataset ID?
 
 Examples
 
-Example: chat benchmark creating dataset + upload + parse + chat (login + register)
-```
-  PYTHONPATH=./test uv run -m benchmark chat \
-    --base-url http://127.0.0.1:9380 \
-    --allow-register \
-    --login-email "qa@infiniflow.org" \
-    --login-password "123" \
-    --bootstrap-llm \
-    --llm-factory ZHIPU-AI \
-    --llm-api-key $ZHIPU_AI_API_KEY \
-    --dataset-name "bench_dataset" \
-    --dataset-payload '{"name":"bench_dataset","embedding_model":"BAAI/bge-small-en-v1.5@Builtin"}' \
-    --document-path test/benchmark/test_docs/Doc1.pdf \
-    --document-path test/benchmark/test_docs/Doc2.pdf \
-    --document-path test/benchmark/test_docs/Doc3.pdf \
-    --chat-name "bench_chat" \
-    --chat-payload '{"name":"bench_chat","llm_id":"glm-4-flash@ZHIPU-AI","llm_setting":{}}' \
-    --message "What is the purpose of RAGFlow?" \
-    --model "glm-4-flash@ZHIPU-AI"
-```
-
-Example: chat benchmark with existing dataset + chat id (no creation)
-```
-  PYTHONPATH=./test uv run -m benchmark chat \
-    --base-url http://127.0.0.1:9380 \
-    --chat-id <existing_chat_id> \
-    --login-email "qa@infiniflow.org" \
-    --login-password "123" \
-    --message "What is the purpose of RAGFlow?" \
-    --model "glm-4-flash@ZHIPU-AI"
-```
-
 Example: retrieval benchmark creating dataset + upload + parse
 ```
   PYTHONPATH=./test uv run -m benchmark retrieval \
@@ -294,42 +216,3 @@ Example: retrieval benchmark with existing dataset IDs and document IDs
     --document-ids "<doc_id_1>,<doc_id_2>" \
     --question "What does RAG mean?"
 ```
-
-Quick scripts
-
-These scripts create a dataset,
-upload/parse docs from test/benchmark/test_docs, run the benchmark, and clean up.
-The both script runs retrieval then chat on the same dataset, then deletes it.
-
-- Make sure to run ```uv sync --python 3.13 --group test ``` before running the commands.
-- It is also necessary to run these commands prior to initializing your containers if you plan on using the built-in embedded model: ```echo -e "TEI_MODEL=BAAI/bge-small-en-v1.5" >> docker/.env```
-  and ```echo -e "COMPOSE_PROFILES=\${COMPOSE_PROFILES},tei-cpu" >> docker/.env```
-
-Chat only:
-```
-  ./test/benchmark/run_chat.sh
-```
-
-Retrieval only:
-```
-  ./test/benchmark/run_retrieval.sh
-```
-
-Both (retrieval then chat on the same dataset):
-```
-  ./test/benchmark/run_retrieval_chat.sh
-```
-
-Requires:
-  - ZHIPU_AI_API_KEY exported in your shell.
-
-Defaults used:
-  - Base URL: http://127.0.0.1:9380
-  - Login: qa@infiniflow.org / 123 (with allow-register)
-  - LLM bootstrap: ZHIPU-AI with $ZHIPU_AI_API_KEY
-  - Dataset: bench_dataset (BAAI/bge-small-en-v1.5@Builtin)
-  - Chat: bench_chat (glm-4-flash@ZHIPU-AI)
-  - Chat message: "What is the purpose of RAGFlow?"
-  - Retrieval question: "What does RAG mean?"
-  - Iterations: 1
-  - concurrency:f 4

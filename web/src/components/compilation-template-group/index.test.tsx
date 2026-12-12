@@ -110,7 +110,10 @@ function renderEditor({
               />
             }
           />
-          <Route path="/agents" element={<div>Agent list</div>} />
+          <Route
+            path="/compilation-templates"
+            element={<div>Template list</div>}
+          />
         </RouterRoutes>
       </TooltipProvider>
     </MemoryRouter>,
@@ -181,7 +184,7 @@ describe('CompilationTemplateGroupEditor', () => {
   it('returns to the originating compilation template list from the sidebar', () => {
     renderEditor({
       onSidebarCollapse: jest.fn(),
-      returnTo: '/agents?canvas_category=compilation_template_group',
+      returnTo: '/compilation-templates',
     });
 
     const backButton = screen.getAllByRole('button', {
@@ -191,7 +194,7 @@ describe('CompilationTemplateGroupEditor', () => {
 
     fireEvent.click(backButton);
 
-    expect(screen.getByText('Agent list')).toBeInTheDocument();
+    expect(screen.getByText('Template list')).toBeInTheDocument();
     expect(mockCancel).not.toHaveBeenCalled();
     expect(mockSubmit).not.toHaveBeenCalled();
   });
@@ -201,7 +204,7 @@ describe('CompilationTemplateGroupEditor', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: 'common.back' })[0]);
 
-    expect(screen.getByText('Agent list')).toBeInTheDocument();
+    expect(screen.getByText('Template list')).toBeInTheDocument();
     expect(mockCancel).not.toHaveBeenCalled();
   });
 

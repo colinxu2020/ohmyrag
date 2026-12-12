@@ -800,21 +800,6 @@ func (s *UserService) ResolveAPIToken(ctx context.Context, authorization string)
 	return s.resolveAPITokenIdentity(ctx, apiToken)
 }
 
-// ResolveBetaAPIToken validates a beta key and resolves its user, tenant, and
-// associated API token metadata.
-func (s *UserService) ResolveBetaAPIToken(ctx context.Context, authorization string) (*AuthIdentity, common.ErrorCode, error) {
-	token, err := parseAuthorizationToken(authorization)
-	if err != nil {
-		return nil, common.CodeUnauthorized, err
-	}
-
-	apiTokens, err := dao.NewAPITokenDAO().GetByBeta(ctx, dao.DB, token)
-	if err != nil || len(apiTokens) == 0 {
-		return nil, common.CodeUnauthorized, fmt.Errorf("invalid beta API token")
-	}
-	return s.resolveAPITokenIdentity(ctx, apiTokens[0])
-}
-
 func (s *UserService) resolveAPITokenIdentity(ctx context.Context, apiToken *entity.APIToken) (*AuthIdentity, common.ErrorCode, error) {
 	if apiToken.UserID == nil || *apiToken.UserID == "" {
 		return nil, common.CodeUnauthorized, fmt.Errorf("API token is missing user identity")

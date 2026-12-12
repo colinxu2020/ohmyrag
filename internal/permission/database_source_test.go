@@ -518,38 +518,38 @@ func TestCheckerQueryScopeFallsBackToAuthorizedIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.Exec("CREATE TABLE dialog (id TEXT PRIMARY KEY)").Error; err != nil {
-		t.Fatalf("create dialog table: %v", err)
+	if err := db.Exec("CREATE TABLE search (id TEXT PRIMARY KEY)").Error; err != nil {
+		t.Fatalf("create search table: %v", err)
 	}
-	if err := db.Exec("INSERT INTO dialog (id) VALUES (?), (?)", "visible-chat", "hidden-chat").Error; err != nil {
-		t.Fatalf("insert chats: %v", err)
+	if err := db.Exec("INSERT INTO search (id) VALUES (?), (?)", "visible-search", "hidden-search").Error; err != nil {
+		t.Fatalf("insert searchs: %v", err)
 	}
 
-	chatRef := ResourceRef{Kind: ResourceKindChat, ID: "visible-chat"}
+	searchRef := ResourceRef{Kind: ResourceKindSearchApp, ID: "visible-search"}
 	source := &permissionTestSource{
 		memberships: map[string]*Membership{
 			"member\x00tenant": {UserID: "member", TenantID: "tenant", Role: RoleNormal, Active: true},
 		},
 		resources: map[ResourceRef]Resource{
-			chatRef: {
-				Ref: chatRef, TenantID: "tenant", OwnerUserID: "tenant", Visibility: VisibilityTenant,
+			searchRef: {
+				Ref: searchRef, TenantID: "tenant", OwnerUserID: "tenant", Visibility: VisibilityTenant,
 				TenantRequirement: TenantMember, OwnerOperations: []Operation{OperationRead}, Active: true,
 			},
 		},
-		candidates: []ResourceRef{chatRef},
+		candidates: []ResourceRef{searchRef},
 	}
 	queryScope, err := newChecker(source).QueryScope(WithIdentity(context.Background(), "member", ""), ScopeQuery{
-		Kind: ResourceKindChat, Operation: OperationRead,
+		Kind: ResourceKindSearchApp, Operation: OperationRead,
 	})
 	if err != nil {
-		t.Fatalf("QueryScope(chats) error = %v", err)
+		t.Fatalf("QueryScope(searchs) error = %v", err)
 	}
 	var ids []string
-	if err := queryScope.Apply(db.Table("dialog")).Order("dialog.id").Pluck("dialog.id", &ids).Error; err != nil {
-		t.Fatalf("query chats with fallback scope: %v", err)
+	if err := queryScope.Apply(db.Table("search")).Order("search.id").Pluck("search.id", &ids).Error; err != nil {
+		t.Fatalf("query searchs with fallback scope: %v", err)
 	}
-	if len(ids) != 1 || ids[0] != "visible-chat" {
-		t.Fatalf("QueryScope(chats) returned %v, want only visible-chat", ids)
+	if len(ids) != 1 || ids[0] != "visible-search" {
+		t.Fatalf("QueryScope(searchs) returned %v, want only visible-search", ids)
 	}
 }
 
@@ -662,43 +662,6 @@ func TestDatabaseCheckerListsTenantCanvasCreatedByAnotherMember(t *testing.T) {
 	}
 	if scope.Mode != ScopeIDs || len(scope.ResourceIDs) != 1 || scope.ResourceIDs[0] != "shared-canvas" {
 		t.Fatalf("Scope(canvases) = %+v, want only shared-canvas", scope)
-	}
-}
-
-func TestDatabaseCheckerRestrictsAgentSessionRunToCreator(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: testutil.NewDBLogger()})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err := db.AutoMigrate(&entity.UserCanvas{}, &entity.API4Conversation{}); err != nil {
-		t.Fatalf("migrate permission tables: %v", err)
-	}
-	if err := db.Create(&entity.UserCanvas{ID: "canvas-1", UserID: "canvas-owner"}).Error; err != nil {
-		t.Fatalf("create canvas: %v", err)
-	}
-	if err := db.Create(&entity.API4Conversation{ID: "session-1", DialogID: "canvas-1", UserID: "session-owner"}).Error; err != nil {
-		t.Fatalf("create session: %v", err)
-	}
-	checker := newCommunityDatabaseChecker(db)
-	session := ResourceRef{Kind: ResourceKindAgentSession, ID: "session-1"}
-	if err := checker.CheckResource(WithIdentity(context.Background(), "session-owner", ""), session, OperationRun); err != nil {
-		t.Fatalf("session owner CheckResource(run) error = %v, want nil", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), "canvas-owner", ""), session, OperationRun); !errors.Is(err, ErrPermissionDenied) {
-		t.Errorf("canvas owner CheckResource(run) error = %v, want permission denied for another user's session", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), "outsider", ""), session, OperationRun); !errors.Is(err, ErrPermissionDenied) {
-		t.Errorf("outsider CheckResource(run) error = %v, want permission denied", err)
-	}
-
-	scope, err := checker.Scope(WithIdentity(context.Background(), "session-owner", ""), ScopeQuery{
-		Kind: ResourceKindAgentSession, Parent: ResourceRef{Kind: ResourceKindCanvas, ID: "canvas-1"}, Operation: OperationRun,
-	})
-	if err != nil {
-		t.Fatalf("Scope(agent sessions) error = %v", err)
-	}
-	if scope.Mode != ScopeIDs || len(scope.ResourceIDs) != 1 || scope.ResourceIDs[0] != session.ID {
-		t.Fatalf("Scope(agent sessions) = %+v, want only session-1", scope)
 	}
 }
 
@@ -1005,150 +968,6 @@ func TestFileResourceFallsBackToTenantOwnerWhenCreatorIsMissing(t *testing.T) {
 	}
 }
 
-func TestDatabaseCheckerKeepsChatsPrivateToTheirOwner(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: testutil.NewDBLogger()})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err := db.AutoMigrate(&entity.Chat{}, &entity.UserTenant{}); err != nil {
-		t.Fatalf("migrate permission tables: %v", err)
-	}
-	valid := string(entity.StatusValid)
-	invalid := string(entity.StatusInvalid)
-	invited := entity.TenantMembershipStatusInvited
-	chats := []entity.Chat{
-		{ID: "team-chat", TenantID: "team-tenant", LLMSetting: entity.JSONMap{}, PromptConfig: entity.JSONMap{}, KBIDs: entity.JSONSlice{}, DoRefer: "1", Status: &valid},
-		{ID: "inactive-chat", TenantID: "team-tenant", LLMSetting: entity.JSONMap{}, PromptConfig: entity.JSONMap{}, KBIDs: entity.JSONSlice{}, DoRefer: "1", Status: &invalid},
-		{ID: "other-chat", TenantID: "other-tenant", LLMSetting: entity.JSONMap{}, PromptConfig: entity.JSONMap{}, KBIDs: entity.JSONSlice{}, DoRefer: "1", Status: &valid},
-	}
-	for i := range chats {
-		if err := db.Create(&chats[i]).Error; err != nil {
-			t.Fatalf("create chat %q: %v", chats[i].ID, err)
-		}
-	}
-	membership := entity.UserTenant{
-		ID: "member-team", UserID: "member-1", TenantID: "team-tenant", Role: string(RoleNormal), Status: &valid,
-	}
-	if err := db.Create(&membership).Error; err != nil {
-		t.Fatalf("create membership: %v", err)
-	}
-	inviteMembership := entity.UserTenant{
-		ID: "invite-team", UserID: "invite-1", TenantID: "team-tenant", Status: &invited,
-	}
-	if err := db.Create(&inviteMembership).Error; err != nil {
-		t.Fatalf("create invite membership: %v", err)
-	}
-
-	checker := newCommunityDatabaseChecker(db)
-	teamChat := ResourceRef{Kind: ResourceKindChat, ID: "team-chat"}
-	member := permissionTestIdentity{UserID: membership.UserID}
-	for _, operation := range []Operation{OperationRead, OperationCreate, OperationRun, OperationUse} {
-		if err := checker.CheckResource(WithIdentity(context.Background(), member.UserID, member.TenantID), teamChat, operation); !errors.Is(err, ErrPermissionDenied) {
-			t.Errorf("team member CheckResource(chat, %s) error = %v, want permission denied", operation, err)
-		}
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), "team-tenant", ""), teamChat, OperationUpdate); err != nil {
-		t.Errorf("chat owner CheckResource(update) error = %v, want nil", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), "invite-1", ""), teamChat, OperationRead); !errors.Is(err, ErrPermissionDenied) {
-		t.Errorf("invited user CheckResource(read) error = %v, want permission denied", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), member.UserID, member.TenantID), ResourceRef{Kind: ResourceKindChat, ID: "inactive-chat"}, OperationRead); !errors.Is(err, ErrResourceNotFound) {
-		t.Errorf("inactive chat CheckResource(read) error = %v, want resource not found", err)
-	}
-	scope, err := checker.Scope(WithIdentity(context.Background(), member.UserID, member.TenantID), ScopeQuery{Kind: ResourceKindChat, Operation: OperationRead})
-	if err != nil {
-		t.Fatalf("Scope(chats) error = %v", err)
-	}
-	if scope.Mode != ScopeNone || len(scope.ResourceIDs) != 0 {
-		t.Fatalf("team member Scope(chats) = %+v, want empty scope", scope)
-	}
-
-	ownerScope, err := checker.Scope(WithIdentity(context.Background(), "team-tenant", ""), ScopeQuery{Kind: ResourceKindChat, Operation: OperationRead})
-	if err != nil {
-		t.Fatalf("owner Scope(chats) error = %v", err)
-	}
-	if ownerScope.Mode != ScopeIDs || len(ownerScope.ResourceIDs) != 1 || ownerScope.ResourceIDs[0] != "team-chat" {
-		t.Fatalf("owner Scope(chats) = %+v, want only team-chat", ownerScope)
-	}
-}
-
-func TestDatabaseCheckerScopesChatSessionsAndRestrictsMutations(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: testutil.NewDBLogger()})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err := db.AutoMigrate(&entity.Chat{}, &entity.ChatSession{}, &entity.UserTenant{}); err != nil {
-		t.Fatalf("migrate permission tables: %v", err)
-	}
-	valid := string(entity.StatusValid)
-	chat := entity.Chat{
-		ID: "team-chat", TenantID: "team-tenant", LLMSetting: entity.JSONMap{},
-		PromptConfig: entity.JSONMap{}, KBIDs: entity.JSONSlice{}, DoRefer: "1", Status: &valid,
-	}
-	if err := db.Create(&chat).Error; err != nil {
-		t.Fatalf("create chat: %v", err)
-	}
-	creatorID := "session-creator"
-	removedCreatorID := "removed-creator"
-	sessions := []entity.ChatSession{
-		{ID: "creator-session", DialogID: chat.ID, UserID: &creatorID},
-		{ID: "removed-creator-session", DialogID: chat.ID, UserID: &removedCreatorID},
-	}
-	for i := range sessions {
-		if err := db.Create(&sessions[i]).Error; err != nil {
-			t.Fatalf("create chat session %q: %v", sessions[i].ID, err)
-		}
-	}
-	memberships := []entity.UserTenant{
-		{ID: "creator-membership", UserID: creatorID, TenantID: chat.TenantID, Role: string(RoleNormal), Status: &valid},
-		{ID: "reader-membership", UserID: "team-reader", TenantID: chat.TenantID, Role: string(RoleNormal), Status: &valid},
-	}
-	for i := range memberships {
-		if err := db.Create(&memberships[i]).Error; err != nil {
-			t.Fatalf("create membership %q: %v", memberships[i].ID, err)
-		}
-	}
-	checker := newCommunityDatabaseChecker(db)
-	creatorSession := ResourceRef{Kind: ResourceKindChatSession, ID: "creator-session"}
-	reader := permissionTestIdentity{UserID: "team-reader"}
-	if err := checker.CheckResource(WithIdentity(context.Background(), reader.UserID, reader.TenantID), creatorSession, OperationRead); err != nil {
-		t.Errorf("tenant member CheckResource(session read) error = %v, want nil", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), reader.UserID, reader.TenantID), creatorSession, OperationUpdate); !errors.Is(err, ErrPermissionDenied) {
-		t.Errorf("tenant member CheckResource(session update) error = %v, want permission denied", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), creatorID, ""), creatorSession, OperationUpdate); err != nil {
-		t.Errorf("session creator CheckResource(update) error = %v, want nil", err)
-	}
-	creatorAccess, err := checker.ResolveAccess(WithIdentity(context.Background(), creatorID, ""), creatorSession)
-	if err != nil {
-		t.Fatalf("session creator ResolveAccess() error = %v", err)
-	}
-	if creatorAccess.Source != AccessSourceCreator {
-		t.Errorf("session creator access source = %q, want %q", creatorAccess.Source, AccessSourceCreator)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), chat.TenantID, ""), creatorSession, OperationDelete); err != nil {
-		t.Errorf("chat owner CheckResource(session delete) error = %v, want nil", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), removedCreatorID, ""), ResourceRef{Kind: ResourceKindChatSession, ID: "removed-creator-session"}, OperationUpdate); !errors.Is(err, ErrPermissionDenied) {
-		t.Errorf("creator without active membership CheckResource(update) error = %v, want permission denied", err)
-	}
-	if err := checker.CheckResource(WithIdentity(context.Background(), "outsider", ""), creatorSession, OperationRead); !errors.Is(err, ErrPermissionDenied) {
-		t.Errorf("outsider CheckResource(session read) error = %v, want permission denied", err)
-	}
-
-	scope, err := checker.Scope(WithIdentity(context.Background(), reader.UserID, reader.TenantID), ScopeQuery{
-		Kind: ResourceKindChatSession, Parent: ResourceRef{Kind: ResourceKindChat, ID: chat.ID}, Operation: OperationRead,
-	})
-	if err != nil {
-		t.Fatalf("Scope(chat sessions) error = %v", err)
-	}
-	if scope.Mode != ScopeIDs || len(scope.ResourceIDs) != 2 {
-		t.Fatalf("Scope(chat sessions) = %+v, want both sessions visible read-only", scope)
-	}
-}
-
 func TestDatabaseCheckerKeepsSearchAppsPrivateToTheirCreator(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: testutil.NewDBLogger()})
 	if err != nil {
@@ -1356,13 +1175,12 @@ func TestDatabaseCheckerAuthorizesConnectorsAndSyncTasks(t *testing.T) {
 	}
 }
 
-func TestDatabaseCheckerAuthorizesMCPServersAndSkillSpaces(t *testing.T) {
+func TestDatabaseCheckerAuthorizesSkillSpaces(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: testutil.NewDBLogger()})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
 	if err := db.AutoMigrate(
-		&entity.MCPServer{},
 		&entity.SkillSpace{},
 		&entity.File{},
 		&entity.UserTenant{},
@@ -1381,16 +1199,6 @@ func TestDatabaseCheckerAuthorizesMCPServersAndSkillSpaces(t *testing.T) {
 	for i := range memberships {
 		if err := db.Create(&memberships[i]).Error; err != nil {
 			t.Fatalf("create membership %q: %v", memberships[i].ID, err)
-		}
-	}
-
-	servers := []entity.MCPServer{
-		{ID: "team-mcp", TenantID: "team-tenant", Name: "Team MCP", URL: "https://mcp.example", ServerType: "streamable-http", Headers: entity.JSONMap{"Authorization": "secret"}},
-		{ID: "other-mcp", TenantID: "other-tenant", Name: "Other MCP", URL: "https://other.example", ServerType: "streamable-http"},
-	}
-	for i := range servers {
-		if err := db.Create(&servers[i]).Error; err != nil {
-			t.Fatalf("create MCP server %q: %v", servers[i].ID, err)
 		}
 	}
 
@@ -1425,7 +1233,6 @@ func TestDatabaseCheckerAuthorizesMCPServersAndSkillSpaces(t *testing.T) {
 	owner := permissionTestIdentity{UserID: "team-owner"}
 	outsider := permissionTestIdentity{UserID: "outsider"}
 	invite := permissionTestIdentity{UserID: "team-invite"}
-	mcpRef := ResourceRef{Kind: ResourceKindMCPServer, ID: "team-mcp"}
 	spaceRef := ResourceRef{Kind: ResourceKindSkillSpace, ID: "active-space"}
 	for _, test := range []struct {
 		name      string
@@ -1434,12 +1241,6 @@ func TestDatabaseCheckerAuthorizesMCPServersAndSkillSpaces(t *testing.T) {
 		operation Operation
 		wantErr   error
 	}{
-		{name: "member cannot directly read MCP config", subject: member, ref: mcpRef, operation: OperationRead, wantErr: ErrPermissionDenied},
-		{name: "member uses MCP server", subject: member, ref: mcpRef, operation: OperationUse},
-		{name: "member cannot manage MCP server", subject: member, ref: mcpRef, operation: OperationUpdate, wantErr: ErrPermissionDenied},
-		{name: "owner manages MCP server", subject: owner, ref: mcpRef, operation: OperationUpdate},
-		{name: "outsider cannot use MCP server", subject: outsider, ref: mcpRef, operation: OperationUse, wantErr: ErrPermissionDenied},
-		{name: "invite cannot use MCP server", subject: invite, ref: mcpRef, operation: OperationUse, wantErr: ErrPermissionDenied},
 		{name: "member reads skill space", subject: member, ref: spaceRef, operation: OperationRead},
 		{name: "member uses skill space", subject: member, ref: spaceRef, operation: OperationUse},
 		{name: "member cannot manage skill space", subject: member, ref: spaceRef, operation: OperationUpdate, wantErr: ErrPermissionDenied},
@@ -1466,12 +1267,12 @@ func TestDatabaseCheckerAuthorizesMCPServersAndSkillSpaces(t *testing.T) {
 		}
 	}
 
-	resources, err := (&databaseSource{db: db}).GetResources(context.Background(), []ResourceRef{mcpRef, spaceRef})
+	resources, err := (&databaseSource{db: db}).GetResources(context.Background(), []ResourceRef{spaceRef})
 	if err != nil {
 		t.Fatalf("load integration authorization facts: %v", err)
 	}
-	if len(resources) != 2 {
-		t.Fatalf("loaded %d integration resources, want 2", len(resources))
+	if len(resources) != 1 {
+		t.Fatalf("loaded %d integration resources, want 1", len(resources))
 	}
 	for _, resource := range resources {
 		if resource.TenantID != "team-tenant" || resource.OwnerUserID != "team-owner" {
@@ -1479,23 +1280,13 @@ func TestDatabaseCheckerAuthorizesMCPServersAndSkillSpaces(t *testing.T) {
 		}
 	}
 
-	for _, kind := range []ResourceKind{ResourceKindMCPServer, ResourceKindSkillSpace} {
+	for _, kind := range []ResourceKind{ResourceKindSkillSpace} {
 		t.Run("scope "+string(kind), func(t *testing.T) {
 			scope, err := checker.Scope(WithIdentity(context.Background(), member.UserID, member.TenantID), ScopeQuery{Kind: kind, Operation: OperationRead})
 			if err != nil {
 				t.Fatalf("Scope(%s) error = %v", kind, err)
 			}
-			want := []string{}
-			if kind == ResourceKindSkillSpace {
-				want = []string{"active-space"}
-			}
-			if len(want) == 0 {
-				if scope.Mode != ScopeNone || len(scope.ResourceIDs) != 0 {
-					t.Fatalf("Scope(%s) = %+v, want no visible resources", kind, scope)
-				}
-				return
-			}
-			if scope.Mode != ScopeIDs || len(scope.ResourceIDs) != len(want) || scope.ResourceIDs[0] != want[0] {
+			if want := []string{"active-space"}; scope.Mode != ScopeIDs || len(scope.ResourceIDs) != len(want) || scope.ResourceIDs[0] != want[0] {
 				t.Fatalf("Scope(%s) = %+v, want IDs %v", kind, scope, want)
 			}
 		})

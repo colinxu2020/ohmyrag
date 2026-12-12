@@ -84,12 +84,6 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 		&entity.User{},
 		&entity.Tenant{},
 		&entity.UserTenant{},
-		&entity.API4Conversation{},
-		&entity.API4ConversationMessage{},
-		&entity.API4ConversationReference{},
-		&entity.ChatSession{},
-		&entity.ConversationMessage{},
-		&entity.ConversationReference{},
 		// The metadata field types endpoint reads the recorded per-dataset rows.
 		&entity.DatasetMetadataField{},
 	); err != nil {
@@ -145,18 +139,6 @@ func serviceTestContext(t *testing.T, userID, tenantID string, additionalMemberI
 		}
 	}
 	return permission.WithIdentity(t.Context(), userID, tenantID)
-}
-
-func getAPIConversationForTest(t *testing.T, db *gorm.DB, id string) *entity.API4Conversation {
-	t.Helper()
-	conversation, err := dao.NewAPI4ConversationDAO().GetByID(t.Context(), db, id)
-	if err != nil {
-		t.Fatalf("failed to load API conversation %s: %v", id, err)
-	}
-	if conversation == nil {
-		t.Fatalf("API conversation %s not found", id)
-	}
-	return conversation
 }
 
 // fakeChatDocEngine is a stub engine.DocEngine used by parent-package tests.

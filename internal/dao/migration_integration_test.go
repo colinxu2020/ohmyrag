@@ -37,10 +37,8 @@ import (
 func assertModifyColumnTypesTablesAbsent(t *testing.T, db *gorm.DB, allowedTable string) {
 	t.Helper()
 	tables := append([]string{
-		"dialog",
 		"tenant_llm",
 		"api_token",
-		"canvas_template",
 		"system_settings",
 		"knowledgebase",
 		"knowledge_compile_docs",
@@ -99,22 +97,22 @@ func TestModifyColumnTypesHealsLegacyTenantModelIDColumns_Integration(t *testing
 	})
 
 	ctx := context.Background()
-	assertModifyColumnTypesTablesAbsent(t, db.WithContext(ctx), "dialog")
+	assertModifyColumnTypesTablesAbsent(t, db.WithContext(ctx), "memory")
 
-	create := `CREATE TABLE dialog (
+	create := `CREATE TABLE memory (
 		id varchar(32) NOT NULL,
 		llm_id varchar(128) NOT NULL DEFAULT '',
-		rerank_id varchar(128) NOT NULL DEFAULT '',
+		embd_id varchar(128) NOT NULL DEFAULT '',
 		tenant_llm_id bigint DEFAULT NULL,
-		tenant_rerank_id bigint DEFAULT NULL,
+		tenant_embd_id bigint DEFAULT NULL,
 		PRIMARY KEY (id)
 	)`
 	if err = db.WithContext(ctx).Exec(create).Error; err != nil {
-		t.Fatalf("failed to create legacy dialog: %v", err)
+		t.Fatalf("failed to create legacy memory: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := db.WithContext(context.Background()).Exec("DROP TABLE IF EXISTS dialog").Error; err != nil {
-			t.Errorf("failed to drop dialog test table: %v", err)
+		if err := db.WithContext(context.Background()).Exec("DROP TABLE IF EXISTS memory").Error; err != nil {
+			t.Errorf("failed to drop memory test table: %v", err)
 		}
 	})
 
@@ -122,9 +120,9 @@ func TestModifyColumnTypesHealsLegacyTenantModelIDColumns_Integration(t *testing
 	// version gate let populateTenantModelIDColumns through, so the type repair
 	// is its only chance to stop holding a dead reference.
 	if err = db.WithContext(ctx).Exec(
-		"INSERT INTO dialog (id, llm_id, rerank_id, tenant_llm_id, tenant_rerank_id) VALUES ('d1', '', '', 3, 7)",
+		"INSERT INTO memory (id, llm_id, embd_id, tenant_llm_id, tenant_embd_id) VALUES ('d1', '', '', 3, 7)",
 	).Error; err != nil {
-		t.Fatalf("failed to seed dialog: %v", err)
+		t.Fatalf("failed to seed memory: %v", err)
 	}
 
 	if err = modifyColumnTypes(ctx, db); err != nil {
@@ -132,13 +130,13 @@ func TestModifyColumnTypesHealsLegacyTenantModelIDColumns_Integration(t *testing
 	}
 
 	wantType := fmt.Sprintf("varchar(%d)", common.GroupModelRefWidth)
-	for _, column := range []string{"tenant_llm_id", "tenant_rerank_id"} {
-		columnType, _, ok, err := columnDefinition(ctx, db, "dialog", column)
+	for _, column := range []string{"tenant_llm_id", "tenant_embd_id"} {
+		columnType, _, ok, err := columnDefinition(ctx, db, "memory", column)
 		if err != nil {
 			t.Fatalf("failed to read %s definition: %v", column, err)
 		}
 		if !ok {
-			t.Fatalf("%s vanished from dialog", column)
+			t.Fatalf("%s vanished from memory", column)
 		}
 		if columnType != wantType {
 			t.Errorf("%s type = %q, want %q", column, columnType, wantType)
@@ -155,8 +153,8 @@ func TestModifyColumnTypesHealsLegacyTenantModelIDColumns_Integration(t *testing
 	if err = modifyColumnTypes(ctx, db); err != nil {
 		t.Fatalf("second modifyColumnTypes failed: %v", err)
 	}
-	for _, column := range []string{"tenant_llm_id", "tenant_rerank_id"} {
-		columnType, _, _, err := columnDefinition(ctx, db, "dialog", column)
+	for _, column := range []string{"tenant_llm_id", "tenant_embd_id"} {
+		columnType, _, _, err := columnDefinition(ctx, db, "memory", column)
 		if err != nil {
 			t.Fatalf("failed to re-read %s definition: %v", column, err)
 		}
@@ -167,106 +165,12 @@ func TestModifyColumnTypesHealsLegacyTenantModelIDColumns_Integration(t *testing
 
 	var remaining int64
 	if err = db.WithContext(ctx).Raw(
-		"SELECT COUNT(1) FROM dialog WHERE tenant_llm_id IS NOT NULL OR tenant_rerank_id IS NOT NULL",
+		"SELECT COUNT(1) FROM memory WHERE tenant_llm_id IS NOT NULL OR tenant_embd_id IS NOT NULL",
 	).Scan(&remaining).Error; err != nil {
 		t.Fatalf("failed to count remaining references: %v", err)
 	}
 	if remaining != 0 {
 		t.Errorf("%d rows still carry an orphaned integer model id", remaining)
-	}
-}
-
-// TestRunMigrationsKeepsModelReferencesWhenWidening_Integration runs the whole
-// startup migration pass over the schema that predates gp- group references: the
-// model-reference column is still varchar(32) and already holds a 32-character
-// model id. Widening it to varchar(35) changes the column type, and a type change
-// is what triggers the orphan sweep, so a sweep keyed on the new width alone
-// would erase every valid legacy id. The pass must keep that id, and it must keep
-// the gp- reference the wider column exists for.
-func TestRunMigrationsKeepsModelReferencesWhenWidening_Integration(t *testing.T) {
-	dsn := os.Getenv("RAGFLOW_TEST_MYSQL_DSN")
-	if dsn == "" {
-		t.Skip("RAGFLOW_TEST_MYSQL_DSN unset: this test needs a throwaway MySQL database")
-	}
-
-	db, err := gorm.Open(newMigrationAwareDialector(dsn), &gorm.Config{Logger: testutil.NewDBLogger(), TranslateError: true})
-	if err != nil {
-		t.Fatalf("failed to connect: %v", err)
-	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatalf("failed to get database connection pool: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := sqlDB.Close(); err != nil {
-			t.Errorf("failed to close database connection pool: %v", err)
-		}
-	})
-
-	ctx := context.Background()
-	if db.WithContext(ctx).Migrator().HasTable("dialog") {
-		t.Skip("test database already contains dialog; use a throwaway database")
-	}
-
-	// tenant_rerank_id starts wider than tenant_llm_id because a varchar(32)
-	// column cannot store the 35-character reference this test protects.
-	create := `CREATE TABLE dialog (
-		id varchar(32) NOT NULL,
-		tenant_llm_id varchar(32) DEFAULT NULL,
-		tenant_rerank_id varchar(35) DEFAULT NULL,
-		PRIMARY KEY (id)
-	)`
-	if err = db.WithContext(ctx).Exec(create).Error; err != nil {
-		t.Fatalf("failed to create legacy dialog: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := db.WithContext(context.Background()).Exec("DROP TABLE IF EXISTS dialog").Error; err != nil {
-			t.Errorf("failed to drop dialog test table: %v", err)
-		}
-	})
-	// RunMigrations covers far more than these columns, so it also creates
-	// tables this test never touches. Every other test in this file asserts that
-	// its tables are absent before it starts, so the pass has to leave the
-	// schema as empty as it found it.
-	tablesBefore := tableNames(t, db)
-	t.Cleanup(func() { dropTablesAddedSince(t, db, tablesBefore) })
-
-	legacyID := strings.Repeat("a", tenantModelIDLength)
-	groupRef := "gp-" + strings.Repeat("b", tenantModelIDLength)
-	if len(groupRef) != int(common.GroupModelRefWidth) {
-		t.Fatalf("group ref length = %d, want %d", len(groupRef), common.GroupModelRefWidth)
-	}
-	if err = db.WithContext(ctx).Exec(
-		"INSERT INTO dialog (id, tenant_llm_id, tenant_rerank_id) VALUES ('d1', ?, ?)",
-		legacyID, groupRef,
-	).Error; err != nil {
-		t.Fatalf("failed to seed dialog: %v", err)
-	}
-
-	// Run twice: the first pass widens the legacy column, the second proves a
-	// steady-state startup neither re-types nor re-sweeps it.
-	for pass := 1; pass <= 2; pass++ {
-		if err = RunMigrations(ctx, db); err != nil {
-			t.Fatalf("RunMigrations pass %d failed: %v", pass, err)
-		}
-		for _, column := range []string{"tenant_llm_id", "tenant_rerank_id"} {
-			if got := columnLength(t, db, &entity.Chat{}, column); got != common.GroupModelRefWidth {
-				t.Errorf("pass %d: %s width = %d, want %d", pass, column, got, common.GroupModelRefWidth)
-			}
-		}
-
-		var storedLLM, storedRerank string
-		if err = db.WithContext(ctx).Raw(
-			"SELECT tenant_llm_id, tenant_rerank_id FROM dialog WHERE id = 'd1'",
-		).Row().Scan(&storedLLM, &storedRerank); err != nil {
-			t.Fatalf("pass %d: read dialog: %v", pass, err)
-		}
-		if storedLLM != legacyID {
-			t.Errorf("pass %d: 32-character model id became %q", pass, storedLLM)
-		}
-		if storedRerank != groupRef {
-			t.Errorf("pass %d: gp- reference became %q", pass, storedRerank)
-		}
 	}
 }
 

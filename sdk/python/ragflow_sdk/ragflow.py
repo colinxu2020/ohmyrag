@@ -17,8 +17,6 @@ from typing import Optional, Any
 
 import requests
 
-from .modules.agent import Agent
-from .modules.chat import Chat
 from .modules.chunk import Chunk
 from .modules.dataset import DataSet
 from .modules.memory import Memory
@@ -154,75 +152,6 @@ class RAGFlow:
             return result_list
         raise Exception(res["message"])
 
-    def create_chat(
-        self,
-        name: str,
-        icon: str = "",
-        dataset_ids: list[str] | None = None,
-        llm_id: str | None = None,
-        llm_setting: dict | None = None,
-        prompt_config: dict | None = None,
-        **kwargs,
-    ) -> Chat:
-        payload = {"name": name, "icon": icon, "dataset_ids": dataset_ids or []}
-        if llm_id is not None:
-            payload["llm_id"] = llm_id
-        if llm_setting is not None:
-            payload["llm_setting"] = llm_setting
-        if prompt_config is not None:
-            payload["prompt_config"] = prompt_config
-        payload.update(kwargs)
-        res = self.post("/chats", payload)
-        res = res.json()
-        if res.get("code") == 0:
-            return Chat(self, res["data"])
-        raise Exception(res["message"])
-
-    def delete_chats(self, ids: list[str] | None = None, delete_all: bool = False):
-        res = self.delete("/chats", {"ids": ids, "delete_all": delete_all})
-        res = res.json()
-        if res.get("code") != 0:
-            raise Exception(res["message"])
-
-    def get_chat(self, chat_id: str) -> Chat:
-        res = self.get(f"/chats/{chat_id}")
-        res = res.json()
-        if res.get("code") == 0:
-            return Chat(self, res["data"])
-        raise Exception(res["message"])
-
-    def list_chats(
-        self,
-        page: int = 1,
-        page_size: int = 30,
-        orderby: str = "create_time",
-        desc: bool = True,
-        id: str | None = None,
-        name: str | None = None,
-        keywords: str | None = None,
-        owner_ids: str | list[str] | None = None,
-    ) -> list[Chat]:
-        res = self.get(
-            "/chats",
-            {
-                "page": page,
-                "page_size": page_size,
-                "orderby": orderby,
-                "desc": desc,
-                "id": id,
-                "name": name,
-                "keywords": keywords,
-                "owner_ids": owner_ids,
-            },
-        )
-        res = res.json()
-        result_list = []
-        if res.get("code") == 0:
-            for data in res["data"]["chats"]:
-                result_list.append(Chat(self, data))
-            return result_list
-        raise Exception(res["message"])
-
     def retrieve(
         self,
         dataset_ids,
@@ -266,89 +195,6 @@ class RAGFlow:
                 chunks.append(chunk)
             return chunks
         raise Exception(res.get("message"))
-
-    def list_agents(self, page: int = 1, page_size: int = 30, orderby: str = "update_time", desc: bool = True) -> list[Agent]:
-        res = self.get(
-            "/agents",
-            {
-                "page": page,
-                "page_size": page_size,
-                "orderby": orderby,
-                "desc": desc,
-            },
-        )
-        res = res.json()
-        result_list = []
-        if res.get("code") == 0:
-            data = res.get("data") or {}
-            data_list = data.get("canvas", [])
-            for data in data_list:
-                result_list.append(Agent(self, data))
-            return result_list
-        raise Exception(res["message"])
-
-    def get_agent(self, agent_id: str) -> Agent:
-        res = self.get(f"/agents/{agent_id}")
-        res = res.json()
-        if res.get("code") == 0:
-            return Agent(self, res["data"])
-        raise Exception(res["message"])
-
-    def create_agent(
-        self,
-        title: str,
-        dsl: dict,
-        description: str | None = None,
-        canvas_type: str | None = None,
-    ) -> None:
-        req = {"title": title, "dsl": dsl}
-
-        if description is not None:
-            req["description"] = description
-
-        if canvas_type is not None:
-            req["canvas_type"] = canvas_type
-
-        res = self.post("/agents", req)
-        res = res.json()
-
-        if res.get("code") != 0:
-            raise Exception(res["message"])
-
-    def update_agent(
-        self,
-        agent_id: str,
-        title: str | None = None,
-        description: str | None = None,
-        dsl: dict | None = None,
-        canvas_type: str | None = None,
-    ) -> None:
-        req = {}
-
-        if title is not None:
-            req["title"] = title
-
-        if description is not None:
-            req["description"] = description
-
-        if dsl is not None:
-            req["dsl"] = dsl
-
-        if canvas_type is not None:
-            req["canvas_type"] = canvas_type
-
-        res = self.put(f"/agents/{agent_id}", req)
-        res = res.json()
-
-        if res.get("code") != 0:
-            raise Exception(res["message"])
-
-    def delete_agent(self, agent_id: str) -> None:
-        res = self.delete(f"/agents/{agent_id}", {})
-        res = res.json()
-
-        if res.get("code") != 0:
-            raise Exception(res["message"])
 
     def create_memory(self, name: str, memory_type: list[str], embd_id: str, llm_id: str):
         payload = {"name": name, "memory_type": memory_type, "embd_id": embd_id, "llm_id": llm_id}

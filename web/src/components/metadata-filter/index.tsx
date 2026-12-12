@@ -20,13 +20,11 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { SelectWithSearch } from '../originui/select-with-search';
 import { RAGFlowFormItem } from '../ragflow-form';
-import { AgentMetadataFilterConditions } from './agent-metadata-filter-conditions';
 import { MetadataFilterConditions } from './metadata-filter-conditions';
 import { MetadataSemiAutoFields } from './metadata-semi-auto-fields';
 
 type MetadataFilterProps = {
   prefix?: string;
-  canReference?: boolean;
 };
 
 export const MetadataFilterSchema = {
@@ -58,10 +56,7 @@ export const MetadataFilterSchema = {
     .optional(),
 };
 
-export function MetadataFilter({
-  prefix = '',
-  canReference,
-}: MetadataFilterProps) {
+export function MetadataFilter({ prefix = '' }: MetadataFilterProps) {
   const { t } = useTranslate('chat');
   const form = useFormContext();
 
@@ -92,10 +87,6 @@ export function MetadataFilter({
     };
   });
 
-  const Conditions = canReference
-    ? AgentMetadataFilterConditions
-    : MetadataFilterConditions;
-
   return (
     <>
       {hasKnowledge && (
@@ -111,7 +102,10 @@ export function MetadataFilter({
         </RAGFlowFormItem>
       )}
       {hasKnowledge && metadata === DatasetMetadata.Manual && (
-        <Conditions kbIds={kbIds} prefix={prefix}></Conditions>
+        <MetadataFilterConditions
+          kbIds={kbIds}
+          prefix={prefix}
+        ></MetadataFilterConditions>
       )}
       {hasKnowledge && metadata === DatasetMetadata.SemiAutomatic && (
         <MetadataSemiAutoFields

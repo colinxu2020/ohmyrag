@@ -16,11 +16,6 @@
 
 // src/pages/next-search/search-setting-hooks.ts
 
-import {
-  LLMIdFormField,
-  LlmSettingEnabledSchema,
-  LlmSettingFieldSchema,
-} from '@/components/llm-setting-items/next';
 import { MetadataFilterSchema } from '@/components/metadata-filter';
 import { ModelTypeMap } from '@/components/model-tree-select';
 import { rerankCandidatesCountSchema } from '@/components/rerank-candidates-count-item';
@@ -45,18 +40,11 @@ export const SearchSettingFormSchema = z
       rerank_id: z.string(),
       use_rerank: z.boolean(),
       ...rerankCandidatesCountSchema,
-      summary: z.boolean(),
-      llm_setting: z.object({ ...LlmSettingFieldSchema, ...LLMIdFormField }),
-      related_search: z.boolean(),
-      query_mindmap: z.boolean(),
       doc_ids: z.array(z.string()),
-      chat_id: z.string(),
       highlight: z.boolean(),
       keyword: z.boolean(),
-      chat_settingcross_languages: z.array(z.string()),
       ...MetadataFilterSchema,
     }),
-    ...LlmSettingEnabledSchema,
   })
   .superRefine((data, ctx) => {
     if (data.search_config.use_rerank && !data.search_config.rerank_id) {
@@ -66,23 +54,14 @@ export const SearchSettingFormSchema = z
         code: z.ZodIssueCode.custom,
       });
     }
-
-    const { summary, related_search, query_mindmap, llm_setting } =
-      data.search_config;
-    if ((summary || related_search || query_mindmap) && !llm_setting.llm_id) {
-      ctx.addIssue({
-        path: ['search_config', 'llm_setting', 'llm_id'],
-        message:
-          'Model is required when AI summary, related search, or query mindmap is enabled',
-        code: z.ZodIssueCode.custom,
-      });
-    }
   });
 
 export type SearchSettingFormData = z.infer<typeof SearchSettingFormSchema>;
 
-const isModelValidationReady = (state: ReturnType<typeof useModelValidIds>) =>
-  'isSettled' in state ? state.isSettled === true : state.isFetched;
+const isModelValidationReady = (state: {
+  isSettled?: boolean;
+  isFetched: boolean;
+}) => state.isSettled ?? state.isFetched;
 
 /**
  * Extends the static schema with an existence check against the added-model
@@ -99,29 +78,14 @@ export const useSearchSettingFormSchema = (
     resourceTenantId,
     accessUserId,
   );
-  const llmModelState = useModelValidIds(
-    ModelTypeMap.llm_id,
-    resourceTenantId,
-    accessUserId,
-  );
   const { validIds: validRerankIds } = rerankModelState;
-  const { validIds: validLlmIds } = llmModelState;
-  const modelsFetched =
-    isModelValidationReady(rerankModelState) &&
-    isModelValidationReady(llmModelState);
+  const modelsFetched = isModelValidationReady(rerankModelState);
 
   const formSchema = useMemo(
     () =>
       SearchSettingFormSchema.superRefine((formData, ctx) => {
         if (!modelsFetched) return;
-        const {
-          use_rerank,
-          rerank_id,
-          summary,
-          related_search,
-          query_mindmap,
-          llm_setting,
-        } = formData.search_config;
+        const { use_rerank, rerank_id } = formData.search_config;
         if (use_rerank && rerank_id && !validRerankIds.has(rerank_id)) {
           ctx.addIssue({
             path: ['search_config', 'rerank_id'],
@@ -129,32 +93,13 @@ export const useSearchSettingFormSchema = (
             code: z.ZodIssueCode.custom,
           });
         }
-        if (
-          (summary || related_search || query_mindmap) &&
-          llm_setting?.llm_id &&
-          !validLlmIds.has(llm_setting.llm_id)
-        ) {
-          ctx.addIssue({
-            path: ['search_config', 'llm_setting', 'llm_id'],
-            message: t('common.modelUnavailable'),
-            code: z.ZodIssueCode.custom,
-          });
-        }
       }),
-    [modelsFetched, validRerankIds, validLlmIds, t],
+    [modelsFetched, validRerankIds, t],
   );
 
   return { formSchema, modelsFetched };
 };
 
-/**
- * A persisted model value never fires onChange validation, so once the
- * model list has loaded, revalidate explicitly — it may reference a model
- * that has since been deleted, and the error should be visible before
- * submit. Revalidate switch changes to clear errors when no LLM feature is enabled.
- *
- * Return the rerank switch state and LLM requirement for the form controls.
- */
 export const useRevalidatePersistedModels = ({
   control,
   trigger,
@@ -168,50 +113,15 @@ export const useRevalidatePersistedModels = ({
     control,
     name: 'search_config.use_rerank',
   });
-  const [aiSummaryEnabled, relatedSearchEnabled, queryMindmapEnabled] =
-    useWatch({
-      control,
-      name: [
-        'search_config.summary',
-        'search_config.related_search',
-        'search_config.query_mindmap',
-      ],
-    });
-  const llmRequired = !!(
-    aiSummaryEnabled ||
-    relatedSearchEnabled ||
-    queryMindmapEnabled
-  );
   const rerankId = useWatch({
     control,
     name: 'search_config.rerank_id',
-  });
-  const llmId = useWatch({
-    control,
-    name: 'search_config.llm_setting.llm_id',
   });
 
   useEffect(() => {
     if (!modelsFetched) return;
     if (rerankModelEnabled && rerankId) trigger('search_config.rerank_id');
-    trigger('search_config.llm_setting.llm_id');
-  }, [
-    trigger,
-    modelsFetched,
-    rerankModelEnabled,
-    llmRequired,
-    rerankId,
-    llmId,
-  ]);
+  }, [trigger, modelsFetched, rerankModelEnabled, rerankId]);
 
-  return { rerankModelEnabled, llmRequired };
+  return { rerankModelEnabled };
 };
-
-/*
- * Enterprise modifications - keep on sync from open-source ragflow.
- * - Wait for direct-model and model-group validation data to settle before
- *   validating persisted search model references. The selectors support
- *   enterprise model groups, so this readiness check cannot live in an overlay.
- *   Fall back to isFetched when syncing to open-source, where isSettled and
- *   model groups are unavailable.
- */

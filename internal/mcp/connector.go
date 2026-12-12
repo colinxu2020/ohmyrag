@@ -26,7 +26,6 @@ import (
 // service layer calls, avoiding HTTP round-trips to self.
 type ServiceConnector struct {
 	listDatasets func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error)
-	listChats    func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error)
 	retrieval    func(ctx context.Context, req RetrievalRequest) (string, error)
 }
 
@@ -35,12 +34,10 @@ type ServiceConnector struct {
 // does not import the service layer directly.
 func NewServiceConnector(
 	listDatasetsFunc func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error),
-	listChatsFunc func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error),
 	retrievalFunc func(ctx context.Context, req RetrievalRequest) (string, error),
 ) *ServiceConnector {
 	return &ServiceConnector{
 		listDatasets: listDatasetsFunc,
-		listChats:    listChatsFunc,
 		retrieval:    retrievalFunc,
 	}
 }
@@ -69,24 +66,13 @@ func (c *ServiceConnector) ListDatasets(ctx context.Context, page, pageSize int,
 			return "", err
 		}
 	}
-	return listText(data, false)
+	return listText(data)
 }
 
-func (c *ServiceConnector) ListChats(ctx context.Context, page, pageSize int, orderby string, desc bool) (string, error) {
-	data, _, err := c.listChats(ctx, page, pageSize, orderby, desc)
-	if err != nil {
-		return "", err
-	}
-	return listText(data, true)
-}
-
-func listText(data []map[string]any, chats bool) (string, error) {
+func listText(data []map[string]any) (string, error) {
 	lines := make([]string, 0, len(data))
 	for _, d := range data {
-		description, ok := d["description"]
-		if chats && !ok {
-			description = ""
-		}
+		description := d["description"]
 		item := map[string]any{"id": d["id"], "name": d["name"], "description": description}
 		b, err := json.Marshal(item)
 		if err != nil {

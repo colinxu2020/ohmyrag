@@ -231,7 +231,7 @@ Use `docker/.env` e `docker/docker-compose.yml`. Consulte a [configuração do D
    ./bin/ragflow_server
    ```
 
-   A versão open source executa todos os serviços em um único processo Go. Ela migra o banco de dados, inicia Admin e inicializa o superusuário, depois inicia API, Ingestor, Syncer e Chatter. Por padrão, Admin escuta na porta `9381` e API na porta `9380`. Encerrar o processo encerra todos os serviços. Configure os serviços em `conf/service_conf.yaml` ou nas variáveis de ambiente.
+   A versão open source executa todos os serviços em um único processo Go. Ela migra o banco de dados, inicia Admin e inicializa o superusuário, depois inicia API, Ingestor e Syncer. Por padrão, Admin escuta na porta `9381` e API na porta `9380`. Encerrar o processo encerra todos os serviços. Configure os serviços em `conf/service_conf.yaml` ou nas variáveis de ambiente.
 
 6. Execute `./bin/ragflow_server --help` para consultar as opções disponíveis.
 

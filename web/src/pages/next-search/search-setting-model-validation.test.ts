@@ -3,7 +3,6 @@ import { useSearchSettingFormSchema } from './search-setting-hooks';
 
 const mockUseModelValidIds = jest.fn();
 let rerankState: Record<string, unknown>;
-let llmState: Record<string, unknown>;
 
 jest.mock('@/hooks/use-llm-request', () => ({
   useModelValidIds: (...args: unknown[]) => mockUseModelValidIds(...args),
@@ -11,19 +10,9 @@ jest.mock('@/hooks/use-llm-request', () => ({
 
 jest.mock('@/components/model-tree-select', () => ({
   ModelTypeMap: {
-    llm_id: ['chat', 'vlm'],
     rerank_id: ['rerank'],
   },
 }));
-
-jest.mock('@/components/llm-setting-items/next', () => {
-  const { z } = jest.requireActual('zod');
-  return {
-    LLMIdFormField: { llm_id: z.string().optional() },
-    LlmSettingEnabledSchema: {},
-    LlmSettingFieldSchema: {},
-  };
-});
 
 jest.mock('@/components/metadata-filter', () => ({
   MetadataFilterSchema: {},
@@ -49,15 +38,9 @@ const formData = {
     use_kg: false,
     rerank_id: groupRef,
     use_rerank: true,
-    summary: false,
-    llm_setting: { llm_id: 'llm-id' },
-    related_search: false,
-    query_mindmap: false,
     doc_ids: [],
-    chat_id: '',
     highlight: false,
     keyword: false,
-    chat_settingcross_languages: [],
   },
 };
 
@@ -68,10 +51,7 @@ function modelState(validIds: Set<string>, isSettled: boolean) {
 describe('useSearchSettingFormSchema model-group readiness', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    llmState = modelState(new Set(['llm-id']), true);
-    mockUseModelValidIds.mockImplementation((modelTypes: string[]) =>
-      modelTypes.includes('rerank') ? rerankState : llmState,
-    );
+    mockUseModelValidIds.mockImplementation(() => rerankState);
   });
 
   it('does not flag a group while its compatible IDs are still loading', () => {
@@ -106,7 +86,6 @@ describe('useSearchSettingFormSchema model-group readiness', () => {
 
   it('falls back to isFetched for the open-source validation state', () => {
     rerankState = { validIds: new Set([groupRef]), isFetched: true };
-    llmState = { validIds: new Set(['llm-id']), isFetched: true };
     const { result } = renderHook(() => useSearchSettingFormSchema());
 
     expect(result.current.modelsFetched).toBe(true);

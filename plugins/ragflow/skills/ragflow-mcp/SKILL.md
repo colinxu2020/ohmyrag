@@ -2,7 +2,7 @@
 name: ragflow-mcp
 description: >-
   Connect an agent to RAGFlow over MCP and use its tools: ragflow_retrieval,
-  ragflow_list_datasets and ragflow_list_chats. Covers the /api/v1/mcp
+  and ragflow_list_datasets. Covers the /api/v1/mcp
   endpoint vs the optional MCP listener, host vs self-host authentication,
   Docker exposure, and retrieval parameters. Use when an agent should search
   RAGFlow datasets for grounded context.
@@ -50,8 +50,6 @@ Keep keys out of command lines and committed files.
 
 - `ragflow_list_datasets(page=1, page_size<=100)`: one JSON object per line
   with `id`, `name`, `description`.
-- `ragflow_list_chats(page=1, page_size<=100)`: same shape for chat
-  assistants.
 - `ragflow_retrieval(question, dataset_ids?, document_ids?, page,
   page_size, similarity_threshold=0.2, vector_similarity_weight=0.3,
   keyword=false, top_k=1024, rerank_id?)`: omitting `dataset_ids` searches

@@ -56,11 +56,7 @@ function lastEditorProps() {
 
 function renderPage() {
   return render(
-    <MemoryRouter
-      initialEntries={[
-        '/compilation-templates/edit-next/group-1?source=agents',
-      ]}
-    >
+    <MemoryRouter initialEntries={['/compilation-templates/edit-next/group-1']}>
       <Routes>
         <Route
           path="/compilation-templates/edit-next/:id"

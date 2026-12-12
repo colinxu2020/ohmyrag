@@ -57,7 +57,6 @@ const (
 	TokenDatasets
 	TokenChunkStore
 	TokenOf
-	TokenAgents
 	TokenSearches
 	TokenRole
 	TokenRoles
@@ -89,7 +88,6 @@ const (
 	TokenProvider
 	TokenProviders
 	TokenDefault
-	TokenChats
 	TokenChat
 	TokenMessage
 	TokenImage
@@ -109,7 +107,6 @@ const (
 	TokenFind
 	TokenWS
 	TokenNew
-	TokenAgent
 	TokenMemories
 	TokenMemory
 	TokenCores
@@ -213,7 +210,6 @@ const (
 	TokenPurge
 	TokenPlan
 	TokenPreview
-	TokenOpenaiChat
 	TokenLog
 	TokenLogs
 	TokenLevel

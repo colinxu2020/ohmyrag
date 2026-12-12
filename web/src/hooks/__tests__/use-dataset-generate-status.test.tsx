@@ -13,14 +13,6 @@ jest.mock('@/services/knowledge-service', () => ({
   getDatasetCompilationStatus: jest.fn(),
 }));
 
-// use-dataset-generate imports agent-service (and transitively register-server /
-// next-request / locales config that touch import.meta.env). Mock it so the
-// status path under test doesn't pull in that module graph.
-jest.mock('@/services/agent-service', () => ({
-  __esModule: true,
-  default: { cancelDataflow: jest.fn(), deletePipelineTask: jest.fn() },
-}));
-
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

@@ -17,7 +17,6 @@
 import AvatarNameDescription from '@/components/avatar-name-description';
 import { SettingsFormLayout } from '@/components/settings-form-layout';
 import { KnowledgeBaseFormField } from '@/components/knowledge-base-item';
-import { LlmSettingFieldItems } from '@/components/llm-setting-items/next';
 import { MetadataFilter } from '@/components/metadata-filter';
 import { RerankCandidatesCountFormField } from '@/components/rerank-candidates-count-item';
 import { SimilaritySliderFormField } from '@/components/similarity-slider';
@@ -47,11 +46,9 @@ import { useTranslation } from 'react-i18next';
 import {
   ISearchAppDetailProps,
   IUpdateSearchProps,
-  IllmSettingProps,
   useUpdateSearch,
 } from '../next-searches/hooks';
 import { RerankFormFields } from '@/components/rerank';
-import { resolveInitialLlmSetting } from './llm-setting-defaults';
 import { useCanManageSearch } from '@/ee/pages/next-searches/search-dropdown-guard';
 import {
   SearchSettingFormData,
@@ -70,7 +67,6 @@ function SearchSetting({ onClose, data }: SearchSettingProps) {
     data?.tenant_id,
   );
   const { search_config } = data || {};
-  const { llm_setting } = search_config || {};
   const { t } = useTranslation();
   const { formSchema: searchSettingSchema, modelsFetched } =
     useSearchSettingFormSchema(data?.tenant_id, data?.user_id ?? null);
@@ -113,26 +109,12 @@ function SearchSetting({ onClose, data }: SearchSettingProps) {
         rerank_id: search_config?.rerank_id || '',
         use_rerank: search_config?.rerank_id ? true : false,
         rerank_candidates_count: search_config?.rerank_candidates_count ?? 100,
-        summary: search_config?.summary || false,
-        chat_id: search_config?.chat_id || '',
-        llm_setting: {
-          llm_id: search_config?.chat_id || '',
-          parameter: llm_setting?.parameter || '',
-          ...resolveInitialLlmSetting(llm_setting),
-        },
-        chat_settingcross_languages: [],
         highlight: false,
         keyword: false,
-        related_search: search_config?.related_search || false,
-        query_mindmap: search_config?.query_mindmap || false,
         meta_data_filter: search_config?.meta_data_filter,
       },
-      temperatureEnabled: llm_setting?.temperature_enabled ?? true,
-      topPEnabled: llm_setting?.top_p_enabled ?? true,
-      presencePenaltyEnabled: llm_setting?.presence_penalty_enabled ?? true,
-      frequencyPenaltyEnabled: llm_setting?.frequency_penalty_enabled ?? true,
     });
-  }, [data, search_config, llm_setting, formMethods, descriptionDefaultValue]);
+  }, [data, search_config, formMethods, descriptionDefaultValue]);
 
   useEffect(() => {
     resetForm();
@@ -143,7 +125,7 @@ function SearchSetting({ onClose, data }: SearchSettingProps) {
     onClose();
   }, [onClose, resetForm]);
 
-  const { rerankModelEnabled, llmRequired } = useRevalidatePersistedModels({
+  const { rerankModelEnabled } = useRevalidatePersistedModels({
     control: formMethods.control,
     trigger: formMethods.trigger,
     modelsFetched,
@@ -158,50 +140,19 @@ function SearchSetting({ onClose, data }: SearchSettingProps) {
     if (!canEdit) return;
     try {
       setFormSubmitLoading(true);
+      const { search_config, ...other_formdata } = formData;
       const {
-        search_config,
-        temperatureEnabled: _temperatureEnabled,
-        topPEnabled: _topPEnabled,
-        presencePenaltyEnabled: _presencePenaltyEnabled,
-        frequencyPenaltyEnabled: _frequencyPenaltyEnabled,
-        maxTokensEnabled: _maxTokensEnabled,
-        ...other_formdata
-      } = formData as IUpdateSearchProps & {
-        tenant_id: string;
-        temperatureEnabled?: boolean;
-        topPEnabled?: boolean;
-        presencePenaltyEnabled?: boolean;
-        frequencyPenaltyEnabled?: boolean;
-        maxTokensEnabled?: boolean;
-      };
-      void _maxTokensEnabled;
-      const {
-        llm_setting,
         keywords_similarity_weight,
         use_rerank,
         rerank_id,
         ...other_config
       } = search_config;
-      const llmSetting = {
-        parameter: llm_setting.parameter,
-        temperature: llm_setting.temperature,
-        top_p: llm_setting.top_p,
-        frequency_penalty: llm_setting.frequency_penalty,
-        presence_penalty: llm_setting.presence_penalty,
-        temperature_enabled: _temperatureEnabled,
-        top_p_enabled: _topPEnabled,
-        frequency_penalty_enabled: _frequencyPenaltyEnabled,
-        presence_penalty_enabled: _presencePenaltyEnabled,
-      } as IllmSettingProps;
-
       await updateSearch({
         ...other_formdata,
         search_config: {
           ...other_config,
-          chat_id: llm_setting.llm_id,
           keywords_similarity_weight,
           rerank_id: use_rerank ? rerank_id : '',
-          llm_setting: { ...llmSetting },
         },
         tenant_id: systemSetting.tenant_id,
       });
@@ -306,63 +257,6 @@ function SearchSetting({ onClose, data }: SearchSettingProps) {
                       ></RerankFormFields>
                     </>
                   )}
-                  <LlmSettingFieldItems
-                    prefix="search_config.llm_setting"
-                    showCollapse
-                    llmRequired={llmRequired}
-                    showFields={[
-                      'temperature',
-                      'top_p',
-                      'presence_penalty',
-                      'frequency_penalty',
-                    ]}
-                  ></LlmSettingFieldItems>
-                  {/* AI Summary */}
-                  <FormField
-                    control={formMethods.control}
-                    name="search_config.summary"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormLabel>{t('search.AISummary')}</FormLabel>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={formMethods.control}
-                    name="search_config.related_search"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormLabel>{t('search.enableRelatedSearch')}</FormLabel>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={formMethods.control}
-                    name="search_config.query_mindmap"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormLabel>{t('search.showQueryMindmap')}</FormLabel>
-                      </FormItem>
-                    )}
-                  />
                 </div>
               </fieldset>
             </SettingsFormLayout>

@@ -18,11 +18,8 @@ import {
   SecondarySidebar,
   SecondarySidebarMenu,
 } from '@/components/secondary-sidebar';
-import {
-  getAgentsListPath,
-  useDetailSidebarNavigation,
-} from '@/hooks/logic-hooks/navigate-hooks';
-import { AgentListItemType } from '@/interfaces/database/agent';
+import { useDetailSidebarNavigation } from '@/hooks/logic-hooks/navigate-hooks';
+import { Routes } from '@/routes';
 import { Braces, LucideSettings } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,9 +40,7 @@ export function CompilationTemplateEditorSidebar({
   onCollapse,
 }: CompilationTemplateEditorSidebarProps) {
   const { t } = useTranslation();
-  const { onBack } = useDetailSidebarNavigation(
-    getAgentsListPath(AgentListItemType.CompilationTemplateGroup),
-  );
+  const { onBack } = useDetailSidebarNavigation(Routes.CompilationTemplates);
 
   const showConfiguration = useCallback(() => {
     onViewChange(CompilationTemplateEditorView.Configuration);

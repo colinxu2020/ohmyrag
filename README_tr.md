@@ -240,7 +240,7 @@ Ayrıntılar için [hızlı başlangıç kılavuzuna](./docs/quickstart.mdx) bak
    ./bin/ragflow_server
    ```
 
-   Açık kaynak sürüm tüm hizmetleri tek bir Go sürecinde çalıştırır. Veritabanı geçişini yapar, Admin hizmetini başlatıp süper kullanıcıyı oluşturur, ardından API, Ingestor, Syncer ve Chatter hizmetlerini başlatır. Varsayılan olarak Admin `9381`, API ise `9380` bağlantı noktasını dinler. Süreci durdurmak tüm hizmetleri durdurur. Hizmetleri `conf/service_conf.yaml` veya ortam değişkenleriyle yapılandırın.
+   Açık kaynak sürüm tüm hizmetleri tek bir Go sürecinde çalıştırır. Veritabanı geçişini yapar, Admin hizmetini başlatıp süper kullanıcıyı oluşturur, ardından API, Ingestor ve Syncer hizmetlerini başlatır. Varsayılan olarak Admin `9381`, API ise `9380` bağlantı noktasını dinler. Süreci durdurmak tüm hizmetleri durdurur. Hizmetleri `conf/service_conf.yaml` veya ortam değişkenleriyle yapılandırın.
 
 6. Kullanılabilir seçenekleri görmek için `./bin/ragflow_server --help` komutunu çalıştırın.
 

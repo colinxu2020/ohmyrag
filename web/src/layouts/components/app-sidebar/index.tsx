@@ -4,8 +4,6 @@ import { Separator } from '@/components/ui/separator';
 import { EnterpriseSidebarTenantSwitcher } from '@/ee/layouts/components/header-enterprise';
 import { OrganizationNavGroup } from '@/ee/layouts/components/app-sidebar/organization-nav-group';
 import { useVisibleNavItems } from '@/ee/hooks/use-visible-nav-items';
-import { useAgentSidebarCollapse } from '@/hooks/use-agent-sidebar-collapse';
-import { useChatSidebarCollapse } from '@/hooks/use-chat-sidebar-collapse';
 import { useCompilationTemplateSidebarCollapse } from '@/hooks/use-compilation-template-sidebar-collapse';
 import { useDatasetSidebarCollapse } from '@/hooks/use-dataset-sidebar-collapse';
 import { useFilesSidebarCollapse } from '@/hooks/use-files-sidebar-collapse';
@@ -32,14 +30,6 @@ function AppSidebarContent() {
     collapsed: filesSidebarCollapsed,
     toggleCollapsed: toggleFilesSidebar,
   } = useFilesSidebarCollapse();
-  const {
-    collapsed: agentSidebarCollapsed,
-    toggleCollapsed: toggleAgentSidebar,
-  } = useAgentSidebarCollapse();
-  const {
-    collapsed: chatSidebarCollapsed,
-    toggleCollapsed: toggleChatSidebar,
-  } = useChatSidebarCollapse();
   const {
     collapsed: searchSidebarCollapsed,
     toggleCollapsed: toggleSearchSidebar,
@@ -72,16 +62,6 @@ function AppSidebarContent() {
             route: Routes.DatasetBase,
             collapsed: datasetSidebarCollapsed,
             onExpand: toggleDatasetSidebar,
-          },
-          {
-            route: Routes.Agent,
-            collapsed: agentSidebarCollapsed,
-            onExpand: toggleAgentSidebar,
-          },
-          {
-            route: Routes.Chat,
-            collapsed: chatSidebarCollapsed,
-            onExpand: toggleChatSidebar,
           },
           {
             route: Routes.Search,

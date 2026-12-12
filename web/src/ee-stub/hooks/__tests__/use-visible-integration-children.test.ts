@@ -1,4 +1,4 @@
-import { McpIcon } from '@/layouts/components/app-sidebar/nav-icons';
+import { ModelIcon } from '@/layouts/components/app-sidebar/nav-icons';
 import type { IntegrationChild } from '@/layouts/components/app-sidebar/navigation';
 import { LucideBox } from 'lucide-react';
 import { useVisibleIntegrationChildren } from '../use-visible-integration-children';
@@ -15,7 +15,7 @@ it('preserves all integration children in OSS', () => {
       key: 'model-group',
       path: '/integrations/model-group',
       labelKey: 'setting.modelGroup',
-      icon: McpIcon,
+      icon: ModelIcon,
     },
   ];
 

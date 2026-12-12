@@ -49,8 +49,6 @@ func ListRecentApps(ctx context.Context, db *gorm.DB) ([]RecentApp, error) {
 	active := func(model any) *gorm.DB {
 		return base.Model(model).Where("status = ?", entity.StatusValid)
 	}
-	// columns selects the card fields under their RecentApp names; chat stores
-	// its avatar as icon and canvas stores its name as title.
 	sources := []struct {
 		appType string
 		kind    permission.ResourceKind
@@ -59,9 +57,7 @@ func ListRecentApps(ctx context.Context, db *gorm.DB) ([]RecentApp, error) {
 	}{
 		{"dataset", permission.ResourceKindDataset, active(&entity.Knowledgebase{}), "id, name, description, avatar"},
 		{"memory", permission.ResourceKindMemory, base.Model(&entity.Memory{}), "id, name, description, avatar"},
-		{"chat", permission.ResourceKindChat, active(&entity.Chat{}), "id, name, description, icon AS avatar"},
 		{"search", permission.ResourceKindSearchApp, active(&entity.Search{}), "id, name, description, avatar"},
-		{"agent", permission.ResourceKindCanvas, base.Model(&entity.UserCanvas{}).Where("canvas_category = ?", "agent_canvas"), "id, title AS name, description, avatar"},
 	}
 
 	// An app outside its type's top ten cannot make the combined top ten.

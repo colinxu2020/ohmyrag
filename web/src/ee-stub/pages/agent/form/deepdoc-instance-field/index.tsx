@@ -14,7 +14,7 @@
  *  limitations under the License.
  */
 
-import type { CommonProps } from '@/pages/agent/form/parser-form/interface';
+import type { CommonProps } from '@/components/ingestion/form/parser-form/interface';
 
 /**
  * No DeepDoc inference-instance control is rendered by this module.

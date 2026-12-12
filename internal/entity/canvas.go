@@ -55,24 +55,6 @@ func (canvas *UserCanvas) EffectiveTenantID() string {
 	return strings.TrimSpace(canvas.UserID)
 }
 
-// CanvasTemplate canvas template model
-type CanvasTemplate struct {
-	ID             string    `gorm:"column:id;primaryKey;size:32" json:"id"`
-	Avatar         *string   `gorm:"column:avatar;type:longtext" json:"avatar,omitempty"`
-	Title          JSONMap   `gorm:"column:title;type:longtext" json:"title"`
-	Description    JSONMap   `gorm:"column:description;type:longtext" json:"description"`
-	CanvasType     *string   `gorm:"column:canvas_type;size:32;index" json:"canvas_type,omitempty"`
-	CanvasTypes    JSONSlice `gorm:"column:canvas_types;type:longtext" json:"canvas_types,omitempty"`
-	CanvasCategory string    `gorm:"column:canvas_category;size:32;not null;default:agent_canvas;index" json:"canvas_category"`
-	DSL            JSONMap   `gorm:"column:dsl;type:longtext" json:"dsl,omitempty"`
-	BaseModel
-}
-
-// TableName specify table name
-func (CanvasTemplate) TableName() string {
-	return "canvas_template"
-}
-
 // UserCanvasVersion user canvas version model
 type UserCanvasVersion struct {
 	ID           string  `gorm:"column:id;primaryKey;size:32" json:"id"`

@@ -55,14 +55,10 @@ export function ParserTreeSelect({
   accessUserId,
 }: ParserTreeSelectProps) {
   const { t } = useTranslation();
-  const {
-    treeData,
-    expandedIds,
-    onExpandedChange,
-    onSearchChange,
-    loading,
-    selectedLeafExists,
-  } = useParserTreeData({ value, accessUserId });
+  const { treeData, loading, selectedLeafExists } = useParserTreeData({
+    value,
+    accessUserId,
+  });
 
   const handleChange = useCallback(
     (id: string) => {
@@ -142,9 +138,6 @@ export function ParserTreeSelect({
       disabled={disabled}
       className={cn(invalid && 'border-destructive')}
       showSearch
-      expandedIds={expandedIds}
-      onExpandedChange={onExpandedChange}
-      onSearchChange={onSearchChange}
       loading={loading}
       renderSelected={renderSelected}
       renderMissingValue={renderMissingParser}

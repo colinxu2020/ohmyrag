@@ -1,6 +1,5 @@
 import { IconFontFill } from '@/components/icon-font';
 import { ParserUnavailableLabel } from '@/components/parser-unavailable-label';
-import { PipelineVersionLabel } from '@/components/pipeline-version-label';
 import { Button } from '@/components/ui/button';
 import message from '@/components/ui/message';
 import { Progress } from '@/components/ui/progress';
@@ -23,7 +22,6 @@ import { DocumentType, RunningStatus } from './constant';
 import { ParsingCard } from './parsing-card';
 import { ReparseDialog } from './reparse-dialog';
 import { UseChangeDocumentParserShowType } from './use-change-document-parser';
-import { useDocumentPipelineVersion } from './use-document-pipeline-version';
 import { useHandleRunDocumentByIds } from './use-run-document';
 import {
   getDocumentParserLabel,
@@ -73,30 +71,14 @@ export function ParseDropdownButton({
 } & UseChangeDocumentParserShowType) {
   const { t } = useTranslation();
   const parserLabel = getDocumentParserLabel(record);
-  const { version, missing: parserMissing } =
-    useDocumentPipelineVersion(record);
-  const isPipeline = !!record.pipeline_id;
+  const parserMissing = !!record.pipeline_id;
 
   const handleShowChangeParserModal = useCallback(() => {
     showChangeParserModal(record);
   }, [record, showChangeParserModal]);
 
-  // Pipeline documents are labeled by the version they parse with — the
-  // version title plus its alias as secondary text, the same display the
-  // parser tree select uses. While the version list is still loading, fall
-  // back to the pipeline name. A binding whose pipeline or pinned version was
-  // deleted renders the same "unavailable" display as ParserTreeSelect's
-  // missing value, with the reason on hover. Built-in parsers keep the plain
-  // parser label.
-  const versionTitle = version?.title ?? parserLabel;
-
   const tooltipContent = parserMissing ? (
     <p>{t('knowledgeConfiguration.parserOptionUnavailableMessage')}</p>
-  ) : isPipeline ? (
-    <div>
-      <p>{versionTitle}</p>
-      {version?.alias ? <p>{version.alias}</p> : null}
-    </div>
   ) : (
     <p>{parserLabel}</p>
   );
@@ -112,13 +94,6 @@ export function ParseDropdownButton({
         >
           {parserMissing ? (
             <ParserUnavailableLabel className="text-text-secondary" />
-          ) : isPipeline ? (
-            <PipelineVersionLabel
-              title={versionTitle}
-              alias={version?.alias}
-              className="max-w-72"
-              aliasClassName="max-w-[50%]"
-            />
           ) : (
             parserLabel
           )}
@@ -157,7 +132,7 @@ export function ParseCell({
     : IconMap[effectiveRun];
   const isStopping = isDocumentStopping(record);
   const isZeroChunk = chunk_count === 0;
-  const { missing: parserMissing } = useDocumentPipelineVersion(record);
+  const parserMissing = !!record.pipeline_id;
   const showParse = record.type !== DocumentType.Virtual;
 
   const handleOperationIconClick = (option?: {

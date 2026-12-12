@@ -10,7 +10,7 @@ sidebar_custom_props: {
 
 # RAGFlow MCP Client Examples
 
-These clients call the MCP endpoint provided by RAGFlow's Go API server. To use tools from an external MCP server inside a RAGFlow Agent, see [Connect an External MCP Server to RAGFlow](./connect_an_external_mcp_to_ragflow.md).
+These clients call the MCP endpoint provided by RAGFlow's Go API server.
 
 The examples use the built-in Go API route at `http://127.0.0.1:9380/api/v1/mcp`. Replace the host or port if your API is exposed through a reverse proxy. [Acquire a RAGFlow API key](../acquire_ragflow_api_key.md) and send it as `Authorization: Bearer <RAGFLOW_API_KEY>`.
 
@@ -83,7 +83,7 @@ curl -sS http://127.0.0.1:9380/api/v1/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 ```
 
-The response lists `ragflow_retrieval`, `ragflow_list_datasets`, and `ragflow_list_chats`. A normal MCP SDK client performs initialization and sends the initialized notification automatically; raw stateless smoke checks do not need to reuse that state.
+The response lists `ragflow_retrieval` and `ragflow_list_datasets`. A normal MCP SDK client performs initialization and sends the initialized notification automatically; raw stateless smoke checks do not need to reuse that state.
 
 ### Call a tool
 

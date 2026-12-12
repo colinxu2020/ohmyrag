@@ -17,52 +17,28 @@
 package handler
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"testing"
-
-	"github.com/gin-gonic/gin"
+	"context"
+	"errors"
 
 	"ragflow/internal/common"
+	"ragflow/internal/service"
 )
 
-// TestBetaAuthMiddleware_MissingHeader pins the no-header branch —
-// the middleware must short-circuit with 401/CodeUnauthorized and
-// must not call into UserService. The other branches (regular JWT
-// and beta token) require a live DB to resolve, so they are covered
-// by the cross-cutting TestBotRoutes_RequireAuth criterion in
-// bot_test.go.
-func TestBetaAuthMiddleware_MissingHeader(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	ah := &AuthHandler{userService: nil}
-	rec := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(rec)
-	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+type stubUserTokenResolver struct {
+	resolveAccessTokenFn func(ctx context.Context, authorization string) (*service.AuthIdentity, common.ErrorCode, error)
+	resolveAPITokenFn    func(ctx context.Context, token string) (*service.AuthIdentity, common.ErrorCode, error)
+}
 
-	mw := ah.BetaAuthMiddleware()
-	mw(c)
+func (s *stubUserTokenResolver) ResolveAccessToken(ctx context.Context, authorization string) (*service.AuthIdentity, common.ErrorCode, error) {
+	if s.resolveAccessTokenFn != nil {
+		return s.resolveAccessTokenFn(ctx, authorization)
+	}
+	return nil, common.CodeUnauthorized, errors.New("not stubbed")
+}
 
-	if !c.IsAborted() {
-		t.Fatalf("context not aborted, want aborted (no Authorization header)")
+func (s *stubUserTokenResolver) ResolveAPIToken(ctx context.Context, token string) (*service.AuthIdentity, common.ErrorCode, error) {
+	if s.resolveAPITokenFn != nil {
+		return s.resolveAPITokenFn(ctx, token)
 	}
-	if rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-	// Beta endpoints follow Python's login_required(auth_types=AUTH_BETA):
-	// auth failures are business errors (code 102), not HTTP 401.
-	var resp struct {
-		Code    common.ErrorCode `json:"code"`
-		Message string           `json:"message"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal response: %v; body = %s", err, rec.Body.String())
-	}
-	if resp.Code != common.CodeDataError {
-		t.Errorf("code = %d, want %d; body = %s",
-			resp.Code, common.CodeDataError, rec.Body.String())
-	}
-	if resp.Message != "Authorization is not valid!" {
-		t.Errorf("message = %q; body = %s", resp.Message, rec.Body.String())
-	}
+	return nil, common.CodeUnauthorized, errors.New("not stubbed")
 }

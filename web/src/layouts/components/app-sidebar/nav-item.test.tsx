@@ -1,10 +1,9 @@
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LucidePlug } from 'lucide-react';
+import { LucidePlug, LucideServer } from 'lucide-react';
 import { Link, MemoryRouter } from 'react-router';
-import { CollapsibleNavGroup, NavItemLink } from './nav-item';
-import { McpIcon, ModelIcon } from './nav-icons';
-import { NavItems, NavItemKey } from './navigation';
+import { CollapsibleNavGroup } from './nav-item';
+import { ModelIcon } from './nav-icons';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -30,7 +29,12 @@ const Children = [
     labelKey: 'Model',
     icon: ModelIcon,
   },
-  { key: 'mcp', path: '/integrations/mcp', labelKey: 'MCP', icon: McpIcon },
+  {
+    key: 'connector',
+    path: '/integrations/connector',
+    labelKey: 'Connector',
+    icon: LucideServer,
+  },
 ];
 
 function renderGroup(initialPath: string) {
@@ -45,45 +49,19 @@ function renderGroup(initialPath: string) {
         />
         <Link to="/">Outside</Link>
         <Link to="/integrations/model">Model page</Link>
-        <Link to="/integrations/mcp">MCP page</Link>
+        <Link to="/integrations/connector">Connector page</Link>
       </TooltipProvider>
     </MemoryRouter>,
   );
 }
-
-describe('NavItemLink', () => {
-  it('opens Studio with the Compilation tab selected', () => {
-    const studioItem = NavItems.find((item) => item.key === NavItemKey.Studio)!;
-
-    render(
-      <MemoryRouter initialEntries={['/agents?canvas_category=agent_canvas']}>
-        <TooltipProvider>
-          <NavItemLink item={studioItem} />
-        </TooltipProvider>
-      </MemoryRouter>,
-    );
-
-    expect(
-      screen.getByRole('link', { name: 'sidebar.studio' }),
-    ).toHaveAttribute(
-      'href',
-      '/agents?canvas_category=compilation_template_group',
-    );
-  });
-});
 
 describe('CollapsibleNavGroup children', () => {
   it('renders each child with its own icon', () => {
     renderGroup('/integrations/model');
 
     expect(
-      screen
-        .getByRole('link', { name: 'MCP' })
-        .querySelector('use[xlink\\:href="#icon-mcp"]'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'MCP' }).querySelector('svg'),
-    ).toHaveClass('size-4', 'scale-[1.2]');
+      screen.getByRole('link', { name: 'Connector' }).querySelector('svg'),
+    ).toHaveClass('size-4');
     expect(
       screen
         .getByRole('link', { name: 'Model' })
@@ -109,7 +87,7 @@ describe('CollapsibleNavGroup children', () => {
         .querySelector('use[xlink\\:href="#icon-models"]'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'MCP' }).querySelector('use'),
+      screen.getByRole('link', { name: 'Connector' }).querySelector('svg'),
     ).toBeInTheDocument();
     expect(
       document.getElementById('integrations-nav-children'),
@@ -126,11 +104,13 @@ describe('CollapsibleNavGroup', () => {
 
     fireEvent.click(group);
     expect(group).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('link', { name: 'MCP' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Connector' }),
+    ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('link', { name: 'MCP page' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Connector page' }));
     expect(group).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: 'MCP' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Connector' })).toHaveAttribute(
       'aria-current',
       'page',
     );

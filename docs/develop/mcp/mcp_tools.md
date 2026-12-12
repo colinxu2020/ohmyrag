@@ -10,7 +10,7 @@ sidebar_custom_props: {
 
 # RAGFlow MCP Tools
 
-The Go MCP runtime registers three tools. Calls run as the user selected by the endpoint's authentication mode and have a 60-second server-side timeout.
+The Go MCP runtime registers two tools. Calls run as the user selected by the endpoint's authentication mode and have a 60-second server-side timeout.
 
 ## `ragflow_retrieval`
 
@@ -48,19 +48,8 @@ Lists datasets available to the authenticated user in descending creation-time o
 
 The tool returns one text content item containing one JSON object per line. Each object contains `id`, `name`, and `description`. The text is empty when no datasets are available.
 
-## `ragflow_list_chats`
-
-Lists chat assistants available to the authenticated user in descending creation-time order.
-
-| Argument | Type | Required | Default | Valid values and behavior |
-| --- | --- | --- | --- | --- |
-| `page` | integer | No | `1` | Minimum `1`. |
-| `page_size` | integer | No | `30` | From `1` through `100`. |
-
-The tool returns one text content item containing one JSON object per line. Each object contains `id`, `name`, and `description`. The text is empty when no chat assistants are available.
-
 ## Tool discovery
 
-`tools/list` returns the schemas above. RAGFlow also appends the authenticated user's accessible dataset information to the retrieval and dataset-listing descriptions, and accessible chat information to the chat-listing description.
+`tools/list` returns the schemas above. RAGFlow also appends the authenticated user's accessible dataset information to the retrieval and dataset-listing descriptions.
 
 For the authoritative implementation, see the [Go tool schemas](https://github.com/infiniflow/ragflow/blob/main/internal/mcp/tools.json), [tool registration](https://github.com/infiniflow/ragflow/blob/main/internal/mcp/server.go), [service connector](https://github.com/infiniflow/ragflow/blob/main/internal/mcp/connector.go), [MCP protocol handler](https://github.com/infiniflow/ragflow/blob/main/internal/handler/mcp_server.go), and [retrieval result handler](https://github.com/infiniflow/ragflow/blob/main/internal/handler/mcp_retrieval.go).

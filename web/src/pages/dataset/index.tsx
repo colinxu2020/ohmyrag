@@ -6,7 +6,7 @@ import {
 } from '@/hooks/use-llm-request';
 import { useSidebarCollapse } from '@/layouts/components/app-sidebar/use-sidebar-collapse';
 import { cn } from '@/lib/utils';
-import { ResourceTenantIdContext } from '@/pages/agent/context';
+import { ResourceTenantIdContext } from '@/components/ingestion/context';
 import { KnowledgeBaseProvider } from '@/pages/dataset/contexts/knowledge-base-context';
 import { Routes } from '@/routes';
 import { useCallback, useEffect } from 'react';

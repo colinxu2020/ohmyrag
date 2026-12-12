@@ -15,18 +15,17 @@
  */
 
 import { CompilationTemplateGroupEditor } from '@/components/compilation-template-group';
-import { useNavigatePage } from '@/hooks/logic-hooks/navigate-hooks';
+import { Routes } from '@/routes';
 import { useCompilationTemplateSidebarCollapse } from '@/hooks/use-compilation-template-sidebar-collapse';
 import { useSidebarCollapse } from '@/layouts/components/app-sidebar/use-sidebar-collapse';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router';
+import { useParams, useNavigate } from 'react-router';
 
 export default function EditNextCompilationTemplate() {
   const { t } = useTranslation();
-  const { navigateToAgentsFromCompilation } = useNavigatePage();
+  const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
   const { collapsed, setCollapsed } = useCompilationTemplateSidebarCollapse();
   const { setCollapsed: setPrimarySidebarCollapsed } = useSidebarCollapse();
 
@@ -35,9 +34,7 @@ export default function EditNextCompilationTemplate() {
     setPrimarySidebarCollapsed(true);
   }, [setCollapsed, setPrimarySidebarCollapsed]);
 
-  const navigateToAgents = navigateToAgentsFromCompilation(
-    searchParams.get('source'),
-  );
+  const backToTemplates = () => navigate(Routes.CompilationTemplates);
 
   const collapseSidebars = useCallback(() => {
     setCollapsed(true);
@@ -48,8 +45,8 @@ export default function EditNextCompilationTemplate() {
     <section className="h-full flex flex-col bg-bg-base">
       <CompilationTemplateGroupEditor
         id={id}
-        onSuccess={navigateToAgents}
-        onCancel={navigateToAgents}
+        onSuccess={backToTemplates}
+        onCancel={backToTemplates}
         cancelText={t('common.back')}
         sidebarCollapsed={collapsed}
         onSidebarCollapse={collapseSidebars}

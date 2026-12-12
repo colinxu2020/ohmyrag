@@ -5,7 +5,9 @@ import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { CrossLanguageFormField } from '@/components/cross-language-form-field';
-import { NextMessageInput } from '@/components/message-input/next';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { ArrowUp } from 'lucide-react';
 import { RerankCandidatesCountFormField } from '@/components/rerank-candidates-count-item';
 import {
   MetadataFilter,
@@ -90,9 +92,18 @@ export default function TestingForm({
     refetch();
   }, [refetch]);
 
-  const handlePressEnter = useCallback(() => {
-    form.handleSubmit(onSubmit)();
-  }, [form, onSubmit]);
+  const submit = form.handleSubmit(onSubmit);
+  const disabled = loading || !trim(question);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      if (!disabled) void submit();
+    }
+  };
 
   return (
     <Form {...form}>
@@ -120,17 +131,31 @@ export default function TestingForm({
             name="question"
             render={({ field }) => (
               <FormItem>
-                <NextMessageInput
-                  disabled={false}
-                  value={field.value ?? ''}
-                  sendDisabled={!trim(question)}
-                  sendLoading={loading}
-                  showFileUpload={false}
-                  showAudio={false}
-                  placeholder={t('knowledgeDetails.testTextPlaceholder')}
-                  onInputChange={field.onChange}
-                  onPressEnter={handlePressEnter}
-                />
+                <form
+                  onSubmit={submit}
+                  className="flex items-end gap-2 rounded-[28px] border-0.5 border-border-default bg-bg-card p-2 focus-within:outline focus-within:outline-accent-primary"
+                >
+                  <Textarea
+                    {...field}
+                    value={field.value ?? ''}
+                    disabled={loading}
+                    onKeyDown={handleKeyDown}
+                    placeholder={t('knowledgeDetails.testTextPlaceholder')}
+                    className="min-h-10 flex-1 overflow-auto !border-transparent !bg-transparent !shadow-none !ring-transparent"
+                    autoSize={{ minRows: 1, maxRows: 8 }}
+                    resize="none"
+                  />
+                  <Button
+                    type="submit"
+                    size="icon"
+                    className="rounded-full"
+                    disabled={disabled}
+                    loading={loading}
+                    aria-label={t('header.search')}
+                  >
+                    <ArrowUp className="size-5" />
+                  </Button>
+                </form>
                 <FormMessage />
               </FormItem>
             )}

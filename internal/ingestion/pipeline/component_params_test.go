@@ -3,7 +3,7 @@ package pipeline
 import (
 	"encoding/json"
 	"io/fs"
-	"path/filepath"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -235,7 +235,7 @@ func TestExtractAllComponentParams_AllBuiltinTemplates(t *testing.T) {
 			continue
 		}
 		tested++
-		raw, err := fs.ReadFile(builtinTemplateFS, filepath.Join("template", name))
+		raw, err := fs.ReadFile(builtinTemplateFS, path.Join("template", name))
 		if err != nil {
 			t.Errorf("%s: read: %v", name, err)
 			continue

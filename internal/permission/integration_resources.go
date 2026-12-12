@@ -32,45 +32,6 @@ type folderAuthorization struct {
 	Type     string
 }
 
-func (s *databaseSource) loadMCPServerTenants(ctx context.Context, ids []string) (map[string]string, error) {
-	tenantIDsByServer := make(map[string]string)
-	ids = uniqueStringValues(ids)
-	if len(ids) == 0 {
-		return tenantIDsByServer, nil
-	}
-	query := s.db.WithContext(ctx).Model(&entity.MCPServer{}).
-		Select("id", "tenant_id").
-		Where("id IN ?", ids)
-	var servers []struct {
-		ID       string
-		TenantID string
-	}
-	if err := query.Scan(&servers).Error; err != nil {
-		return nil, err
-	}
-	for _, server := range servers {
-		tenantIDsByServer[server.ID] = server.TenantID
-	}
-	return tenantIDsByServer, nil
-}
-
-func (s *databaseSource) loadChatChannels(ctx context.Context, ids []string) (map[string]*entity.ChatChannel, error) {
-	channelsByID := make(map[string]*entity.ChatChannel)
-	ids = uniqueStringValues(ids)
-	if len(ids) == 0 {
-		return channelsByID, nil
-	}
-	query := s.db.WithContext(ctx).Where("id IN ?", ids)
-	var channels []*entity.ChatChannel
-	if err := query.Find(&channels).Error; err != nil {
-		return nil, err
-	}
-	for _, channel := range channels {
-		channelsByID[channel.ID] = channel
-	}
-	return channelsByID, nil
-}
-
 func (s *databaseSource) loadSkillSpaces(ctx context.Context, ids []string) (map[string]skillSpaceAuthorization, error) {
 	spacesByID := make(map[string]skillSpaceAuthorization)
 	ids = uniqueStringValues(ids)

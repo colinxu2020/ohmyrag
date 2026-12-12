@@ -126,7 +126,7 @@ From the repository root:
 ```
 
 The OSS server runs all services in one Go process. It runs database migrations first, starts Admin and initializes the
-superuser, waits for API readiness, then starts Ingestor, Syncer and Chatter.
+superuser, waits for API readiness, then starts Ingestor and Syncer.
 Services run as goroutines with shared connections, model resources and tokenizers.
 All services stop together on cancellation or a service failure.
 Admin defaults to `9381` and API to `9380`. `bash build.sh --run` builds and

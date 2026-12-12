@@ -22,7 +22,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"ragflow/internal/license"
 
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
@@ -114,16 +113,6 @@ func documentOperatorPermissions(context.Context, []*entity.DocumentListItem) (m
 func documentOperatorPermission(context.Context, string) (int32, error) {
 	return 0, nil
 }
-
-type pipelinePreviewHandler struct{}
-
-func (h *AgentHandler) initPipelinePreview() {}
-
-func (h *AgentHandler) runPipelinePreview(c *gin.Context, _ *entity.User, _ *agentChatCompletionsRequest) {
-	respondFeatureDisabled(c, license.ErrFeatureDisabled)
-}
-
-func (h *AgentHandler) mergePipelinePreviewResult(context.Context, string, string, any) {}
 
 func filterLicensedPipelines(catalog *pipelinepkg.BuiltinPipelineListResponse) *pipelinepkg.BuiltinPipelineListResponse {
 	return catalog

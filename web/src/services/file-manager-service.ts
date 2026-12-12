@@ -29,7 +29,6 @@ const {
   getFile,
   moveFile,
   getDatasetDocumentFileDownload,
-  getAttachmentFileDownload,
 } = api;
 
 const methods = {
@@ -83,13 +82,6 @@ const fileManagerService = registerServer<keyof typeof methods>(
   methods,
   request,
 );
-
-export const downloadAgentFile = (data: { docId: string; ext: string }) => {
-  return request.get(getAttachmentFileDownload(data.docId), {
-    params: { ext: data.ext },
-    responseType: 'blob',
-  });
-};
 
 export const downloadDatasetDocument = (data: {
   datasetId: string;

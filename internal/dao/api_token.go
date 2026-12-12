@@ -98,23 +98,6 @@ func (dao *APITokenDAO) GetByAPIToken(ctx context.Context, db *gorm.DB, token st
 	return &apiToken, nil
 }
 
-// GetByBeta gets API tokens by beta key (SDK/bot authorization token).
-// Mirrors Python's APIToken.query(beta=token), which returns a list.
-func (dao *APITokenDAO) GetByBeta(ctx context.Context, db *gorm.DB, beta string) ([]*entity.APIToken, error) {
-	var tokens []*entity.APIToken
-	err := db.WithContext(ctx).Where("beta = ?", beta).Find(&tokens).Error
-	return tokens, err
-}
-
-// DeleteByDialogIDs deletes API tokens by dialog IDs (hard delete)
-func (dao *APITokenDAO) DeleteByDialogIDs(ctx context.Context, db *gorm.DB, dialogIDs []string) (int64, error) {
-	if len(dialogIDs) == 0 {
-		return 0, nil
-	}
-	result := db.WithContext(ctx).Where("dialog_id IN ?", dialogIDs).Delete(&entity.APIToken{})
-	return result.RowsAffected, result.Error
-}
-
 // DeleteByTenantIDAndToken deletes a specific API token by tenant ID and token value
 func (dao *APITokenDAO) DeleteByTenantIDAndToken(ctx context.Context, db *gorm.DB, tenantID, token string) (int64, error) {
 	result := db.WithContext(ctx).Where("tenant_id = ? AND token = ?", tenantID, token).Delete(&entity.APIToken{})

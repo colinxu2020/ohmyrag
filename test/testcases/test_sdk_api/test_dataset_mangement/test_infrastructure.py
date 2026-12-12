@@ -95,7 +95,7 @@ def sdk_fixtures(monkeypatch):
 
 @pytest.mark.parametrize("engine", ["infinity", "elasticsearch"])
 @pytest.mark.p2
-def test_ci_provisions_owned_tenants_models_and_pipeline(monkeypatch, sdk_fixtures, engine):
+def test_ci_provisions_owned_tenants_and_models(monkeypatch, sdk_fixtures, engine):
 
     for key, value in {
         "RAGFLOW_SDK_CI": "1",
@@ -129,12 +129,6 @@ def test_ci_provisions_owned_tenants_models_and_pipeline(monkeypatch, sdk_fixtur
             elif path == "/system/tokens":
                 assert self.headers["Authorization"] == f"jwt-{self.identity}"
                 data = {"token": f"key-{self.identity}"}
-            elif path == "/pipelines/general":
-                data = {"dsl": {"components": {}}}
-            elif path == "/agents":
-                data = {"id": "pipeline"}
-            elif path == "/agents/pipeline/publish":
-                data = {"id": "version"}
             return SimpleNamespace(status_code=200, headers=headers, json=lambda: {"code": 0, "data": data})
 
         def close(self):
@@ -149,8 +143,6 @@ def test_ci_provisions_owned_tenants_models_and_pipeline(monkeypatch, sdk_fixtur
     assert env["RAGFLOW_SDK_OTHER_API_KEY"] == "key-2"
     assert env["RAGFLOW_SDK_TENANT_ID"] != env["RAGFLOW_SDK_OTHER_TENANT_ID"]
     assert env["RAGFLOW_SDK_DOC_ENGINE"] == engine
-    assert env["RAGFLOW_SDK_PIPELINE_ID"] == "pipeline"
-    assert env["RAGFLOW_SDK_PIPELINE_VERSION_ID"] == "version"
     assert env["RAGFLOW_SDK_MEMORY_LLM_ID"] != env["RAGFLOW_SDK_MEMORY_UPDATE_LLM_ID"]
     assert [body["model_type"] for method, path, body in calls if path == "/models/default"] == ["chat", "embedding", "rerank"]
     assert all(session.closed for session in sessions)

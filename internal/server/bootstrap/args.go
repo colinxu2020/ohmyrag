@@ -21,7 +21,7 @@ package bootstrap
 // runners and the API server wiring can be moved into their own packages and
 // still receive the parsed arguments.
 type ServerArgs struct {
-	Mode        *string // admin | api | ingestor | syncer | chatter | deepdoc | migrate
+	Mode        *string // admin | api | ingestor | syncer | deepdoc | migrate
 	HelpFlag    *bool   // show help
 	VersionFlag *bool
 	LogLevel    *string

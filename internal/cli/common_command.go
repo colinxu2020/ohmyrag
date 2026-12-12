@@ -1945,16 +1945,8 @@ func (c *CLI) getDatasetIDByName(datasetName string) (string, error) {
 	}
 }
 
-func (c *CLI) getAgentIDByName(agentName string) (string, error) {
-	return c.getResourceIDByName("agent", agentName, "canvas")
-}
-
 func (c *CLI) getSearchIDByName(searchName string) (string, error) {
 	return c.getResourceIDByName("search", searchName, "search_apps")
-}
-
-func (c *CLI) getChatIDByName(chatName string) (string, error) {
-	return c.getResourceIDByName("chat", chatName, "chats")
 }
 
 func (c *CLI) getMemoryIDByName(memoryName string) (string, error) {

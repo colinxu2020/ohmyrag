@@ -41,7 +41,6 @@ type DocumentService struct {
 	taskDAO             *dao.TaskDAO
 	file2DocumentDAO    *dao.File2DocumentDAO
 	fileDAO             *dao.FileDAO
-	api4ConvDAO         *dao.API4ConversationDAO
 	purgeTaskState      func(context.Context, string) error
 }
 
@@ -66,7 +65,6 @@ func NewDocumentService() *DocumentService {
 		taskDAO:             dao.NewTaskDAO(),
 		file2DocumentDAO:    dao.NewFile2DocumentDAO(),
 		fileDAO:             dao.NewFileDAO(),
-		api4ConvDAO:         dao.NewAPI4ConversationDAO(),
 	}
 }
 
@@ -118,13 +116,6 @@ type ThumbnailResponse struct {
 }
 
 const imgBase64Prefix = "data:image/png;base64,"
-
-type ArtifactResponse struct {
-	Data            []byte
-	ContentType     string
-	SafeFilename    string
-	ForceAttachment bool
-}
 
 type UpdateDatasetDocumentRequest struct {
 	Name     *string `json:"name"`
@@ -184,10 +175,7 @@ type UpdateDatasetDocumentResponse struct {
 }
 
 var (
-	ErrDocumentNotFound        = errors.New("document not found")
-	ErrArtifactInvalidFilename = errors.New("invalid filename")
-	ErrArtifactInvalidFileType = errors.New("invalid file type")
-	ErrArtifactNotFound        = errors.New("artifact not found")
+	ErrDocumentNotFound = errors.New("document not found")
 
 	// ErrPreviewDocumentNotFound covers both "document row missing" and
 	// "caller may not read this document" so the preview endpoint cannot be

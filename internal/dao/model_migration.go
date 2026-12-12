@@ -1149,7 +1149,6 @@ var modelIDStringColumns = map[string][]string{
 	"tenant":        {"llm_id", "embd_id", "asr_id", "img2txt_id", "rerank_id", "tts_id", "ocr_id", "decision_id", "scoring_id"},
 	"user_tenant":   {"scoring_id"},
 	"knowledgebase": {"embd_id"},
-	"dialog":        {"llm_id", "rerank_id", "decision_id"},
 	"memory":        {"embd_id", "llm_id"},
 }
 
@@ -1158,9 +1157,7 @@ var modelIDJSONColumns = map[string][]string{
 	"document":               {"parser_config"},
 	"search":                 {"search_config"},
 	"user_canvas":            {"dsl"},
-	"canvas_template":        {"dsl"},
 	"user_canvas_version":    {"dsl"},
-	"api_4_conversation":     {"dsl"},
 	"pipeline_operation_log": {"dsl"},
 	"connector":              {"config"},
 }
@@ -1366,10 +1363,6 @@ var tenantModelIDFields = map[string][]tenantModelIDField{
 	},
 	"knowledgebase": {
 		{"tenant_embd_id", "embd_id", "embedding"},
-	},
-	"dialog": {
-		{"tenant_llm_id", "llm_id", "chat"},
-		{"tenant_rerank_id", "rerank_id", "rerank"},
 	},
 	"memory": {
 		{"tenant_embd_id", "embd_id", "embedding"},

@@ -19,18 +19,21 @@ package runtime_test
 import (
 	"testing"
 
-	"ragflow/internal/agent/component"
 	"ragflow/internal/agent/runtime"
 )
 
 func TestCanvasStateSnapshotClonesTypedJSONComposites(t *testing.T) {
 	t.Parallel()
 	var nilMap map[string]string
-	var nilDownloads []component.DownloadInfo
+	type download struct {
+		DocID    string `json:"doc_id"`
+		Filename string `json:"filename"`
+	}
+	var nilDownloads []download
 	payload := map[string]any{
 		"typed_map": map[string]string{"status": "ready"},
 		"nested":    []map[string][]string{{"tags": {"one", "two"}}},
-		"downloads": []component.DownloadInfo{{
+		"downloads": []download{{
 			DocID:    "doc-1",
 			Filename: "report.pdf",
 		}},

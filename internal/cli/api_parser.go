@@ -137,10 +137,6 @@ func (p *Parser) parseAPIListCommands() (*Command, error) {
 		return p.parseAPIListDatasets()
 	case TokenDataset:
 		return p.parseAPIListDatasetCommands()
-	case TokenAgents:
-		return p.parseAPIListAgents()
-	case TokenChats:
-		return p.parseAPIListChats()
 	case TokenSearches:
 		return p.parseAPIListSearches()
 	case TokenMemories:
@@ -366,28 +362,6 @@ func (p *Parser) parseSyncLogsWithOptions(commandCount int, cmd *Command) error 
 		}
 	}
 	return nil
-}
-
-func (p *Parser) parseAPIListAgents() (*Command, error) {
-	p.nextToken() // consume AGENTS
-
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	return NewCommand("api_list_agents"), nil
-}
-
-func (p *Parser) parseAPIListChats() (*Command, error) {
-	p.nextToken() // consume CHATS
-
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	return NewCommand("api_list_chats"), nil
 }
 
 func (p *Parser) parseAPIListSearches() (*Command, error) {
@@ -1326,12 +1300,8 @@ func (p *Parser) parseAPICreateCommands() (*Command, error) {
 	switch p.curToken.Type {
 	case TokenDataset:
 		return p.parseAPICreateDataset()
-	case TokenChat:
-		return p.parseAPICreateChat()
 	case TokenSearch:
 		return p.parseAPICreateSearch()
-	case TokenAgent:
-		return p.parseAPICreateAgent()
 	case TokenMemory:
 		return p.parseAPICreateMemory()
 	case TokenKey:
@@ -1387,26 +1357,6 @@ func (p *Parser) parseAPICreateDataset() (*Command, error) {
 	return cmd, nil
 }
 
-// CREATE CHAT 'chat_name'
-func (p *Parser) parseAPICreateChat() (*Command, error) {
-	p.nextToken() // consume CHAT
-	chatName, err := p.parseQuotedString()
-	if err != nil {
-		return nil, err
-	}
-	p.nextToken()
-
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	cmd := NewCommand("api_create_chat")
-	cmd.Params["chat_name"] = chatName
-
-	return cmd, nil
-}
-
 // CREATE SEARCH 'search_name'
 func (p *Parser) parseAPICreateSearch() (*Command, error) {
 	p.nextToken() // consume SEARCH
@@ -1424,26 +1374,6 @@ func (p *Parser) parseAPICreateSearch() (*Command, error) {
 	cmd := NewCommand("api_create_search")
 	cmd.Params["search_name"] = searchName
 
-	return cmd, nil
-}
-
-// CREATE AGENT 'agent_name'
-func (p *Parser) parseAPICreateAgent() (*Command, error) {
-	p.nextToken() // consume AGENT
-
-	agentName, err := p.parseQuotedString()
-	if err != nil {
-		return nil, err
-	}
-	p.nextToken()
-
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	cmd := NewCommand("api_create_agent")
-	cmd.Params["agent_name"] = agentName
 	return cmd, nil
 }
 
@@ -1564,14 +1494,10 @@ func (p *Parser) parseAPIDropCommands() (*Command, error) {
 	switch p.curToken.Type {
 	case TokenDataset:
 		return p.parseAPIDropDataset()
-	case TokenChat:
-		return p.parseAPIDropChat()
 	case TokenSearch:
 		return p.parseAPIDropSearch()
 	case TokenMemory:
 		return p.parseAPIDropMemory()
-	case TokenAgent:
-		return p.parseAPIDropAgent()
 	case TokenKey:
 		return p.parseAPIDropAPIKey()
 	case TokenChunkStore:
@@ -1594,24 +1520,6 @@ func (p *Parser) parseAPIDropDataset() (*Command, error) {
 	cmd := NewCommand("api_drop_dataset")
 	cmd.Params["dataset_name"] = datasetName
 
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-	return cmd, nil
-}
-
-func (p *Parser) parseAPIDropChat() (*Command, error) {
-	p.nextToken() // consume CHAT
-	chatName, err := p.parseQuotedString()
-	if err != nil {
-		return nil, err
-	}
-
-	cmd := NewCommand("api_drop_chat")
-	cmd.Params["chat_name"] = chatName
-
-	p.nextToken()
 	// Semicolon is optional
 	if p.curToken.Type == TokenSemicolon {
 		p.nextToken()
@@ -1646,24 +1554,6 @@ func (p *Parser) parseAPIDropMemory() (*Command, error) {
 
 	cmd := NewCommand("api_drop_memory")
 	cmd.Params["memory_name"] = memoryName
-
-	p.nextToken()
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-	return cmd, nil
-}
-
-func (p *Parser) parseAPIDropAgent() (*Command, error) {
-	p.nextToken() // consume AGENT
-	agentName, err := p.parseQuotedString()
-	if err != nil {
-		return nil, err
-	}
-
-	cmd := NewCommand("api_drop_agent")
-	cmd.Params["agent_name"] = agentName
 
 	p.nextToken()
 	// Semicolon is optional
@@ -3214,13 +3104,6 @@ func (p *Parser) parseAPIDisable() (*Command, error) {
 func (p *Parser) parseAPIChat() (*Command, error) {
 	p.nextToken() // consume CHAT
 
-	// Redirect "chat completion[s]" to the standalone chat completions parser.
-	if p.curToken.Type == TokenIdentifier &&
-		(strings.EqualFold(p.curToken.Value, "completion") || strings.EqualFold(p.curToken.Value, "completions")) {
-		p.nextToken() // consume completion/completions
-		return p.parseChatCompletionsBody()
-	}
-
 	var err error
 	var modelNameOrID = ""
 	var messages []string
@@ -4129,296 +4012,6 @@ func (p *Parser) parseAPIRemoveTask() (*Command, error) {
 	return cmd, nil
 }
 
-// parseOpenaiChat parses:
-//
-//	OPENAI_CHAT <chat_id> <message>
-//	              [model <string>] [system <string>]
-//	              [history <string>] [history_delimiter <string>]
-//	              [temperature <float>] [max_tokens <int>] [stream <bool>]
-//	              [top_p <float>] [frequency_penalty <float>] [presence_penalty <float>]
-//	              [extra_body <json>]
-//	              ;
-//
-// Named options can appear in any order. The chat_id and message are
-// required positional args; everything else is optional with a default.
-//
-// `history` is captured as a single string in cmd.Params["history_raw"]
-// and is split into turns by cmd.Params["history_delimiter"] (default
-// ";") later in buildOpenaiChatRequestBody — this two-step split lets
-// `history_delimiter` and `history` appear in either order on the
-// command line. The chosen delimiter must not appear inside any
-// message body.
-//
-// `extra_body` is well-formed JSON. The accepted keys are:
-//
-//			reference          bool
-//			reference_metadata { include?: bool, fields?: string[] }
-//			metadata_condition { logic?: "and"|"or", conditions?: [{key, operator, value}] }
-//	 (See user_command.go:allowedExtraBodyKeys for the authoritative set)
-func (p *Parser) parseOpenaiChat() (*Command, error) {
-	p.nextToken() // consume OPENAI_CHAT
-
-	if p.curToken.Type == TokenDash {
-		dashCount := 0
-		for p.curToken.Type == TokenDash {
-			dashCount++
-			p.nextToken()
-		}
-		if dashCount > 0 && p.curToken.Type == TokenIdentifier {
-			switch strings.ToLower(p.curToken.Value) {
-			case "h", "help":
-				return NewCommand("openai_chat_help"), nil
-			}
-		}
-		return nil, fmt.Errorf("OPENAI_CHAT: only -h/--help takes no args; otherwise expected chat_id and message")
-	}
-
-	cmd := NewCommand("api_openai_chat")
-
-	// Defaults — match the OpenAI spec / RAGFlow server behavior.
-	cmd.Params["model"] = "model" // placeholder; server resolves to dialog.llm_id
-	cmd.Params["temperature"] = 0.0
-	cmd.Params["max_tokens"] = 0
-	cmd.Params["stream"] = false
-
-	// Required positional: <chat_id> <message>
-	chatID, err := p.parseQuotedString()
-	if err != nil {
-		return nil, fmt.Errorf("OPENAI_CHAT: expected chat_id as first argument: %w", err)
-	}
-	cmd.Params["chat_id"] = chatID
-	p.nextToken()
-
-	message, err := p.parseQuotedString()
-	if err != nil {
-		return nil, fmt.Errorf("OPENAI_CHAT: expected message as second argument: %w", err)
-	}
-	cmd.Params["message"] = message
-	p.nextToken()
-
-	// Optional
-	handleOption := func(name string) error {
-		switch name {
-		case "model", "system":
-			v, err := p.parseQuotedString()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT %s: expected quoted string, got %s", name, p.curToken.Value)
-			}
-			cmd.Params[name] = v
-			p.nextToken()
-		case "temperature", "top_p", "frequency_penalty", "presence_penalty":
-			v, err := p.parseFloat()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT %s: expected number, got %s", name, p.curToken.Value)
-			}
-			cmd.Params[name] = v
-			p.nextToken()
-		case "max_tokens":
-			v, err := p.parseNumber()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT max_tokens: expected integer, got %s", p.curToken.Value)
-			}
-			cmd.Params["max_tokens"] = v
-			p.nextToken()
-		case "stream":
-			v, err := p.parseBool()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT %s: expected true|false, got %s", name, p.curToken.Value)
-			}
-			cmd.Params[name] = v
-			// parseBool already advances the cursor.
-		case "extra_body":
-			raw, err := p.parseJSONLiteral()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT %s: %w", name, err)
-			}
-			cmd.Params[name] = raw
-			p.nextToken()
-		case "history":
-			raw, err := p.parseQuotedString()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT history: expected quoted string, got %s", p.curToken.Value)
-			}
-			cmd.Params["history_raw"] = raw
-			p.nextToken()
-		case "history_delimiter":
-			v, err := p.parseQuotedString()
-			if err != nil {
-				return fmt.Errorf("OPENAI_CHAT history_delimiter: expected quoted string, got %s", p.curToken.Value)
-			}
-			cmd.Params["history_delimiter"] = v
-			p.nextToken()
-		default:
-			return fmt.Errorf("OPENAI_CHAT: unknown option %q (valid: model, system, history, history_delimiter, temperature, max_tokens, stream, top_p, frequency_penalty, presence_penalty, extra_body)", name)
-		}
-		return nil
-	}
-
-	// Named options, any order, until ';'.
-optionsLoop:
-	for {
-		switch p.curToken.Type {
-		case TokenSemicolon:
-			p.nextToken()
-			break optionsLoop
-		case TokenEOF:
-			break optionsLoop
-
-		case TokenIdentifier, TokenQuotedString:
-			name := p.curToken.Value
-			if p.curToken.Type == TokenQuotedString {
-				name = strings.Trim(name, "'\"")
-			}
-			p.nextToken()
-			if err := handleOption(name); err != nil {
-				return nil, err
-			}
-
-		default:
-			if !isKeyword(p.curToken.Type) {
-				return nil, fmt.Errorf("OPENAI_CHAT: unexpected token %q in option list (valid options: model, system, history, history_delimiter, temperature, max_tokens, stream, top_p, frequency_penalty, presence_penalty, extra_body)", p.curToken.Value)
-			}
-			name := p.curToken.Value
-			p.nextToken()
-			if err := handleOption(name); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	return cmd, nil
-}
-
-//	CHAT COMPLETIONS <question>
-//	                 [chat_id <string>] [session <string>] [llm <string>]
-
-// parseChatCompletionsBody parses the question and options of a CHAT COMPLETIONS
-// command. The leading keyword(s) must already have been consumed by the caller.
-func (p *Parser) parseChatCompletionsBody() (*Command, error) {
-
-	if p.curToken.Type == TokenDash {
-		dashCount := 0
-		for p.curToken.Type == TokenDash {
-			dashCount++
-			p.nextToken()
-		}
-		if dashCount > 0 && p.curToken.Type == TokenIdentifier {
-			switch strings.ToLower(p.curToken.Value) {
-			case "h", "help":
-				return NewCommand("chat completions help"), nil
-			}
-		}
-		return nil, fmt.Errorf("CHAT COMPLETIONS: only -h/--help takes no args; otherwise expected question")
-	}
-
-	cmd := NewCommand("chat completions")
-
-	// Defaults
-	cmd.Params["chat_id"] = ""
-	cmd.Params["temperature"] = 0.0
-	cmd.Params["max_tokens"] = 0
-	cmd.Params["stream"] = false
-
-	// Track which options were explicitly set (distinguishes from defaults).
-	cmd.Params["_set"] = map[string]bool{}
-
-	// Required positional: <question>
-	question, err := p.parseQuotedString()
-	if err != nil {
-		return nil, fmt.Errorf("CHAT COMPLETIONS: expected question: %w", err)
-	}
-	cmd.Params["question"] = question
-	p.nextToken()
-
-	// Optional named options
-	handleOption := func(name string) error {
-		switch name {
-		case "chat_id", "session", "llm", "system":
-			v, err := p.parseQuotedString()
-			if err != nil {
-				return fmt.Errorf("CHAT COMPLETIONS %s: expected quoted string, got %s", name, p.curToken.Value)
-			}
-			cmd.Params[name] = v
-			p.nextToken()
-			markSet(cmd, name)
-		case "temperature", "top_p", "frequency_penalty", "presence_penalty":
-			v, err := p.parseFloat()
-			if err != nil {
-				return fmt.Errorf("CHAT COMPLETIONS %s: expected number, got %s", name, p.curToken.Value)
-			}
-			cmd.Params[name] = v
-			p.nextToken()
-			markSet(cmd, name)
-		case "max_tokens":
-			v, err := p.parseNumber()
-			if err != nil {
-				return fmt.Errorf("CHAT COMPLETIONS max_tokens: expected integer, got %s", p.curToken.Value)
-			}
-			cmd.Params["max_tokens"] = v
-			p.nextToken()
-			markSet(cmd, "max_tokens")
-		case "stream", "legacy":
-			v, err := p.parseBool()
-			if err != nil {
-				return fmt.Errorf("CHAT COMPLETIONS %s: expected true|false, got %s", name, p.curToken.Value)
-			}
-			cmd.Params[name] = v
-			markSet(cmd, name)
-		case "history":
-			raw, err := p.parseQuotedString()
-			if err != nil {
-				return fmt.Errorf("CHAT COMPLETIONS history: expected quoted string, got %s", p.curToken.Value)
-			}
-			cmd.Params["history_raw"] = raw
-			p.nextToken()
-		case "history_delimiter":
-			v, err := p.parseQuotedString()
-			if err != nil {
-				return fmt.Errorf("CHAT COMPLETIONS history_delimiter: expected quoted string, got %s", p.curToken.Value)
-			}
-			cmd.Params["history_delimiter"] = v
-			p.nextToken()
-		default:
-			return fmt.Errorf("CHAT COMPLETIONS: unknown option %q (valid: chat_id, session, llm, system, history, history_delimiter, temperature, max_tokens, stream, top_p, frequency_penalty, presence_penalty, legacy)", name)
-		}
-		return nil
-	}
-
-	// Named options, any order, until ';'.
-optionsLoop:
-	for {
-		switch p.curToken.Type {
-		case TokenSemicolon:
-			p.nextToken()
-			break optionsLoop
-		case TokenEOF:
-			break optionsLoop
-
-		case TokenIdentifier, TokenQuotedString:
-			name := p.curToken.Value
-			if p.curToken.Type == TokenQuotedString {
-				name = strings.Trim(name, "'\"")
-			}
-			p.nextToken()
-			if err := handleOption(name); err != nil {
-				return nil, err
-			}
-
-		default:
-			if !isKeyword(p.curToken.Type) {
-				return nil, fmt.Errorf("CHAT COMPLETIONS: unexpected token %q in option list (valid options: chat_id, session, llm, system, history, history_delimiter, temperature, max_tokens, stream, top_p, frequency_penalty, presence_penalty, legacy)", p.curToken.Value)
-			}
-			name := p.curToken.Value
-			p.nextToken()
-			if err := handleOption(name); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	return cmd, nil
-}
-
 func markSet(cmd *Command, name string) {
 	if s, ok := cmd.Params["_set"].(map[string]bool); ok {
 		s[name] = true
@@ -4472,51 +4065,3 @@ var historyRoleRegex = regexp.MustCompile(`(?i)^(user|assistant):`)
 // defaultHistoryDelimiter is the turn separator used when the
 // caller does not pass the `history_delimiter` option.
 const defaultHistoryDelimiter = ";"
-
-// parseHistory splits the history literal into a slice of
-// {"role": ..., "content": ...} maps. Format:
-//
-//	"user:question one;assistant:answer one;user:question two"
-//
-// Turns are separated by `history_delimiter` (default `;`). Each
-// segment must start with the role prefix `user:` or `assistant:`
-// (case-insensitive).
-func parseHistory(literal, delimiter string) ([]map[string]string, error) {
-	if delimiter == "" {
-		delimiter = defaultHistoryDelimiter
-	}
-
-	// Trim a single pair of surrounding quotes if present.
-	s := strings.TrimSpace(literal)
-	if len(s) >= 2 {
-		first, last := s[0], s[len(s)-1]
-		if (first == '"' && last == '"') || (first == '\'' && last == '\'') {
-			s = s[1 : len(s)-1]
-		}
-	}
-
-	raw := strings.Split(s, delimiter)
-	turns := make([]map[string]string, 0, len(raw))
-	for _, segment := range raw {
-		segment = strings.TrimSpace(segment)
-		if segment == "" {
-			continue
-		}
-		m := historyRoleRegex.FindStringSubmatch(segment)
-		if m == nil {
-			return nil, fmt.Errorf("history segment %q must start with 'user:' or 'assistant:'", segment)
-		}
-		role := strings.ToLower(m[1])
-		// Drop the "<role>:" prefix (m[0] is the whole match, e.g.
-		// "user:"; we want the content AFTER the colon).
-		content := strings.TrimPrefix(segment, m[0])
-		turns = append(turns, map[string]string{
-			"role":    role,
-			"content": content,
-		})
-	}
-	if len(turns) == 0 {
-		return nil, fmt.Errorf("history is empty or unparseable: %q", literal)
-	}
-	return turns, nil
-}

@@ -215,7 +215,6 @@ func (m namedIndexMigrator) AlterColumn(dst any, name string) error {
 // nullability on fresh installs.
 var mysqlFollowStoredNullability = map[string]bool{
 	"connector.status":            true,
-	"dialog.llm_id":               true,
 	"search.tenant_id":            true,
 	"user_canvas.canvas_category": true,
 	"user_canvas_version.release": true,
@@ -261,8 +260,7 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	switch table + "." + column {
 	case "tenant.credit":
 		return "integer", "512"
-	case "file_commit.file_count", "knowledgebase.chunk_num", "api_4_conversation.tokens",
-		"api_4_conversation.round", "api_4_conversation.thumb_up":
+	case "file_commit.file_count", "knowledgebase.chunk_num":
 		return "integer", "0"
 	// task: the Python release created the numeric columns as int/float NOT NULL without
 	// SQL defaults, and digest as text. The Go model declares int64/float64
@@ -275,28 +273,6 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	case "task.process_duration", "task.progress":
 		return "real", "0"
 	case "task.digest":
-		return "text", ""
-	// dialog.top_n and dialog.rerank_candidates_count: the Python release
-	// created them as int NOT NULL with defaults 6 and 64, while the Go model
-	// declares int64/bigint without a default — a type change MySQL can only
-	// apply by copying the whole table. Adopt the stored int and its defaults
-	// for existing tables; new tables keep the bigint rendering, which gorm's
-	// integer policy treats as compatible.
-	case "dialog.top_n":
-		return "integer", "6"
-	case "dialog.rerank_candidates_count":
-		return "integer", "64"
-	// api_4_conversation.duration and the dialog float columns: existing
-	// installations may store float or double, NOT NULL, with or without a
-	// DB-level default, while the Go model declares float64 without a default.
-	// Preserve the stored width/default so no whole-table ALTER is issued;
-	// new tables keep the plain double rendering.
-	case "api_4_conversation.duration":
-		return "real", "0"
-	// api_4_conversation.errors: the stored column may be longtext while the
-	// Go model declares text. Both are accepted, so no narrowing ALTER is
-	// issued on existing databases; new tables keep the declared text.
-	case "api_4_conversation.errors":
 		return "text", ""
 	// connector: the Python release created the numeric fields as int NOT NULL without SQL
 	// defaults and status as nullable varchar(16) without a default. The Go
@@ -315,30 +291,6 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	// the declared default.
 	case "connector2kb.auto_parse":
 		return "char1", ""
-	case "dialog.similarity_threshold":
-		return "real", "0.2"
-	case "dialog.vector_similarity_weight":
-		return "real", "0.3"
-	// dialog.description: the Python release's TextField created it as text, the Go model
-	// declares longtext — a type change MySQL can only apply by copying the
-	// whole table. Keep the stored text for existing tables; new tables get
-	// longtext.
-	case "dialog.description":
-		return "text", ""
-	// dialog.llm_id / dialog.rerank_id: the stored default may or may not be
-	// present depending on which Python release created the column, and gorm
-	// reconciles defaults bidirectionally. Adopt the stored default state so
-	// either stored shape converges without DDL.
-	case "dialog.llm_id", "dialog.rerank_id":
-		return "model_ref", ""
-	// dialog.prompt_type and dialog.top_k follow the same the Python release's create_tables
-	// path: no SQL default, and top_k was stored as int. The Go model declares
-	// the prompt default and an int64-backed bigint, so preserve the stored
-	// shape while keeping the declared rendering for new columns.
-	case "dialog.prompt_type":
-		return "short_status", ""
-	case "dialog.top_k":
-		return "integer", ""
 	// document: the Python release's create_tables omitted DB defaults and stored thumbnail
 	// as text, token_num/chunk_num as int, progress/process_duration as float.
 	// The Go model declares defaults, longtext, bigint and double; preserving
@@ -435,12 +387,12 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	// tables; new tables get longtext.
 	case "user_canvas.avatar", "user_canvas.description", "user_canvas_version.description":
 		return "text", ""
-	// llm_factories.logo, mcp_server.description and the memory prompt
+	// llm_factories.logo and the memory prompt
 	// columns: the Python release's TextField created them as text, the Go model declares
 	// longtext — a type change MySQL can only apply by copying the whole
 	// table. Keep the stored text for existing tables; new tables get
 	// longtext.
-	case "llm_factories.logo", "mcp_server.description",
+	case "llm_factories.logo",
 		"memory.avatar", "memory.description", "memory.system_prompt", "memory.user_prompt":
 		return "text", ""
 	// pipeline_operation_log.progress_msg, the search text columns and the
@@ -546,15 +498,13 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 		return "char1", "1"
 	case "user.is_anonymous":
 		return "char1", "0"
-	case "chat_channel.status":
-		return "integer", "1"
 	case "user.login_channel":
 		return "login", ""
-	case "canvas_template.avatar", "tenant_llm.api_key":
+	case "tenant_llm.api_key":
 		return "text", ""
 	case "user_canvas_version.release", "user_canvas.release":
 		return "boolean", "0"
-	case "canvas_template.canvas_category", "user_canvas.canvas_category":
+	case "user_canvas.canvas_category":
 		return "category", "agent_canvas"
 	default:
 		return mysqlColumnPolicyEE(table, column)
@@ -779,27 +729,18 @@ func autoMigrateModels() []interface{} {
 		&entity.UserTenant{},
 		&entity.File{},
 		&entity.File2Document{},
-		&entity.Chat{},
-		&entity.ChatChannel{},
-		&entity.ChatSession{},
-		&entity.ConversationMessage{},
 		&entity.Task{},
 		&entity.APIToken{},
-		&entity.API4Conversation{},
-		&entity.API4ConversationMessage{},
 		&entity.Knowledgebase{},
 		&entity.InvitationCode{},
 		&entity.Document{},
 		&entity.UserCanvas{},
-		&entity.AgentWebhookCredential{},
-		&entity.CanvasTemplate{},
 		&entity.UserCanvasVersion{},
 		&entity.TenantLangfuse{},
 		&entity.SystemSettings{},
 		&entity.Connector{},
 		&entity.Connector2Kb{},
 		&entity.SyncLogs{},
-		&entity.MCPServer{},
 		&entity.Memory{},
 		&entity.MemoryTask{},
 		&entity.Search{},
@@ -935,9 +876,6 @@ func MigrateLegacy(ctx context.Context, db *gorm.DB) error {
 		if err = migrateSQLiteStore(ctx, db, dataModels); err != nil {
 			return err
 		}
-		if err = migrateAgentSessionVersions(ctx, db); err != nil {
-			return fmt.Errorf("failed to migrate agent session versions: %w", err)
-		}
 	} else {
 		// Mirror the Python flow, where tools/scripts/run_migrations.sh runs before
 		// the ORM creates and converges the schema: the manual migrations have to see
@@ -965,14 +903,6 @@ func MigrateLegacy(ctx context.Context, db *gorm.DB) error {
 			return fmt.Errorf("failed to migrate billing schema: %w", err)
 		}
 
-		// Split the conversation message and reference payloads out of their
-		// parent tables. It has to run after AutoMigrate, which unlike
-		// RunMigrations creates the child tables this backfill writes to.
-		if err = migrateConversationHistory(ctx, db); err != nil {
-			return fmt.Errorf("failed to migrate conversation history: %w", err)
-		}
-		// Run ingestion conversion after the conversation split. It invokes the
-		// dataset cleanup last because both use the same version marker.
 		if err = migrateIngestionParserConfigs(ctx, db); err != nil {
 			return fmt.Errorf("failed to migrate ingestion parser configs: %w", err)
 		}
@@ -1003,9 +933,6 @@ func MigrateLegacy(ctx context.Context, db *gorm.DB) error {
 		if err = BackfillDSLVersionBindings(ctx, db); err != nil {
 			return fmt.Errorf("failed to backfill DSL version bindings: %w", err)
 		}
-		if err = migrateConversationReferences(ctx, db); err != nil {
-			return fmt.Errorf("failed to move references into messages: %w", err)
-		}
 		if err = migrateResourceUserIDs(ctx, db); err != nil {
 			return fmt.Errorf("failed to backfill resource user IDs: %w", err)
 		}
@@ -1013,9 +940,6 @@ func MigrateLegacy(ctx context.Context, db *gorm.DB) error {
 		// parser-config step deliberately left in component nodes and custom canvas DSLs.
 		if err = migrateIngestionLegacyConfigs(ctx, db); err != nil {
 			return fmt.Errorf("failed to normalize legacy ingestion configs: %w", err)
-		}
-		if err = migrateAgentSessionVersions(ctx, db); err != nil {
-			return fmt.Errorf("failed to migrate agent session versions: %w", err)
 		}
 		if err = migrateLegacyLicense(ctx, db); err != nil {
 			return fmt.Errorf("failed to clean up legacy license: %w", err)
@@ -1028,24 +952,9 @@ func MigrateLegacy(ctx context.Context, db *gorm.DB) error {
 	if err = SeedSystemSettings(ctx, db); err != nil {
 		return fmt.Errorf("failed to seed system settings: %w", err)
 	}
-	// Conversation lists filter by dialog and usually order by update time.
-	for _, table := range []string{"conversation", "api_4_conversation"} {
-		indexName := "idx_" + table + "_dialog_updated"
-		if !db.WithContext(ctx).Migrator().HasIndex(table, indexName) {
-			if err = db.WithContext(ctx).Exec("CREATE INDEX " + indexName + " ON " + table + " (dialog_id, update_time, id)").Error; err != nil {
-				return fmt.Errorf("create conversation list index for %s: %w", table, err)
-			}
-		}
-	}
 	// Older databases may still need this column after legacy schema convergence.
 	if err = migrateIngestionTaskPipelineLogID(ctx, db); err != nil {
 		return err
-	}
-	// Seed built-in agent templates so the Go backend can serve the
-	// "create agent from template" catalogue without relying on Python-side
-	// initialization.
-	if err = SeedCanvasTemplates(ctx, db); err != nil {
-		return fmt.Errorf("seed canvas templates: %w", err)
 	}
 	return nil
 }

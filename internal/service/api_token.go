@@ -32,9 +32,7 @@ type APIKeyResponse struct {
 	UserID     string     `json:"user_id"`
 	TenantID   string     `json:"tenant_id"`
 	Token      string     `json:"token"`
-	DialogID   *string    `json:"dialog_id,omitempty"`
 	Source     *string    `json:"source,omitempty"`
-	Beta       *string    `json:"beta,omitempty"`
 	CreateTime *int64     `json:"create_time,omitempty"`
 	CreateDate *time.Time `json:"create_date,omitempty"`
 	UpdateTime *int64     `json:"update_time,omitempty"`
@@ -56,27 +54,11 @@ func (s *SystemService) ListAPIKeys(ctx context.Context) ([]*APIKeyResponse, err
 
 	responses := make([]*APIKeyResponse, len(keys))
 	for i, key := range keys {
-		beta := key.Beta
-		if beta == nil || *beta == "" {
-			generatedBeta := common.GenerateBetaAPIToken()
-			if err = dao.DB.WithContext(ctx).Model(&entity.APIToken{}).
-				Where("tenant_id = ? AND user_id = ? AND token = ?", tenantID, userID, key.Token).
-				Updates(map[string]interface{}{
-					"beta": generatedBeta,
-				}).Error; err != nil {
-				return nil, err
-			}
-			beta = &generatedBeta
-			key.Beta = beta
-		}
-
 		responses[i] = &APIKeyResponse{
 			UserID:     apiTokenUserID(key.UserID),
 			TenantID:   key.TenantID,
 			Token:      key.Token,
-			DialogID:   key.DialogID,
 			Source:     key.Source,
-			Beta:       beta,
 			CreateTime: key.CreateTime,
 			CreateDate: key.CreateDate,
 			UpdateTime: key.UpdateTime,
@@ -101,33 +83,26 @@ func (s *SystemService) CreateAPIKey(ctx context.Context, req *CreateAPIKeyReque
 	}
 	APITokenDAO := dao.NewAPITokenDAO()
 
-	// Generate key and beta values
-	// key: "ragflow-" + secrets.token_urlsafe(32)
 	APIToken := common.GenerateAPIToken()
-	// beta: generate_confirmation_token().replace("ragflow-", "")[:32]
-	betaAPIKey := common.GenerateBetaAPIToken()
 
 	APIKeyData := &entity.APIToken{
 		TenantID: tenantID,
 		UserID:   &userID,
 		Token:    APIToken,
-		Beta:     &betaAPIKey,
 	}
 
 	if err := APITokenDAO.Create(ctx, dao.DB, APIKeyData); err != nil {
 		return nil, err
 	}
 	if billingService := billing.Get(); billingService != nil && billingService.Enabled() {
-		billingService.SyncAPITokenAccess(ctx, tenantID, APIToken, betaAPIKey)
+		billingService.SyncAPITokenAccess(ctx, tenantID, APIToken)
 	}
 
 	return &APIKeyResponse{
 		UserID:     userID,
 		TenantID:   APIKeyData.TenantID,
 		Token:      APIKeyData.Token,
-		DialogID:   APIKeyData.DialogID,
 		Source:     APIKeyData.Source,
-		Beta:       APIKeyData.Beta,
 		CreateTime: APIKeyData.CreateTime,
 		CreateDate: APIKeyData.CreateDate,
 		UpdateTime: APIKeyData.UpdateTime,

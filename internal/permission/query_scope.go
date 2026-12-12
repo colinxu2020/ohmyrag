@@ -300,20 +300,12 @@ func resourceTable(kind ResourceKind) (string, bool) {
 		return "document", true
 	case ResourceKindCanvas:
 		return "user_canvas", true
-	case ResourceKindAgentSession:
-		return "api_4_conversation", true
 	case ResourceKindMemory:
 		return "memory", true
 	case ResourceKindFile, ResourceKindFolder:
 		return "file", true
 	case ResourceKindSearchApp:
 		return "search", true
-	case ResourceKindChat:
-		return "dialog", true
-	case ResourceKindChatSession:
-		return "conversation", true
-	case ResourceKindChatChannel:
-		return "chat_channel", true
 	case ResourceKindConnector:
 		return "connector", true
 	case ResourceKindSyncTask:
@@ -324,8 +316,6 @@ func resourceTable(kind ResourceKind) (string, bool) {
 		return "tenant_model_instance", true
 	case ResourceKindModel:
 		return "tenant_model", true
-	case ResourceKindMCPServer:
-		return "mcp_server", true
 	case ResourceKindSkillSpace:
 		return "skill_spaces", true
 	default:

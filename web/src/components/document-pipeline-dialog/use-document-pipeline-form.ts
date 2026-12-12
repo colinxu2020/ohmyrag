@@ -20,7 +20,6 @@ import {
   usePipelineOperatorNodes,
   useResetParserConfigOnPipelineChange,
 } from '@/hooks/use-pipeline-operator';
-import { useFetchPipelineVersionList } from '@/hooks/use-pipeline-version-request';
 import { useParserConfigDefaults } from '@/ee/hooks/use-parser-config-defaults';
 import { IChangeParserRequestBody } from '@/interfaces/request/document';
 import {
@@ -37,7 +36,6 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { buildParserSelectValue } from '@/hooks/use-parser-options';
 import { useParserTreeData } from '../parser-tree-select/use-parser-tree-data';
-import { usePrefillLatestPipelineVersion } from '../parser-tree-select/use-prefill-latest-pipeline-version';
 import { validateParserSelection } from '../pipeline-operator-tabs/parser-config-validation';
 export interface IDocumentPipelineDialogProps {
   parserId: string;
@@ -121,26 +119,6 @@ export function useDocumentPipelineForm({
   const selectedPipelineId = isPipelineMode
     ? selectedDataFlowId
     : selectedBuiltinId;
-  // The canvas version list drives the latest-version prefill and the D1/D2/D3
-  // non-latest indicator. We fetch it inside the hook so the latest id is a
-  // *reactive* value: it resolves after mount and the adoption effect below
-  // re-fires when it does. (Reading it from a static prop captured before the
-  // fetch would freeze it at undefined.) versions is newest-first.
-  const { data: versions = [], loading: versionsLoading } =
-    useFetchPipelineVersionList(
-      isPipelineMode ? selectedDataFlowId : undefined,
-    );
-  const latestVersionId = versions[0]?.id;
-  // Outdated = pinned to a non-latest version, shown as a hint bang on the
-  // parser select. Gated on Pipeline mode: a BuiltIn selection carries no
-  // live version binding, yet a stale pin can sit in the form (the backend
-  // clears pipeline_id but keeps pipeline_version_id after a pipeline→builtin
-  // switch) while the version list is not even fetched, so an ungated check
-  // would flag every builtin parser holding a stale pin.
-  const versionOutdated =
-    isPipelineMode &&
-    !!selectedVersionId &&
-    selectedVersionId !== latestVersionId;
   // The saved parser_config only belongs to the pipeline (and parse type) it
   // was saved with — expose its id only while that exact pipeline is selected,
   // so that after switching, defaults come purely from the new pipeline's DSL.
@@ -160,8 +138,7 @@ export function useDocumentPipelineForm({
   const isSavedBindingSelected =
     !!selectedPipelineId &&
     selectedPipelineId === savedPipelineId &&
-    (!isPipelineMode ||
-      (selectedVersionId ?? '') === (savedVersionId || latestVersionId || ''));
+    (!isPipelineMode || (selectedVersionId ?? '') === (savedVersionId || ''));
 
   const {
     operatorNodes,
@@ -170,10 +147,8 @@ export function useDocumentPipelineForm({
     definitionUnavailable,
   } = usePipelineOperatorNodes({
     pipelineId: selectedPipelineId,
-    versionId: isPipelineMode ? selectedVersionId : undefined,
     savedParserConfig: isSavedBindingSelected ? parserConfig : undefined,
     isBuiltin: !isPipelineMode,
-    versionPending: versionsLoading || (!!latestVersionId && !savedVersionId),
   });
 
   const parserOptionMissing = selectedOptionMissing || !!definitionUnavailable;
@@ -214,14 +189,6 @@ export function useDocumentPipelineForm({
     operatorNodes,
     components,
   );
-
-  // Design section 8 (T37): an unpinned document still pre-selects the latest
-  // concrete version once the version list resolves. The "switch pipeline
-  // clears the pinned version" sync (design 5/B4) needs no effect here: the
-  // merged parser tree select writes pipeline_id and pipeline_version_id
-  // atomically on every selection, so a stale version from another canvas
-  // cannot survive a switch.
-  usePrefillLatestPipelineVersion(form, pipelineVersionId, latestVersionId);
 
   const { activeTab, setActiveTab } = useActiveTab(operatorNodes);
 
@@ -298,7 +265,6 @@ export function useDocumentPipelineForm({
     operatorValues,
     showOperatorTabs,
     buildSubmitData,
-    versionOutdated,
     parserOptionMissing,
   };
 }

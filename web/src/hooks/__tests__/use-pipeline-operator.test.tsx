@@ -17,7 +17,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
-import { useFetchPipelineDslByPipelineId } from '../use-agent-request';
+import { useFetchPipelineDslByPipelineId } from '../use-pipeline-request';
 import { useResetParserConfigOnPipelineChange } from '../use-pipeline-operator';
 
 // This file goes through the esbuild-jest babel pass, which cannot rewrite an
@@ -26,16 +26,15 @@ import { useResetParserConfigOnPipelineChange } from '../use-pipeline-operator';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type OperatorNode = any;
 
-jest.mock('@/services/agent-service', () => ({
+jest.mock('@/services/builtin-pipeline-service', () => ({
   __esModule: true,
   default: {
-    fetchVersion: jest.fn(),
     getBuiltinPipeline: jest.fn(),
   },
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const agentService = require('@/services/agent-service').default;
+const pipelineService = require('@/services/builtin-pipeline-service').default;
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider
@@ -52,68 +51,18 @@ beforeEach(() => {
 });
 
 describe('useFetchPipelineDslByPipelineId', () => {
-  it('fetches the builtin pipeline DSL directly, ignoring the version id', async () => {
-    agentService.getBuiltinPipeline.mockResolvedValue({
+  it('fetches the builtin pipeline DSL directly', async () => {
+    pipelineService.getBuiltinPipeline.mockResolvedValue({
       data: { data: { dsl: versionDsl } },
     });
 
     const { result } = renderHook(
-      () => useFetchPipelineDslByPipelineId('general', undefined, true),
+      () => useFetchPipelineDslByPipelineId('general'),
       { wrapper },
     );
 
     await waitFor(() => expect(result.current.dsl).toEqual(versionDsl));
-    expect(agentService.getBuiltinPipeline).toHaveBeenCalledWith('general');
-    expect(agentService.fetchVersion).not.toHaveBeenCalled();
-  });
-
-  it('fetches the selected canvas version for a dataflow pipeline', async () => {
-    agentService.fetchVersion.mockResolvedValue({
-      data: { code: 0, data: { id: 'version-1', dsl: versionDsl } },
-    });
-
-    const { result } = renderHook(
-      () => useFetchPipelineDslByPipelineId('pipeline', 'version-1'),
-      { wrapper },
-    );
-
-    await waitFor(() => expect(result.current.dsl).toEqual(versionDsl));
-    expect(agentService.fetchVersion).toHaveBeenCalledWith(
-      {
-        agentId: 'pipeline',
-        versionId: 'version-1',
-        skipGlobalErrorNotification: true,
-      },
-      true,
-    );
-    expect(agentService.getBuiltinPipeline).not.toHaveBeenCalled();
-  });
-
-  it('fetches nothing while the pipeline has no concrete version id', () => {
-    const { result } = renderHook(
-      () => useFetchPipelineDslByPipelineId('pipeline', ''),
-      { wrapper },
-    );
-
-    expect(result.current.dsl).toBeUndefined();
-    expect(result.current.loading).toBe(false);
-    expect(agentService.fetchVersion).not.toHaveBeenCalled();
-  });
-
-  it('does not retry when the pinned version is gone', async () => {
-    agentService.fetchVersion.mockResolvedValue({
-      data: { code: 404, message: 'version not found' },
-    });
-
-    const { result } = renderHook(
-      () => useFetchPipelineDslByPipelineId('pipeline', 'version-gone'),
-      { wrapper },
-    );
-
-    // Wait long enough for a retry to have fired if one were configured.
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.dsl).toBeUndefined();
-    expect(agentService.fetchVersion).toHaveBeenCalledTimes(1);
+    expect(pipelineService.getBuiltinPipeline).toHaveBeenCalledWith('general');
   });
 });
 

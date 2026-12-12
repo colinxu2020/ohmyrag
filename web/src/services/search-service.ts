@@ -23,10 +23,6 @@ const {
   deleteSearch,
   getSearchDetail,
   updateSearchSetting,
-  askShare,
-  mindmapShare,
-  getRelatedQuestionsShare,
-  getSearchDetailShare,
 } = api;
 
 const methods = {
@@ -46,22 +42,6 @@ const methods = {
   updateSearchSetting: {
     url: updateSearchSetting,
     method: 'put',
-  },
-  askShare: {
-    url: askShare,
-    method: 'post',
-  },
-  mindmapShare: {
-    url: mindmapShare,
-    method: 'post',
-  },
-  getRelatedQuestionsShare: {
-    url: getRelatedQuestionsShare,
-    method: 'post',
-  },
-  getSearchDetailShare: {
-    url: getSearchDetailShare,
-    method: 'get',
   },
 } as const;
 

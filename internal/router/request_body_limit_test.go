@@ -37,11 +37,8 @@ func TestRequestBodyLimitMiddleware(t *testing.T) {
 	engine.POST("/api/v1/test", readBody)
 	engine.POST("/api/v1/files", readBody)
 	engine.DELETE("/api/v1/files", readBody)
-	engine.POST("/api/v1/agents/:canvas_id/upload", readBody)
-	engine.POST("/api/v1/chat/audio/transcription", readBody)
 	engine.POST("/api/v1/documents/upload", readBody)
 	engine.POST("/api/v1/datasets/:dataset_id/documents", readBody)
-	engine.POST(agentWebhookRoute, readBody)
 
 	t.Run("rejects oversized default request", func(t *testing.T) {
 		body := bytes.Repeat([]byte("x"), int(common.DefaultMaxJSONRequestBodyBytes+1))
@@ -60,27 +57,6 @@ func TestRequestBodyLimitMiddleware(t *testing.T) {
 		req.ContentLength = -1
 		req.TransferEncoding = []string{"chunked"}
 		req.Header.Set("Content-Type", "application/json")
-		resp := httptest.NewRecorder()
-		engine.ServeHTTP(resp, req)
-		if resp.Code != http.StatusRequestEntityTooLarge {
-			t.Fatalf("status=%d, want %d", resp.Code, http.StatusRequestEntityTooLarge)
-		}
-	})
-
-	t.Run("allows webhook body up to 10 MB", func(t *testing.T) {
-		body := bytes.Repeat([]byte("x"), int(common.DefaultMaxJSONRequestBodyBytes+1))
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/a1/webhook", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		resp := httptest.NewRecorder()
-		engine.ServeHTTP(resp, req)
-		if resp.Code != http.StatusNoContent {
-			t.Fatalf("status=%d, want %d", resp.Code, http.StatusNoContent)
-		}
-	})
-
-	t.Run("rejects webhook body above 10 MB", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/a1/webhook", bytes.NewReader(nil))
-		req.ContentLength = common.MaxWebhookRequestBodyBytes + 1
 		resp := httptest.NewRecorder()
 		engine.ServeHTTP(resp, req)
 		if resp.Code != http.StatusRequestEntityTooLarge {
@@ -116,8 +92,6 @@ func TestRequestBodyLimitMiddleware(t *testing.T) {
 		t.Setenv("MAX_MULTIPART_CONTENT_LENGTH", "16")
 		paths := []string{
 			"/api/v1/files",
-			"/api/v1/agents/a1/upload",
-			"/api/v1/chat/audio/transcription",
 			"/api/v1/documents/upload",
 			"/api/v1/datasets/d1/documents",
 		}

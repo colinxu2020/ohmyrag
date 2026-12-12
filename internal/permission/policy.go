@@ -179,9 +179,6 @@ func (p *communityPolicy) QueryScope(ctx context.Context, query ScopeQuery) (Que
 	if query.Kind == ResourceKindModelProvider || query.Kind == ResourceKindModelInstance || query.Kind == ResourceKindModel {
 		return p.modelQueryScope(ctx, query)
 	}
-	if query.Kind == ResourceKindMCPServer && query.Operation == OperationRead && query.Parent.ID == "" && query.Parent.Kind == "" && query.Entry == nil {
-		return p.mcpServerReadQueryScope(ctx, query.TenantID)
-	}
 	if query.Kind == ResourceKindDocument && query.Parent.Kind == ResourceKindDataset && strings.TrimSpace(query.Parent.ID) != "" && query.Entry == nil {
 		if err := p.CheckResource(ctx, query.Parent, OperationRead); err != nil {
 			return QueryScope{}, true, err
@@ -298,31 +295,6 @@ func (p *communityPolicy) modelQueryScope(ctx context.Context, query ScopeQuery)
 	default:
 		return QueryScope{}, false, nil
 	}
-}
-
-func (p *communityPolicy) mcpServerReadQueryScope(ctx context.Context, targetTenantID string) (QueryScope, bool, error) {
-	userID := strings.TrimSpace(UserIDFromContext(ctx))
-	if userID == "" {
-		return QueryScope{}, true, ErrUnauthenticated
-	}
-	tenantID := strings.TrimSpace(targetTenantID)
-	if tenantID == "" {
-		tenantID = strings.TrimSpace(TenantIDFromContext(ctx))
-	}
-	if tenantID == "" {
-		return QueryScope{}, true, ErrInvalidPermission
-	}
-	source, ok := p.source.(*databaseSource)
-	if !ok || source.db == nil {
-		return QueryScope{}, false, nil
-	}
-	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
-		activeOwner := source.db.WithContext(ctx).Model(&entity.UserTenant{}).
-			Select("1").
-			Where("user_tenant.tenant_id = mcp_server.tenant_id AND user_tenant.user_id = ? AND user_tenant.role = ? AND user_tenant.status = ?",
-				userID, string(RoleOwner), string(entity.StatusValid))
-		return query.Where("mcp_server.tenant_id = ?", tenantID).Where("EXISTS (?)", activeOwner)
-	}}, true, nil
 }
 
 func (p *communityPolicy) FilterResources(ctx context.Context, refs []ResourceRef, operation Operation) ([]ResourceRef, error) {

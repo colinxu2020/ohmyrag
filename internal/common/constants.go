@@ -106,16 +106,6 @@ func IsRunningOrStopping(status string) bool {
 	return status == RUNNING || status == STOPPING
 }
 
-// StatusDialogValid is the dialog.status value that gates public bot
-// access. Mirrors Python's StatusEnum.VALID.value at
-// api/common/constants.py (the string "1"). All chatbot/agentbot
-// authorization paths must use this constant instead of the literal.
-const StatusDialogValid = "1"
-
-// DialogStatus is a typed alias for dialog.status to avoid raw string
-// comparisons in call sites.
-type DialogStatus string
-
 // ParentChunkOrderBase is the first chunk_order_int of the range reserved for
 // parent rows — the hidden rows MaterializeParentChunks creates for retrieval
 // promotion. Source chunks live in [0, ParentChunkOrderBase): the tokenizer

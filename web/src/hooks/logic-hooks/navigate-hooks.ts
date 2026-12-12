@@ -14,8 +14,6 @@
  *  limitations under the License.
  */
 
-import { AgentCategory, AgentQuery } from '@/constants/agent';
-import { AgentListItemType } from '@/interfaces/database/agent';
 import { NavigateToDataflowResultProps } from '@/pages/dataflow-result/interface';
 import { Routes } from '@/routes';
 import { useCallback } from 'react';
@@ -33,18 +31,6 @@ type UserSettingLocationState = {
 type DetailLocationState = {
   listReturnTo?: string;
 };
-
-type AgentExploreNavigationOptions = {
-  sessionId?: string;
-  isNew?: boolean;
-};
-
-export const getAgentsListPath = (
-  canvasCategory?: AgentCategory | AgentListItemType,
-) =>
-  canvasCategory
-    ? `${Routes.Agents}?${AgentQuery.CanvasCategory}=${canvasCategory}`
-    : Routes.Agents;
 
 export const useDetailSidebarNavigation = (listPath: string) => {
   const location = useLocation();
@@ -212,115 +198,14 @@ export const useNavigatePage = () => {
     navigate(returnTo || Routes.Datasets, { replace: true });
   }, [navigate, returnTo]);
 
-  const navigateToChatList = useCallback(() => {
-    navigate(Routes.Chats);
-  }, [navigate]);
-
-  const navigateToChat = useCallback(
-    (id: string) => () => {
-      navigate(`${Routes.Chat}/${id}`, {
-        state: createDetailState(Routes.Chats, Routes.Chat),
-      });
-    },
-    [createDetailState, navigate],
-  );
-
-  // The agents list selects its tab from the canvas_category query param, so
-  // callers back on a canvas page pass their own category to land on the
-  // matching tab instead of the default workflow tab.
-  const navigateToAgents = useCallback(
-    (canvasCategory?: AgentCategory | AgentListItemType) => {
-      navigate(getAgentsListPath(canvasCategory));
-    },
-    [navigate],
-  );
-
-  const navigateToAgentsFromCompilation = useCallback(
-    (source: string | null) => () => {
-      navigateToAgents(
-        source === 'agents'
-          ? AgentListItemType.CompilationTemplateGroup
-          : undefined,
-      );
-    },
-    [navigateToAgents],
-  );
-
-  const navigateToAgentList = useCallback(() => {
-    navigate(Routes.AgentList);
-  }, [navigate]);
-
-  const navigateToAgent = useCallback(
-    (id: string, category?: AgentCategory) => () => {
-      navigate(`${Routes.Agent}/${id}?${AgentQuery.Category}=${category}`, {
-        state: createDetailState(Routes.Agents, Routes.Agent),
-      });
-    },
-    [createDetailState, navigate],
-  );
-
-  const navigateToAgentExplore = useCallback(
-    (
-      canvasId: string | undefined,
-      { sessionId, isNew }: AgentExploreNavigationOptions = {},
-    ) => {
-      const params = new URLSearchParams();
-      if (sessionId) {
-        params.set('sessionId', sessionId);
-      }
-      if (isNew) {
-        params.set('isNew', 'true');
-      }
-      const queryString = params.toString();
-      navigate(
-        `${Routes.Agent}/${canvasId}${Routes.Explore}${queryString ? `?${queryString}` : ''}`,
-      );
-    },
-    [navigate],
-  );
-
-  // Built-in pipelines open on the dedicated read-only canvas, not on the
-  // editing canvas. The dataflow_canvas category query keeps the pipeline
-  // rendering semantics (handle topology, node forms) identical to editing.
-  const navigateToBuiltinPipeline = useCallback(
-    (id: string) => () => {
-      navigate(
-        `${Routes.Pipeline}/${id}?${AgentQuery.Category}=${AgentCategory.DataflowCanvas}`,
-        { state: createDetailState(Routes.Agents, Routes.Pipeline) },
-      );
-    },
-    [createDetailState, navigate],
-  );
-
-  const navigateToAgentLogs = useCallback(
-    (id: string) => () => {
-      navigate(`${Routes.AgentLogPage}/${id}`);
-    },
-    [navigate],
-  );
-
-  const navigateToAgentTemplates = useCallback(
-    (canvasCategory: string) => {
-      const params = new URLSearchParams({
-        [AgentQuery.CanvasCategory]: canvasCategory,
-      });
-      navigate(`${Routes.AgentTemplates}?${params.toString()}`);
-    },
-    [navigate],
-  );
-
   const navigateToCompilationEditor = useCallback(
     (id?: string) => {
-      const params = new URLSearchParams({
-        source: 'agents',
-        [AgentQuery.CanvasCategory]: AgentListItemType.CompilationTemplateGroup,
-      });
       const path = id
         ? `${Routes.CompilationTemplatesEditNext}/${id}`
         : Routes.CompilationTemplatesEditNext;
-      navigate(`${path}?${params.toString()}`, {
+      navigate(path, {
         state: createDetailState(
-          Routes.Agents,
+          Routes.CompilationTemplates,
           Routes.CompilationTemplatesEditNext,
         ),
       });
@@ -445,24 +330,14 @@ export const useNavigatePage = () => {
     navigateToHome,
     navigateToDefaultPage,
     navigateToProfile,
-    navigateToChatList,
-    navigateToChat,
     navigateToChunkParsedResult,
     getQueryString,
-    navigateToAgents,
-    navigateToAgentsFromCompilation,
-    navigateToAgent,
-    navigateToAgentExplore,
-    navigateToAgentLogs,
-    navigateToAgentTemplates,
     navigateToCompilationEditor,
-    navigateToBuiltinPipeline,
     navigateToSearchList,
     navigateToSearch,
     navigateToFiles,
     navigateToFolder,
     navigateToSkills,
-    navigateToAgentList,
     navigateToUserSetting,
     navigateToUserSettingProfile,
     navigateToUserSettingApi,

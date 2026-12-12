@@ -361,7 +361,7 @@ func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.Retrieval
 
 	// Resolved here because search_config is only known after the search_id
 	// block above.
-	similarityThreshold, vectorSimilarityWeight, topK := resolveSearchbotRetrievalParams(req, searchConfig)
+	similarityThreshold, vectorSimilarityWeight, topK := resolveRetrievalParams(req, searchConfig)
 
 	// Effective embedding and rerank references. The group failover keys on
 	// these; an empty reference (tenant default fallback) stays single-attempt.
@@ -538,15 +538,15 @@ func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.Retrieval
 	return result, nil
 }
 
-// Endpoint defaults for the searchbot retrieval_test path, used when neither
+// Endpoint defaults for the retrieval test, used when neither
 // the request nor the saved search_config provides a value.
 const (
-	searchbotDefaultSimilarityThreshold    = 0.0
-	searchbotDefaultVectorSimilarityWeight = 0.3
-	searchbotDefaultTopK                   = 1024
+	retrievalDefaultSimilarityThreshold    = 0.0
+	retrievalDefaultVectorSimilarityWeight = 0.3
+	retrievalDefaultTopK                   = 1024
 )
 
-// resolveSearchbotRetrievalParams resolves similarity_threshold,
+// resolveRetrievalParams resolves similarity_threshold,
 // vector_similarity_weight and top_k from the request, falling back to the
 // search app's saved search_config and then to the endpoint defaults. A nil
 // pointer means the field was omitted, so an explicit zero is kept — it is how
@@ -555,15 +555,15 @@ const (
 //
 // vector_similarity_weight also derives from keywords_similarity_weight
 // (vector = 1 - keywords) when the config carries only the keyword form.
-func resolveSearchbotRetrievalParams(req *service.RetrievalTestRequest, searchConfig map[string]interface{}) (similarityThreshold, vectorSimilarityWeight float64, topK int) {
-	similarityThreshold = searchbotDefaultSimilarityThreshold
+func resolveRetrievalParams(req *service.RetrievalTestRequest, searchConfig map[string]interface{}) (similarityThreshold, vectorSimilarityWeight float64, topK int) {
+	similarityThreshold = retrievalDefaultSimilarityThreshold
 	if req.SimilarityThreshold != nil {
 		similarityThreshold = *req.SimilarityThreshold
 	} else if configured, ok := common.ToFloat(searchConfig["similarity_threshold"]); ok {
 		similarityThreshold = configured
 	}
 
-	vectorSimilarityWeight = searchbotDefaultVectorSimilarityWeight
+	vectorSimilarityWeight = retrievalDefaultVectorSimilarityWeight
 	if req.VectorSimilarityWeight != nil {
 		vectorSimilarityWeight = *req.VectorSimilarityWeight
 	} else if configured, ok := common.ToFloat(searchConfig["vector_similarity_weight"]); ok {
@@ -572,7 +572,7 @@ func resolveSearchbotRetrievalParams(req *service.RetrievalTestRequest, searchCo
 		vectorSimilarityWeight = 1 - keywords
 	}
 
-	topK = searchbotDefaultTopK
+	topK = retrievalDefaultTopK
 	if req.TopK != nil {
 		topK = *req.TopK
 	} else if configured, ok := common.GetInt(searchConfig["top_k"]); ok {

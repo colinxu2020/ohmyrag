@@ -31,7 +31,7 @@ import {
 } from './hooks';
 import { useHandleDeleteFile } from './use-delete-file';
 import { UseMoveDocumentShowType } from './use-move-file';
-import { isFolderType, isKnowledgeBaseType } from './util';
+import { isFolderType, isKnowledgeBaseType } from '@/utils/file-type';
 
 type IProps = Pick<CellContext<IFile, unknown>, 'row'> &
   Pick<UseHandleConnectToKnowledgeReturnType, 'showConnectToKnowledgeModal'> &

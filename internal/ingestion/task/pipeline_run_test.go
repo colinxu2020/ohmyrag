@@ -34,8 +34,15 @@ func TestPipelineExecutor_DefaultLoadDSL_UsesUserCanvas(t *testing.T) {
 
 	dslMap := entity.JSONMap{"dsl": map[string]any{"graph": map[string]any{"nodes": []any{}, "edges": []any{}}}}
 	title := "title 1"
-	if err := dao.NewUserCanvasDAO().Create(ctx, dao.DB, &entity.UserCanvas{Title: &title, ID: "canvas-1", UserID: "u1", Permission: "me", CanvasCategory: "agent_canvas", DSL: dslMap}); err != nil {
-		t.Fatalf("create user agent: %v", err)
+	if err := dao.DB.WithContext(ctx).Create(&entity.UserCanvas{Title: &title, ID: "canvas-1", UserID: "u1", Permission: "me", CanvasCategory: "dataflow_canvas", DSL: dslMap}).Error; err != nil {
+		t.Fatalf("create ingestion pipeline: %v", err)
+	}
+
+	if err := dao.DB.AutoMigrate(&entity.UserCanvasVersion{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := dao.DB.WithContext(ctx).Create(&entity.UserCanvasVersion{ID: "version-1", UserCanvasID: "canvas-1", DSL: dslMap}).Error; err != nil {
+		t.Fatal(err)
 	}
 
 	taskCtx := makeTaskCtx()

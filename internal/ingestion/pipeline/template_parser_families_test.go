@@ -18,9 +18,6 @@ package pipeline
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"ragflow/internal/common"
@@ -57,46 +54,6 @@ func TestBuiltinTemplatesKeepParserFamilyDeclarationsInSync(t *testing.T) {
 			}
 			assertParserFamilyDeclarationsInSync(t, ref, root)
 		})
-	}
-}
-
-// TestAgentTemplatesKeepParserFamilyDeclarationsInSync extends the pin to the
-// seeded canvas templates under internal/agent/templates. Only templates with a
-// Parser component are checked; the rest have no parser families to compare.
-func TestAgentTemplatesKeepParserFamilyDeclarationsInSync(t *testing.T) {
-	dir := filepath.Join("..", "..", "agent", "templates")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("read agent templates: %v", err)
-	}
-	checked := 0
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
-		}
-		var wrapper map[string]any
-		if err := json.Unmarshal(raw, &wrapper); err != nil {
-			t.Fatalf("decode %s: %v", name, err)
-		}
-		root, ok := wrapper["dsl"].(map[string]any)
-		if !ok {
-			root = wrapper
-		}
-		if _, found := parserComponentFamilies(root); !found {
-			continue
-		}
-		checked++
-		t.Run(name, func(t *testing.T) {
-			assertParserFamilyDeclarationsInSync(t, name, root)
-		})
-	}
-	if checked == 0 {
-		t.Fatal("no agent templates with a Parser component found")
 	}
 }
 

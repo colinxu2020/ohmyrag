@@ -14,8 +14,6 @@ function renderListPage(pathname: string) {
         <Route element={<NavGroupLayout />}>
           <Route path="/datasets" element={<NavGroupListFilterBar />} />
           <Route path="/memories" element={<NavGroupListFilterBar />} />
-          <Route path="/chats" element={<NavGroupListFilterBar />} />
-          <Route path="/searches" element={<NavGroupListFilterBar />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -26,8 +24,6 @@ describe('NavGroupLayout list page header', () => {
   it.each([
     ['/datasets', 'header.dataset', 'sidebar.context'],
     ['/memories', 'header.memories', 'sidebar.context'],
-    ['/chats', 'header.chat', 'sidebar.application'],
-    ['/searches', 'header.search', 'sidebar.application'],
   ])(
     'renders %s with the title above tabs and the toolbar on the same row',
     (pathname, tabLabel, title) => {

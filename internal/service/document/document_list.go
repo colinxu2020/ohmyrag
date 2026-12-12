@@ -86,17 +86,6 @@ func latestVersionIDsByCanvasDocs(ctx context.Context, docs []*entity.Document) 
 	return m
 }
 
-// escapeSQLLikePattern escapes the SQL LIKE wildcards ('%', '_') and
-// the escape character itself ('!') so a literal user-supplied
-// filename can be safely interpolated into a `LIKE ? ESCAPE '!'`
-// pattern. Without this, "%.png" would match any string ending in
-// ".png" and "_" would match a single character — bypassing the
-// filename-specific authorization check. PR review round 5, Major #8.
-func escapeSQLLikePattern(s string) string {
-	r := strings.NewReplacer(`!`, `!!`, `%`, `!%`, `_`, `!_`)
-	return r.Replace(s)
-}
-
 // ListDocuments list documents
 func (s *DocumentService) ListDocuments(ctx context.Context, page, pageSize int) ([]*DocumentResponse, int64, error) {
 	offset := (page - 1) * pageSize

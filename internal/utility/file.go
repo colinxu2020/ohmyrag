@@ -19,7 +19,6 @@ package utility
 import (
 	"fmt"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -637,23 +636,4 @@ func SetDownloadFileResponseHeaders(h http.Header, contentType, ext, filename st
 	} else {
 		h.Set("Content-Disposition", "attachment")
 	}
-}
-
-// AgentAttachmentPreviewPath builds the preview URL path for an agent
-// attachment. Query parameters ext and mime_type are URL-encoded when
-// provided. Mirrors Python file_response.py:
-// agent_attachment_preview_path().
-func AgentAttachmentPreviewPath(attachmentID, ext, mimeType string) string {
-	path := "/api/v1/agents/attachments/" + attachmentID + "/preview"
-	params := url.Values{}
-	if ext != "" {
-		params.Set("ext", ext)
-	}
-	if mimeType != "" {
-		params.Set("mime_type", mimeType)
-	}
-	if qs := params.Encode(); qs != "" {
-		return path + "?" + qs
-	}
-	return path
 }

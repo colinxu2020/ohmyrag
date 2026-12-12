@@ -1,7 +1,6 @@
 import { CardContainer } from '@/components/card-container';
 import { HomeCard } from '@/components/home-card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AgentCategory } from '@/constants/agent';
 import { useNavigatePage } from '@/hooks/logic-hooks/navigate-hooks';
 import { useFetchRecentApps } from '@/hooks/use-recent-app-request';
 import { IRecentApp, RecentAppType } from '@/interfaces/database/recent-app';
@@ -37,13 +36,8 @@ const SkeletonCardCount = 3;
 
 export function Recents() {
   const { t } = useTranslation();
-  const {
-    navigateToAgent,
-    navigateToChat,
-    navigateToDataset,
-    navigateToMemory,
-    navigateToSearch,
-  } = useNavigatePage();
+  const { navigateToDataset, navigateToMemory, navigateToSearch } =
+    useNavigatePage();
   const { recentApps, isLoading } = useFetchRecentApps();
 
   const handleOpen = useCallback(
@@ -55,24 +49,12 @@ export function Recents() {
         case RecentAppType.Memory:
           navigateToMemory(recent.id)();
           break;
-        case RecentAppType.Chat:
-          navigateToChat(recent.id)();
-          break;
         case RecentAppType.Search:
           navigateToSearch(recent.id)();
           break;
-        case RecentAppType.Agent:
-          navigateToAgent(recent.id, AgentCategory.AgentCanvas)();
-          break;
       }
     },
-    [
-      navigateToAgent,
-      navigateToChat,
-      navigateToDataset,
-      navigateToMemory,
-      navigateToSearch,
-    ],
+    [navigateToDataset, navigateToMemory, navigateToSearch],
   );
 
   return (
