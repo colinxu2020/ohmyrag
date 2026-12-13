@@ -35,6 +35,10 @@ type MCPConfig struct {
 	SSE            bool
 	StreamableHTTP bool
 	JSONResponse   bool
+	// KBProvider is the cloud model that passages retrieved through MCP by
+	// company employees are sent to ("deepseek" or "openai"). Only documents
+	// allowing it are returned; unset refuses employee MCP retrieval.
+	KBProvider string
 }
 
 func (c *Config) parseMCPConfig(v *viper.Viper) error {
@@ -62,6 +66,12 @@ func (c *Config) parseMCPConfig(v *viper.Viper) error {
 		SSE:            parseMCPBool(value("transport_sse_enabled", "true")),
 		StreamableHTTP: parseMCPBool(value("transport_streamable_enabled", "true")),
 		JSONResponse:   parseMCPBool(value("json_response", "true")),
+		KBProvider:     strings.ToLower(strings.TrimSpace(value("kb_provider", ""))),
+	}
+	switch mcp.KBProvider {
+	case "", "deepseek", "openai":
+	default:
+		return fmt.Errorf("invalid MCP kb_provider: %s (expected deepseek or openai)", mcp.KBProvider)
 	}
 	if mcp.LaunchMode != "self-host" && mcp.LaunchMode != "host" {
 		return fmt.Errorf("invalid MCP mode: %s", mcp.LaunchMode)
