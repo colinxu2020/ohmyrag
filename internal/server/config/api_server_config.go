@@ -145,6 +145,9 @@ func (c *Config) DisablePasswordLogin() bool {
 }
 
 func (c *Config) EnableRegister() bool {
+	if c.phase1.Enabled() {
+		return false
+	}
 	if c.environments.EnableRegister != nil {
 		return *c.environments.EnableRegister
 	}

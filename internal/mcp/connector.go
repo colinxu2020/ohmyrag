@@ -25,6 +25,7 @@ import (
 // ServiceConnector implements the Connector interface using in-process
 // service layer calls, avoiding HTTP round-trips to self.
 type ServiceConnector struct {
+	Employee     EmployeeTools
 	listDatasets func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error)
 	retrieval    func(ctx context.Context, req RetrievalRequest) (string, error)
 }

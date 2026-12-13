@@ -27,6 +27,7 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
+	"ragflow/internal/permission"
 	"ragflow/internal/phase1"
 	"ragflow/internal/testutil"
 )
@@ -55,7 +56,7 @@ func (s *stubDirectory) Introspect(_ context.Context, token string) (*phase1.Emp
 	return &copied, nil
 }
 
-func (s *stubDirectory) SearchPrincipals(context.Context, string, string, int) ([]phase1.Principal, error) {
+func (s *stubDirectory) SearchPrincipals(context.Context, string, string, int, string) ([]phase1.Principal, error) {
 	return nil, s.err
 }
 
@@ -178,5 +179,29 @@ func TestDisabledShadowUserIsRefused(t *testing.T) {
 			code != common.CodeUnauthorized {
 			t.Fatalf("%s=%s: code=%v err=%v", column, value, code, err)
 		}
+	}
+}
+
+func TestEmployeeRequestDetectsMidFlightChanges(t *testing.T) {
+	directory := &stubDirectory{employees: map[string]*phase1.Employee{"employee": alice()}}
+	setupEmployeeAuth(t, directory)
+	identity, _, err := NewUserService().ResolveEmployeeToken(t.Context(), "employee")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := identity.Context(t.Context())
+	if err := RecheckEmployee(ctx); err != nil {
+		t.Fatal(err)
+	}
+	directory.employees["employee"].PrincipalTags = []string{"u:changed"}
+	if err := RecheckEmployee(ctx); !errors.Is(err, permission.ErrPermissionDenied) {
+		t.Fatalf("changed group: %v", err)
+	}
+	delete(directory.employees, "employee")
+	if err := RecheckEmployee(ctx); !errors.Is(err, phase1.ErrInvalidToken) {
+		t.Fatalf("revoked session: %v", err)
+	}
+	if err := RecheckEmployee(t.Context()); !errors.Is(err, permission.ErrUnauthenticated) {
+		t.Fatalf("missing identity: %v", err)
 	}
 }

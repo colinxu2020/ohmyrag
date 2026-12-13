@@ -560,6 +560,7 @@ func setupServiceTestDBWithDSN(t *testing.T, dsn string) *gorm.DB {
 	// Migrate tables used by deleteDocumentFull + DeleteDocuments
 	models := []interface{}{
 		&entity.Document{},
+		&entity.ResourceGrant{},
 		&entity.Knowledgebase{},
 		&entity.PipelineOperationLog{},
 		&entity.Task{},
@@ -893,6 +894,9 @@ func TestDeleteDocumentFull_Basic(t *testing.T) {
 	insertTestDoc(t, "doc-1", "kb-1", 30, 10)
 	insertTestIngestionTask(t, "task-1", "user-1", "doc-1", "kb-1")
 
+	if err := db.Create(&entity.ResourceGrant{ID: "acl", ResourceKind: "document", ResourceID: "doc-1", PrincipalTag: "g:example"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	svc := testDocumentService(t)
 	ctx := t.Context()
 
@@ -901,6 +905,10 @@ func TestDeleteDocumentFull_Basic(t *testing.T) {
 		t.Fatalf("deleteDocumentFull failed: %v", err)
 	}
 
+	var grants int64
+	if err := db.Model(&entity.ResourceGrant{}).Count(&grants).Error; err != nil || grants != 0 {
+		t.Fatalf("remaining document grants: %d %v", grants, err)
+	}
 	// Verify document deleted
 	_, err = dao.NewDocumentDAO().GetByID(ctx, db, "doc-1")
 	if err == nil {

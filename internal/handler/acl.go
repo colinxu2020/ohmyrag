@@ -50,6 +50,8 @@ func respondACL[T any](c *gin.Context, result T, code common.ErrorCode, err erro
 	if err != nil {
 		if code == common.CodeServerError {
 			common.Error("grant management failed", err)
+			common.RespondError(c, code, "grant management unavailable")
+			return
 		}
 		common.RespondError(c, code, err.Error())
 		return
@@ -96,6 +98,16 @@ func (h *ACLHandler) UpdateDocumentACL(c *gin.Context) {
 	}
 	view, code, err := h.acl.UpdateDocumentACL(c.Request.Context(), c.Param("id"), req)
 	respondACL(c, view, code, err)
+}
+
+func (h *ACLHandler) ListResources(c *gin.Context) {
+	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil {
+		common.RespondError(c, common.CodeArgumentError, "invalid page")
+		return
+	}
+	data, code, err := service.ListACLResources(c.Request.Context(), c.Query("dataset_id"), c.Query("q"), page)
+	respondACL(c, data, code, err)
 }
 
 // SearchPrincipals handles GET /api/v1/acl/principals?q=&type=&limit=.

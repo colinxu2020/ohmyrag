@@ -75,3 +75,13 @@ func TestPhase1ConfigRejectsIncompleteSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestCompanyInstallationCannotSelfRegister(t *testing.T) {
+	cfg := Config{}
+	cfg.phase1.URL = "http://identity"
+	allow := true
+	cfg.environments.EnableRegister = &allow
+	if cfg.EnableRegister() {
+		t.Fatal("company users must be provisioned by the identity service")
+	}
+}

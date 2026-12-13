@@ -11,6 +11,7 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
+	"ragflow/internal/permission"
 	"ragflow/internal/service"
 )
 
@@ -665,5 +666,44 @@ func TestCreateDataset_LanguageLimitCountsCharacters(t *testing.T) {
 	}
 	if err.Error() != "String should have at most 32 characters" {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestEmployeeDatasetCreationPreservesModelPolicy(t *testing.T) {
+	db := setupServiceTestDB(t)
+	pushServiceDB(t, db)
+	if err := db.AutoMigrate(&entity.GrantAudit{}, &entity.ResourceGrant{}); err != nil {
+		t.Fatal(err)
+	}
+	insertCreateDatasetTenant(t, "tenant-1")
+	ctx := permission.WithPrincipals(withDatasetTestContext(t.Context(), "tenant-1", "tenant-1"), permission.Principals{EmployeeID: "admin", SuperAdmin: true})
+	for _, tc := range []struct {
+		name      string
+		providers []string
+		want      string
+	}{
+		{"omitted", nil, "deepseek"}, {"explicit-empty", []string{}, ""}, {"single", []string{"openai"}, "openai"}, {"both", []string{"openai", "deepseek"}, "deepseek,openai"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parser := "naive"
+			result, code, err := testDatasetCreateService(t).CreateDataset(ctx, &service.CreateDatasetRequest{Name: tc.name, ParserID: &parser, ParseType: iptr(1), AllowedProviders: tc.providers})
+			if err != nil || code != common.CodeSuccess {
+				t.Fatalf("create: %v %v", code, err)
+			}
+			var row entity.Knowledgebase
+			if err = db.Take(&row, "id = ?", result["id"]).Error; err != nil {
+				t.Fatal(err)
+			}
+			if row.AllowedProviders == nil || *row.AllowedProviders != tc.want {
+				t.Fatalf("wrong providers, want %q", tc.want)
+			}
+			var audit entity.GrantAudit
+			if err = db.Take(&audit, "resource_id = ?", row.ID).Error; err != nil {
+				t.Fatal(err)
+			}
+			if audit.After["allowed_providers"] != tc.want {
+				t.Fatalf("wrong creation audit: %v", audit.After)
+			}
+		})
 	}
 }

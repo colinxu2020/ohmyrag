@@ -72,6 +72,7 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 
 	if err = db.AutoMigrate(
 		&entity.Document{},
+		&entity.ResourceGrant{},
 		&entity.Knowledgebase{},
 		&entity.Task{},
 		&entity.IngestionTask{},

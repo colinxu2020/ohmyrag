@@ -133,6 +133,9 @@ func TestPrincipalSearchAndResolve(t *testing.T) {
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/internal/v1/authz/principals/search" && in["acting_user_id"] != "admin-1" {
+			t.Error("missing acting employee")
+		}
 		if r.URL.Path == "/internal/v1/authz/principals/resolve" && in["principals"] == nil {
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return
@@ -142,7 +145,7 @@ func TestPrincipalSearchAndResolve(t *testing.T) {
 	defer srv.Close()
 	client := NewClient(srv.URL, "svc", time.Second)
 
-	found, err := client.SearchPrincipals(context.Background(), "项目", PrincipalGroup, 10)
+	found, err := client.SearchPrincipals(context.Background(), "项目", PrincipalGroup, 10, "admin-1")
 	if err != nil || len(found) != 1 || *found[0].OwnerDepartmentID != "d1" {
 		t.Fatalf("search: %+v %v", found, err)
 	}

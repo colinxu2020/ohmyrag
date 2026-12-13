@@ -23,16 +23,20 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"net/http"
 	"ragflow/internal/dao"
 	"ragflow/internal/mcp"
 	"ragflow/internal/permission"
+	"ragflow/internal/server"
 	"ragflow/internal/server/config"
+	"ragflow/internal/service/chunk"
 	dataset "ragflow/internal/service/dataset"
 )
 
 // MCPServerHandler handles MCP protocol requests (JSON-RPC over HTTP).
 // It exposes RAGFlow capabilities as MCP tools to external AI clients.
 type MCPServerHandler struct {
+	employee         mcp.EmployeeTools
 	listDatasetsFunc func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error)
 	retrievalFunc    func(ctx context.Context, req mcp.RetrievalRequest) (string, error)
 }
@@ -40,6 +44,7 @@ type MCPServerHandler struct {
 // NewMCPServerHandler shares the service callbacks between API and standalone transports.
 func NewMCPServerHandler(ds *dataset.DatasetService) *MCPServerHandler {
 	return &MCPServerHandler{
+		employee: &employeeKB{datasets: ds, chunks: chunk.NewChunkService()},
 		listDatasetsFunc: func(ctx context.Context, page, pageSize int, orderby string, desc bool) ([]map[string]interface{}, int64, error) {
 			return mcpListDatasets(ctx, ds, page, pageSize, orderby, desc)
 		},
@@ -51,7 +56,9 @@ func NewMCPServerHandler(ds *dataset.DatasetService) *MCPServerHandler {
 
 func (h *MCPServerHandler) newTransport(resolveIdentity func(context.Context, string) (context.Context, error), opts mcp.Options) *mcp.Handler {
 	return mcp.NewIdentityHandler(resolveIdentity, func() mcp.Connector {
-		return mcp.NewServiceConnector(h.listDatasetsFunc, h.retrievalFunc)
+		connector := mcp.NewServiceConnector(h.listDatasetsFunc, h.retrievalFunc)
+		connector.Employee = h.employee
+		return connector
 	}, opts)
 }
 
@@ -67,7 +74,11 @@ func (h *MCPServerHandler) NewStandalone(ctx context.Context, auth *AuthHandler,
 		if err != nil {
 			return nil, err
 		}
-		return withAuthIdentity(ctx, identity), nil
+		// Employee calls must use the authenticated, stateless company API.
+		if identity.Principals != nil {
+			return nil, permission.ErrPermissionDenied
+		}
+		return identity.Context(ctx), nil
 	}
 	if cfg.LaunchMode == "self-host" {
 		authCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
@@ -91,7 +102,13 @@ func (h *MCPServerHandler) NewStandalone(ctx context.Context, auth *AuthHandler,
 // @Produce json
 // @Router /api/v1/mcp [post]
 func (h *MCPServerHandler) HandleMCP(c *gin.Context) {
-	// AuthMiddleware already attached the identity (and an employee's principals).
+	// A service key cannot stand in for an employee in company mode.
+	if cfg := server.GetConfig(); cfg != nil && cfg.GetPhase1Config().Enabled() {
+		if _, ok := permission.PrincipalsFromContext(c.Request.Context()); !ok {
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
+	}
 	hdl := h.newTransport(func(ctx context.Context, _ string) (context.Context, error) {
 		if permission.UserIDFromContext(ctx) == "" {
 			return nil, permission.ErrUnauthenticated

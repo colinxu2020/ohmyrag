@@ -264,6 +264,15 @@ func (e *countingDeleteEngine) DeleteMetadata(_ context.Context, _ map[string]in
 func TestDeleteDatasetTxUsesCallerDB(t *testing.T) {
 	db := setupServiceTestDB(t)
 	pushServiceDB(t, db)
+	for _, g := range []entity.ResourceGrant{
+		{ID: "a", ResourceKind: "dataset", ResourceID: "kb-1", PrincipalTag: "g:team"},
+		{ID: "b", ResourceKind: "document", ResourceID: "doc-1", PrincipalTag: "g:team"},
+		{ID: "c", ResourceKind: "document", ResourceID: "doc-other", PrincipalTag: "g:team"},
+	} {
+		if err := db.Create(&g).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
 	insertDatasetUpdateKB(t, "kb-1", "tenant-1", "Dataset")
 	if err := db.Exec("INSERT INTO document (id, kb_id, name, parser_id, parser_config, type, created_by, suffix, location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", "doc-1", "kb-1", "Document", "general", "{}", "pdf", "tenant-1", "pdf", "tracked").Error; err != nil {
 		t.Fatal(err)
@@ -298,6 +307,10 @@ func TestDeleteDatasetTxUsesCallerDB(t *testing.T) {
 		if _, e := svc.DeleteDatasetTx(t.Context(), tx, kb); e != nil {
 			return e
 		}
+		var remaining int64
+		if e := tx.Model(&entity.ResourceGrant{}).Count(&remaining).Error; e != nil || remaining != 1 {
+			t.Fatalf("remaining live grants: %d %v", remaining, e)
+		}
 		// Simulate a caller that rolls back: the plan is discarded and no
 		// external cleanup is invoked.
 		return errForceRollback
@@ -306,6 +319,10 @@ func TestDeleteDatasetTxUsesCallerDB(t *testing.T) {
 		t.Fatalf("expected forced rollback error, got %v", err)
 	}
 
+	var grants int64
+	if err := db.Model(&entity.ResourceGrant{}).Count(&grants).Error; err != nil || grants != 3 {
+		t.Fatalf("grant rollback: %d %v", grants, err)
+	}
 	// The outer transaction rolled back: every row the delete touched must
 	// still be present. If the delete used dao.DB instead of tx, these are gone.
 	var kbCount int64

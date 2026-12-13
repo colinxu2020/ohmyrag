@@ -153,7 +153,7 @@ func (r *Router) Setup(engine *gin.Engine) {
 
 	// Protected routes
 	authorized := engine.Group("")
-	authorized.Use(r.authHandler.AuthMiddleware())
+	authorized.Use(r.authHandler.AuthMiddleware(), employeeAccess)
 	RegisterEEProtectedRouter(authorized, r)
 	RegisterEEAuthRouter(authorized, r)
 	{
@@ -235,6 +235,7 @@ func (r *Router) Setup(engine *gin.Engine) {
 
 			// Who can be granted access (company users, groups, departments).
 			v1.GET("/acl/principals", r.aclHandler.SearchPrincipals)
+			v1.GET("/acl/resources", r.aclHandler.ListResources)
 			// Company audit: searches (with question text) and grant changes; super admins only.
 			v1.GET("/acl/audit/retrievals", r.aclHandler.ListRetrievalAudit)
 			v1.GET("/acl/audit/grants", r.aclHandler.ListGrantAudit)

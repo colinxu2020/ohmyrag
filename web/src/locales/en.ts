@@ -1,5 +1,66 @@
 export default {
   translation: {
+    knowledgeAccess: {
+      expired:
+        'Your company session expired. Sign in through the company console, then reopen this page.',
+      editing: 'Editing',
+      title: 'Knowledge base access',
+      datasets: 'All knowledge bases',
+      defaults: 'Default access',
+      resources: 'Knowledge bases and files',
+      searchFiles: 'Search by file name',
+      searchDatasets: 'Search knowledge bases',
+      inactive: 'Inactive',
+      custom: 'Custom',
+      linked: 'Inherited',
+      loading: 'Loading…',
+      noMatch: 'No other matches. Try another search.',
+      noFiles: 'No files yet. Set default access first.',
+      noDatasets: 'There are no knowledge bases for this account to manage.',
+      previous: 'Previous page',
+      next: 'Next page',
+      finishFirst: 'Save or discard your changes before switching files.',
+      choose: 'Choose a knowledge base',
+      guide:
+        'Set the default reader groups, then choose any files that need their own rules.',
+      denied:
+        'Open this page from the company console with an administrator account.',
+      conflict:
+        'Access changed while you were editing. Reload the latest settings before editing again.',
+      failed:
+        'Access could not be confirmed. Reload and check the current settings.',
+      reload: 'Reload',
+      source: 'Access source',
+      inherit: 'Use knowledge base defaults',
+      override: 'Customize this file',
+      destinations: 'Models that can receive passages',
+      modelNote:
+        'The assistant can use a passage only when both the reader and the active model have access.',
+      noCloud: 'No cloud models allowed',
+      after: 'After saving',
+      current: 'Current access',
+      noReaders: 'No employee grants',
+      managersOnly: 'Managers only',
+      managerNote:
+        'Managers retain read access within their scope. The same model restrictions apply.',
+      missing:
+        'Remove inactive or missing entries. Edit inherited grants in the knowledge base defaults.',
+      cancel: 'Discard changes',
+      save: 'Save access',
+      owner: 'Owner department',
+      inactiveNote:
+        'This file is inactive and cannot appear in assistant searches.',
+      group: 'Group',
+      user: 'Person',
+      department: 'Department',
+      unavailable: 'Unavailable',
+      remove: 'Remove',
+      add: 'Add',
+      lookup: 'Search by name',
+      readers: 'Who can read',
+      saved: 'Access saved',
+      replace: 'Restoring defaults removes this file’s custom grants.',
+    },
     common: {
       confirm: 'Confirm',
       back: 'Back',

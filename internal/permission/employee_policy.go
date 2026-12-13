@@ -85,8 +85,11 @@ func (p *ohmyragPolicy) QueryScope(ctx context.Context, query ScopeQuery) (Query
 	case query.Kind == ResourceKindDataset && query.Parent.ID == "" && query.Parent.Kind == "":
 		return employeeDatasetReadScope(source.db, principals, tenantID), true, nil
 	case query.Kind == ResourceKindDocument && query.Parent.Kind == ResourceKindDataset && strings.TrimSpace(query.Parent.ID) != "":
-		scope := employeeDocumentReadScope(source.db, principals, tenantID, []string{strings.TrimSpace(query.Parent.ID)})
-		if provider, toModel := ModelProviderFromContext(ctx); toModel {
+		provider, toModel := ModelProviderFromContext(ctx)
+		scope := employeeDocumentReadScope(source.db, principals, tenantID, toModel).Intersect(QueryScope{apply: func(q *gorm.DB) *gorm.DB {
+			return q.Where("document.kb_id = ?", strings.TrimSpace(query.Parent.ID))
+		}})
+		if toModel {
 			scope = scope.Intersect(documentProviderScope(source.db, provider))
 		}
 		return scope, true, nil
@@ -122,13 +125,32 @@ func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID strin
 	}}
 }
 
-// employeeDocumentReadScope limits a document query to documents of datasetIDs
-// the employee may read.
-func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID string, datasetIDs []string) QueryScope {
+// ModelDatasetIDs returns just the datasets with a live document the current
+// employee may send to this model. No names or descriptions go to discovery.
+func ModelDatasetIDs(ctx context.Context, db *gorm.DB) ([]string, error) {
+	p, employee := PrincipalsFromContext(ctx)
+	provider, toModel := ModelProviderFromContext(ctx)
+	tenant := TenantIDFromContext(ctx)
+	if !employee || !toModel || tenant == "" || UserIDFromContext(ctx) == "" {
+		return nil, ErrUnauthenticated
+	}
+	scope := employeeDocumentReadScope(db, p, tenant, true).Intersect(documentProviderScope(db, provider))
+	var ids []string
+	err := scope.Apply(db.WithContext(ctx).Table("document")).Distinct().Order("document.kb_id").Pluck("document.kb_id", &ids).Error
+	return ids, err
+}
+
+// employeeDocumentReadScope limits documents to the employee's company and grants.
+func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID string, toModel bool) QueryScope {
 	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
 		dataset := db.Model(&entity.Knowledgebase{}).Select("1").
 			Where("knowledgebase.id = document.kb_id AND knowledgebase.status = ? AND knowledgebase.tenant_id = ?",
 				string(entity.StatusValid), tenantID)
+		// Managers can find inactive rows in the management UI to restore them.
+		// Never include those rows in a model-bound scope or a reader's list.
+		if toModel {
+			query = query.Where("document.status = ?", string(entity.StatusValid))
+		}
 		if !principals.SuperAdmin {
 			grant := db.Model(&entity.ResourceGrant{}).Select("1").
 				Where("resource_grant.principal_tag IN ? AND ("+
@@ -137,10 +159,10 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 					orNone(principals.Tags),
 					entity.ACLModeOverride, entity.GrantResourceDocument,
 					entity.ACLModeOverride, entity.GrantResourceDataset)
-			dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR EXISTS (?))",
-				orNone(principals.ManagedDepartmentIDs), grant)
+			dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR (document.status = ? AND EXISTS (?)))",
+				orNone(principals.ManagedDepartmentIDs), string(entity.StatusValid), grant)
 		}
-		return query.Where("document.kb_id IN ? AND EXISTS (?)", orNone(datasetIDs), dataset)
+		return query.Where("EXISTS (?)", dataset)
 	}}
 }
 
@@ -156,7 +178,7 @@ func providerMatch(column, provider string) (string, []any) {
 func documentProviderScope(db *gorm.DB, provider string) QueryScope {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
-		if provider == "" || strings.ContainsAny(provider, ",%_") {
+		if provider != "deepseek" && provider != "openai" {
 			return query.Where("1 = 0")
 		}
 		ownSQL, ownArgs := providerMatch("document.allowed_providers", provider)
@@ -172,7 +194,7 @@ func documentProviderScope(db *gorm.DB, provider string) QueryScope {
 // providerAllowed reports whether a comma-separated provider list contains provider.
 func providerAllowed(list, provider string) bool {
 	provider = strings.ToLower(strings.TrimSpace(provider))
-	if provider == "" {
+	if provider != "deepseek" && provider != "openai" {
 		return false
 	}
 	for _, item := range strings.Split(list, ",") {
@@ -188,7 +210,7 @@ func documentAllowsProvider(document *entity.Document, dataset *entity.Knowledge
 	if document.ACLMode == entity.ACLModeOverride {
 		return document.AllowedProviders != nil && providerAllowed(*document.AllowedProviders, provider)
 	}
-	return providerAllowed(dataset.AllowedProviders, provider)
+	return dataset.AllowedProviders != nil && providerAllowed(*dataset.AllowedProviders, provider)
 }
 
 // employeeGrantFacts is what one employee may do with a batch of datasets and documents.
@@ -288,7 +310,10 @@ func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Princi
 				resources[i] = employeeResource(resource, userID, false, false)
 				continue
 			}
-			if provider, toModel := ModelProviderFromContext(ctx); toModel && !documentAllowsProvider(document, dataset, provider) {
+			provider, toModel := ModelProviderFromContext(ctx)
+			active := document.Status != nil && *document.Status == string(entity.StatusValid)
+			if (!active && (toModel || !facts.manages[document.KbID])) ||
+				(toModel && !documentAllowsProvider(document, dataset, provider)) {
 				resources[i] = employeeResource(resource, userID, false, false)
 				continue
 			}
