@@ -247,6 +247,12 @@ func (s *MetadataService) GetFlattedMetaByKBs(ctx context.Context, kbIDs []strin
 
 	flattedMeta := make(common.MetaData)
 
+	// Company employees see metadata of the documents they may read only.
+	readable, restricted, err := employeeReadableDocuments(ctx, kbIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, chunk := range result.MetadataRecords {
 		// Extract doc_id from chunk
 		docID := ""
@@ -256,7 +262,7 @@ func (s *MetadataService) GetFlattedMetaByKBs(ctx context.Context, kbIDs []strin
 			docID = id
 		}
 
-		if docID == "" {
+		if docID == "" || (restricted && !readable[docID]) {
 			continue
 		}
 

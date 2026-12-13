@@ -515,6 +515,9 @@ separate required widening of `tenant_model_instance.api_key` is unchanged.
 | `knowledgebase` | Adds `pipeline_version_id varchar(32) NULL` (dataflow canvas version binding; design section 5/B4). |
 | `document` | Adds `pipeline_version_id varchar(32) NULL` (inherits the dataset pinned version at upload; design section 5). |
 | `user_canvas_version` | Adds `alias varchar(255) NULL` (free-text version alias for the version list filter; design A2/F1). |
+| `knowledgebase` | Adds `owner_department_id varchar(36) NULL` and `allowed_providers varchar(64) NOT NULL DEFAULT 'deepseek'` (ohmyrag native permissions: the company department that manages the dataset, and the cloud models its passages may go to). |
+| `document` | Adds `acl_mode varchar(16) NOT NULL DEFAULT 'inherit'` and `allowed_providers varchar(64) NULL` (a document either inherits its dataset's grants and providers or overrides them). |
+| `resource_grant` | New table: one row per (`resource_kind`, `resource_id`, `principal_tag`) granting a company user, group or department read access to a dataset's documents or to one document. Unique index `idx_resource_grant_target_principal` (its leading columns also serve lookups by resource), plus `idx_resource_grant_principal_tag`. Created by `AutoMigrate`; no data is backfilled, so existing datasets have no grants until an admin adds them. |
 
 `tenant_llm`, `llm` and `llm_factories` are no longer registered in
 `autoMigrateModels()`, so fresh installs do not create them and existing tables

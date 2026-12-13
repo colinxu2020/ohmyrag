@@ -47,7 +47,7 @@ func newPolicy(source Source) policy {
 	if activePolicy, handled := newPolicyEE(source); handled {
 		return activePolicy
 	}
-	return &communityPolicy{source: source}
+	return &ohmyragPolicy{communityPolicy: &communityPolicy{source: source}}
 }
 
 func (p *communityPolicy) CheckFeature(ctx context.Context, feature Feature, action Action) error {
