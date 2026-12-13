@@ -772,13 +772,12 @@ func (s *DocumentService) deleteDocRecordWithCountersTx(ctx context.Context, tx 
 		fileIDs = uniqueFileIDs(mappings)
 	}
 
-	result := tx.Where("id = ?", doc.ID).Delete(&entity.Document{})
-	if result.Error != nil {
-		return nil, fmt.Errorf("failed to delete document %s: %w", doc.ID, result.Error)
+	removed, err := dao.DeleteDocumentRowsTx(tx, []string{doc.ID})
+	if err != nil {
+		return nil, fmt.Errorf("failed to delete document %s: %w", doc.ID, err)
 	}
-
-	if result.RowsAffected > 0 {
-		result = tx.Model(&entity.Knowledgebase{}).
+	if removed > 0 {
+		result := tx.Model(&entity.Knowledgebase{}).
 			Where("id = ?", kbID).
 			Updates(map[string]interface{}{
 				"doc_num":   gorm.Expr("doc_num - 1"),

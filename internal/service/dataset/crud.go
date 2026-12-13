@@ -619,7 +619,7 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 					return fmt.Errorf("delete dataset error for %s: %w", kb.ID, err)
 				}
 			}
-			if err := tx.Where("id IN ?", docIDs).Delete(&entity.Document{}).Error; err != nil {
+			if _, err := dao.DeleteDocumentRowsTx(tx, docIDs); err != nil {
 				return fmt.Errorf("delete dataset error for %s: %w", kb.ID, err)
 			}
 		}
@@ -634,6 +634,9 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 
 		if err := tx.Where("id = ?", kb.ID).Delete(&entity.Knowledgebase{}).Error; err != nil {
 			return fmt.Errorf("delete dataset error for %s: %w", kb.ID, err)
+		}
+		if err := tx.Where("resource_kind = ? AND resource_id = ?", entity.GrantResourceDataset, kb.ID).Delete(&entity.ResourceGrant{}).Error; err != nil {
+			return fmt.Errorf("delete dataset grants: %w", err)
 		}
 		// The recorded metadata field types are scoped to this dataset: nothing can
 		// write against them once its row is gone, and a dataset recreated under the
