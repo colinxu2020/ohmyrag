@@ -25,8 +25,6 @@ func TestListHandlersRejectInvalidPagination(t *testing.T) {
 		"files":              (&FileHandler{}).ListFiles,
 		"documents":          (&DocumentHandler{}).ListDocuments,
 		"chunks":             (&ChunkHandler{}).ListChunks,
-		"memories":           (&MemoryHandler{}).ListMemories,
-		"memory messages":    (&MemoryHandler{}).GetMemoryMessages,
 		"connector logs":     (&ConnectorHandler{}).ListLogs,
 		"sync logs":          (&ConnectorHandler{}).ListSyncLogs,
 		"compilation groups": (&CompilationTemplateGroupHandler{}).List,
@@ -41,7 +39,7 @@ func TestListHandlersRejectInvalidPagination(t *testing.T) {
 					setupGroupHandlerDB(t)
 					c.Request = c.Request.WithContext(permission.WithIdentity(c.Request.Context(), "user-1", "user-1"))
 				}
-				c.Params = gin.Params{{Key: "dataset_id", Value: "ds-1"}, {Key: "document_id", Value: "doc-1"}, {Key: "memory_id", Value: "mem-1"}}
+				c.Params = gin.Params{{Key: "dataset_id", Value: "ds-1"}, {Key: "document_id", Value: "doc-1"}}
 				handle(c)
 				var response struct {
 					Code    common.ErrorCode `json:"code"`
@@ -88,14 +86,12 @@ func TestSearchHandlersRejectOversizedJSONPagination(t *testing.T) {
 	}
 }
 
-func TestRetrievalAndSkillSearchRejectOversizedPagination(t *testing.T) {
+func TestRetrievalRejectOversizedPagination(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		handle gin.HandlerFunc
 		body   string
-	}{
-		{"skills", (&SkillSearchHandler{}).Search, `{"query":"hello","page_size":101}`},
-	} {
+	}{} {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(rec)

@@ -67,12 +67,6 @@ func InferSystemSettingDataType(name string) string {
 	if strings.EqualFold(name, "api_key.max_count") {
 		return "integer"
 	}
-	if name == "sandbox.provider_type" {
-		return "string"
-	}
-	if strings.HasPrefix(name, "sandbox.") {
-		return "json"
-	}
 	if strings.HasSuffix(name, ".enabled") {
 		return "bool"
 	}

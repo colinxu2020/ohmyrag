@@ -22,7 +22,6 @@ import (
 	"ragflow/internal/common"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type Environments struct {
@@ -49,17 +48,16 @@ type Environments struct {
 	RAGFlowProjectBase string `mapstructure:"ragflow_project_base"` // RAG_PROJECT_BASE
 	RAGFlowDeployBase  string `mapstructure:"ragflow_deploy_base"`  // RAG_DEPLOY_BASE
 
-	DictionaryPath         string        `mapstructure:"ragflow_dict_path"`
-	TTSCacheTTLSeconds     time.Duration `mapstructure:"ttscache_ttl_seconds"`
-	MAXFileNumberPerUser   int           `mapstructure:"max_file_number_per_user"`
-	MAXContentLength       int           `mapstructure:"max_content_length"`
-	HomePath               string        `mapstructure:"home_path"`
-	UserProfile            string        `mapstructure:"user_profile"`
-	HTTPProxy              string        `mapstructure:"http_proxy"`
-	HTTPSProxy             string        `mapstructure:"https_proxy"`
-	LOGAPITiming           bool          `mapstructure:"log_api_timing"`           // RAGFLOW_API_TIMING
-	ChunkFeedbackEnabled   bool          `mapstructure:"chunk_feedback_enabled"`   // CHUNK_FEEDBACK_ENABLED
-	ChunkFeedbackWeighting string        `mapstructure:"chunk_feedback_weighting"` // CHUNK_FEEDBACK_WEIGHTING
+	DictionaryPath         string `mapstructure:"ragflow_dict_path"`
+	MAXFileNumberPerUser   int    `mapstructure:"max_file_number_per_user"`
+	MAXContentLength       int    `mapstructure:"max_content_length"`
+	HomePath               string `mapstructure:"home_path"`
+	UserProfile            string `mapstructure:"user_profile"`
+	HTTPProxy              string `mapstructure:"http_proxy"`
+	HTTPSProxy             string `mapstructure:"https_proxy"`
+	LOGAPITiming           bool   `mapstructure:"log_api_timing"`           // RAGFLOW_API_TIMING
+	ChunkFeedbackEnabled   bool   `mapstructure:"chunk_feedback_enabled"`   // CHUNK_FEEDBACK_ENABLED
+	ChunkFeedbackWeighting string `mapstructure:"chunk_feedback_weighting"` // CHUNK_FEEDBACK_WEIGHTING
 
 	BoxWebOauthRedirectURL         string `mapstructure:"box_web_oauth_redirect_url"`          // BOX_WEB_OAUTH_REDIRECT_URI
 	GmailWebOAuthRedirectURL       string `mapstructure:"gmail_web_oauth_redirect_url"`        // GMAIL_WEB_OAUTH_REDIRECT_URI
@@ -259,18 +257,6 @@ func (c *Config) GetEnvironments() error {
 	dictPath := common.GetEnv(common.EnvRAGFlowDictPath)
 	if dictPath != "" {
 		c.environments.DictionaryPath = dictPath
-	}
-
-	ttsCacheTTLSecondsStr := common.GetEnv(common.EnvRAGFlowTTSCacheTTLSeconds)
-	if ttsCacheTTLSecondsStr == "" {
-		c.environments.TTSCacheTTLSeconds = 7 * 24 * time.Hour
-	} else {
-		n, err := strconv.Atoi(ttsCacheTTLSecondsStr)
-		if err != nil || n <= 0 {
-			c.environments.TTSCacheTTLSeconds = 7 * 24 * time.Hour
-		} else {
-			c.environments.TTSCacheTTLSeconds = time.Duration(n) * time.Second
-		}
 	}
 
 	maxFileNumberPerUserStr := common.GetEnv(common.EnvMaxFileNumPerUser)
@@ -648,8 +634,6 @@ func (c *Config) GetDeployBase() string {
 }
 
 func (c *Config) GetDictionaryPath() string { return c.environments.DictionaryPath }
-
-func (c *Config) GetTTSCacheTTLSeconds() time.Duration { return c.environments.TTSCacheTTLSeconds }
 
 func (c *Config) GetMaxFileNumPerUser() int { return c.environments.MAXFileNumberPerUser }
 

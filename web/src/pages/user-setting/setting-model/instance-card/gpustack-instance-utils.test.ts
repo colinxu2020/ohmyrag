@@ -17,7 +17,6 @@ describe('kindFromModelTypes', () => {
     [['embedding'], 'embedding'],
     [['rerank'], 'rerank'],
     [['asr'], 'asr'],
-    [['tts'], 'tts'],
     [[], 'chat'],
     [undefined, 'chat'],
   ])('maps %j to %s', (types, kind) => {
@@ -27,7 +26,6 @@ describe('kindFromModelTypes', () => {
   it('round-trips through modelTypesFromKind', () => {
     expect(modelTypesFromKind('vlm')).toEqual(['chat', 'vlm']);
     expect(kindFromModelTypes(modelTypesFromKind('vlm'))).toBe('vlm');
-    expect(modelTypesFromKind('tts')).toEqual(['tts']);
   });
 });
 

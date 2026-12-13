@@ -197,10 +197,6 @@ func (s *UserService) Register(ctx context.Context, req *RegisterRequest) (*enti
 	if rerankID == "" {
 		rerankID = ""
 	}
-	ttsID := cfg.GetDefaultTTSModel().Name
-	if ttsID == "" {
-		ttsID = ""
-	}
 	ocrID := cfg.GetDefaultOCRModel().Name
 	if ocrID == "" {
 		ocrID = ""
@@ -225,7 +221,6 @@ func (s *UserService) Register(ctx context.Context, req *RegisterRequest) (*enti
 		ASRID:     asrID,
 		Img2TxtID: img2txtID,
 		RerankID:  rerankID,
-		TTSID:     &ttsID,
 		OCRID:     &ocrID,
 	}
 	fileID := common.GenerateToken()

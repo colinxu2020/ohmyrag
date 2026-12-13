@@ -181,13 +181,6 @@ describe('provider instance submit transforms', () => {
         TencentCloud_sk: 'secret-1',
       },
     ],
-    [
-      LLMFactory.FishAudio,
-      {
-        fish_audio_ak: 'key-1',
-        fish_audio_refid: 'voice-1',
-      },
-    ],
   ])('%s places provider settings in api_key', (provider, settings) => {
     const payload = ProviderConfigMap[provider].submitTransform?.({
       instance_name: 'test-instance',

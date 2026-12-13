@@ -56,7 +56,6 @@ func ListRecentApps(ctx context.Context, db *gorm.DB) ([]RecentApp, error) {
 		columns string
 	}{
 		{"dataset", permission.ResourceKindDataset, active(&entity.Knowledgebase{}), "id, name, description, avatar"},
-		{"memory", permission.ResourceKindMemory, base.Model(&entity.Memory{}), "id, name, description, avatar"},
 		{"search", permission.ResourceKindSearchApp, active(&entity.Search{}), "id, name, description, avatar"},
 	}
 

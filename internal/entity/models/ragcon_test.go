@@ -60,7 +60,6 @@ func newRAGconForTest(baseURL string) *RAGconModel {
 			Embedding: "embeddings",
 			Rerank:    "rerank",
 			ASR:       "audio/transcriptions",
-			TTS:       "audio/speech",
 		},
 	)
 }
@@ -385,32 +384,6 @@ func TestRAGconTranscribeAudioPostsMultipart(t *testing.T) {
 	}
 	if resp.Text != "hello world" {
 		t.Fatalf("Text=%q, want hello world", resp.Text)
-	}
-}
-
-func TestRAGconAudioSpeechPostsJSON(t *testing.T) {
-	withSSRFBypass(t)
-	ctx := t.Context()
-	srv := newRAGconServer(t, func(t *testing.T, r *http.Request, body map[string]interface{}, w http.ResponseWriter) {
-		if r.URL.Path != "/audio/speech" {
-			t.Errorf("path=%s, want /audio/speech", r.URL.Path)
-		}
-		if body["voice"] != "alloy" {
-			t.Errorf("voice=%v, want alloy", body["voice"])
-		}
-		w.Write([]byte("raw-audio-bytes"))
-	})
-	defer srv.Close()
-
-	apiKey := "test-key"
-	model := "tts-1"
-	text := "hello"
-	resp, err := newRAGconForTest(srv.URL).AudioSpeech(ctx, &model, &text, &APIConfig{ApiKey: &apiKey}, &TTSConfig{Params: map[string]interface{}{"voice": "alloy"}}, nil)
-	if err != nil {
-		t.Fatalf("AudioSpeech: %v", err)
-	}
-	if string(resp.Audio) != "raw-audio-bytes" {
-		t.Errorf("Audio=%q", string(resp.Audio))
 	}
 }
 

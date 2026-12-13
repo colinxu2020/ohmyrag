@@ -338,7 +338,7 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	// new tables get json.
 	case "knowledgebase.parser_config":
 		return "json", ""
-	// knowledgebase.parser_id / permission and the memory varchar columns:
+	// knowledgebase.parser_id / permission varchar columns:
 	// the historical DDL emits no DEFAULT, so columns it created carry no
 	// DB-level default while the Go model declares defaults — gorm would
 	// MODIFY each on the first Go start. Where a stored default does exist
@@ -360,20 +360,8 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 		return "category", "English"
 	case "knowledgebase.status":
 		return "char1", ""
-	case "knowledgebase.permission", "memory.permissions", "user_canvas.permission":
+	case "knowledgebase.permission", "user_canvas.permission":
 		return "short_status", "me"
-	case "memory.storage_type", "memory.forgetting_policy":
-		return "category", "table"
-	// memory.memory_type / memory_size: the Python release created them as int NOT NULL
-	// without SQL defaults while the Go model declares bigint (nullable for
-	// memory_type) with defaults — a type change MySQL can only apply by
-	// copying the whole table, plus a nullability rebuild. The integer policy
-	// adopts both the stored int and its nullability; new tables keep the
-	// declared bigint rendering.
-	case "memory.memory_type":
-		return "integer", "1"
-	case "memory.memory_size":
-		return "integer", "5242880"
 	// user_canvas.tags: the Python release added it through its migration
 	// helper, whose apply_default step writes DEFAULT ''; whether a DB-level
 	// default survived depends on the creating path. Adopt the stored default
@@ -385,15 +373,7 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	// while the Go models declare longtext — a type change MySQL can only
 	// apply by copying the whole table. Keep the stored text for existing
 	// tables; new tables get longtext.
-	case "user_canvas.avatar", "user_canvas.description", "user_canvas_version.description":
-		return "text", ""
-	// llm_factories.logo and the memory prompt
-	// columns: the Python release's TextField created them as text, the Go model declares
-	// longtext — a type change MySQL can only apply by copying the whole
-	// table. Keep the stored text for existing tables; new tables get
-	// longtext.
-	case "llm_factories.logo",
-		"memory.avatar", "memory.description", "memory.system_prompt", "memory.user_prompt":
+	case "llm_factories.logo", "user_canvas.avatar", "user_canvas.description", "user_canvas_version.description":
 		return "text", ""
 	// pipeline_operation_log.progress_msg, the search text columns and the
 	// sync_logs message columns: same the Python release's TextField → Go type:longtext
@@ -457,12 +437,6 @@ func mysqlColumnPolicy(table, column string) (kind, defaultValue string) {
 	// double rendering, which gorm's real policy treats as compatible.
 	case "pipeline_operation_log.progress", "pipeline_operation_log.process_duration":
 		return "real", "0"
-	// memory.temperature: the Python release created it as float NOT NULL without a DB
-	// default while the Go model declares double with default 0.5 — a type
-	// change MySQL can only apply by copying the whole table. Adopt the
-	// stored float; new tables keep the double rendering.
-	case "memory.temperature":
-		return "real", "0.5"
 	// pipeline_operation_log.task_type: the historical DDL emits no DEFAULT,
 	// so tables it created carry no DB-level default while the Go model
 	// declares default:'' — gorm would MODIFY the column on the first Go
@@ -741,14 +715,10 @@ func autoMigrateModels() []interface{} {
 		&entity.Connector{},
 		&entity.Connector2Kb{},
 		&entity.SyncLogs{},
-		&entity.Memory{},
-		&entity.MemoryTask{},
 		&entity.Search{},
 		&entity.PipelineOperationLog{},
 		&entity.TimeRecord{},
 		&entity.License{},
-		&entity.SkillSpace{},
-		&entity.SkillSearchConfig{},
 		&entity.TenantModelInstance{},
 		&entity.TenantModel{},
 		&entity.TenantModelProvider{},

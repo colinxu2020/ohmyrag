@@ -22,7 +22,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -68,38 +67,11 @@ func (e *Engine) queryRows(ctx context.Context, query string, args ...interface{
 
 func decodeLogicalRow(row map[string]interface{}, kind string, extra *chunkExtraSelection) map[string]interface{} {
 	result := make(map[string]interface{}, len(row))
-	if kind == "memory" {
-		result["forget_at"] = nil
-	}
 	nullColumns := make([]string, 0, len(row))
 	for rawColumn, value := range row {
 		column := rawColumn
-		if kind == "memory" {
-			if vectorColumnPattern.MatchString(column) {
-				column = "content_embed"
-			} else if mapped, ok := memoryColumnToField[column]; ok {
-				column = mapped
-			}
-		}
 		if kind == "chunk" && column == "_order_id" {
 			column = "chunk_order_int"
-		}
-		if kind == "memory" && column == "message_id" {
-			if text, ok := value.(string); ok {
-				if id, err := strconv.ParseInt(text, 10, 64); err == nil {
-					value = id
-				}
-			}
-		}
-		if kind == "memory" && column == "status" {
-			switch status := value.(type) {
-			case int64:
-				value = status != 0
-			case int:
-				value = status != 0
-			case string:
-				value = status != "" && status != "0"
-			}
 		}
 		storedColumn := rawColumn
 		if value == nil {
@@ -130,9 +102,6 @@ func decodeLogicalRow(row map[string]interface{}, kind string, extra *chunkExtra
 	// A NULL column stays absent from the decoded row, as it always was, but it
 	// still counted as present for the extra expansion above.
 	for _, column := range nullColumns {
-		if kind == "memory" && column == "forget_at" {
-			continue
-		}
 		delete(result, column)
 	}
 	return result
@@ -227,14 +196,8 @@ func parseSelectField(field, kind string, tableColumns map[string]bool) (*select
 		return &selectField{column: identifierField(kind), alias: "row_id"}, nil
 	}
 	column := field
-	if kind == "memory" {
-		column = mapMemoryField(field)
-	}
 	if kind == "chunk" && field == "chunk_order_int" {
 		column = "_order_id"
-	}
-	if field == "content_embed" && kind == "memory" {
-		return nil, nil
 	}
 	// Only columns the engine added after the first chunk schema can be absent
 	// from an existing table; those are read from extra instead. The projection
@@ -340,23 +303,14 @@ func buildSelectFieldsWithAlias(fields []string, kind, tableAlias string, tableC
 func defaultFields(kind string) []string {
 	var columns []columnDefinition
 	switch kind {
-	case "memory":
-		columns = memoryColumns
 	case "metadata":
 		columns = metadataColumns
-	case "skill":
-		columns = skillColumns
 	default:
 		columns = chunkColumns
 	}
 	fields := make([]string, 0, len(columns))
 	for _, column := range columns {
 		field := column.name
-		if kind == "memory" {
-			if mapped, ok := memoryColumnToField[field]; ok {
-				field = mapped
-			}
-		}
 		if kind == "chunk" && field == "_order_id" {
 			field = "chunk_order_int"
 		}
@@ -366,8 +320,5 @@ func defaultFields(kind string) []string {
 }
 
 func identifierField(kind string) string {
-	if kind == "skill" {
-		return "skill_id"
-	}
 	return "id"
 }

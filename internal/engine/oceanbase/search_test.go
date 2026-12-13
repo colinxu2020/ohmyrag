@@ -133,20 +133,6 @@ func TestSearchWildcardWithOptionalFieldKeepsExtra(t *testing.T) {
 	}
 }
 
-func TestBuildQualifiedSelectFieldsUsesStructuredColumns(t *testing.T) {
-	fields, aliases, err := buildQualifiedSelectFields([]string{"content", "row_id()"}, "memory", "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantFields := "`t`.`id`, `t`.`content_ltks` AS `content`, `t`.`id` AS `row_id`"
-	if fields != wantFields {
-		t.Fatalf("buildQualifiedSelectFields() = %q, want %q", fields, wantFields)
-	}
-	if wantAliases := []string{"id", "content", "row_id"}; !reflect.DeepEqual(aliases, wantAliases) {
-		t.Fatalf("buildQualifiedSelectFields() aliases = %v, want %v", aliases, wantAliases)
-	}
-}
-
 func TestSearchResolvesTableCollationForLegacySortOnly(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	if err != nil {

@@ -53,7 +53,6 @@ type userDeletionData struct {
 	datasets      []entity.Knowledgebase
 	documents     []entity.Document
 	files         []entity.File
-	memories      []entity.Memory
 	datasetIDs    []string
 	documentIDs   []string
 	fileIDs       []string
@@ -243,11 +242,6 @@ func loadUserDeletionData(ctx context.Context, db *gorm.DB, userID string) (*use
 	for _, file := range data.files {
 		data.fileIDs = append(data.fileIDs, file.ID)
 	}
-	if data.ownedTenantID != "" {
-		if err := db.Select("id", "tenant_id").Where("tenant_id = ?", data.ownedTenantID).Find(&data.memories).Error; err != nil {
-			return nil, fmt.Errorf("load memories: %w", err)
-		}
-	}
 	return data, nil
 }
 
@@ -337,9 +331,6 @@ func (data *userDeletionData) deleteExternalData(ctx context.Context, docEngine 
 		if err := dropUserChunkStore(ctx, docEngine, IndexName(data.ownedTenantID), ownedDatasetIDs); err != nil {
 			return fmt.Errorf("remove tenant chunks: %w", err)
 		}
-		if err := dropUserChunkStore(ctx, docEngine, MemoryIndexName(data.ownedTenantID), memoryIDs(data.memories)); err != nil {
-			return fmt.Errorf("remove memory messages: %w", err)
-		}
 		if err := docEngine.DropMetadataStore(ctx, data.ownedTenantID); err != nil {
 			return fmt.Errorf("remove tenant metadata: %w", err)
 		}
@@ -411,14 +402,6 @@ func dropUserChunkStore(ctx context.Context, docEngine engine.DocEngine, indexNa
 	return docEngine.DropChunkStore(ctx, indexName, "")
 }
 
-func memoryIDs(memories []entity.Memory) []string {
-	ids := make([]string, 0, len(memories))
-	for _, memory := range memories {
-		ids = append(ids, memory.ID)
-	}
-	return ids
-}
-
 func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.DB, userID string, result *DeleteUserResult) error {
 	selectIDs := func(model interface{}, condition string, args ...interface{}) ([]string, error) {
 		var ids []string
@@ -456,7 +439,7 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 	owner := data.ownedTenantID
 	var canvasIDs []string
 	var connectorIDs, providerIDs, instanceIDs, modelIDs []string
-	var ingestionTaskIDs, pipelineLogIDs, memoryTaskIDs []string
+	var ingestionTaskIDs, pipelineLogIDs []string
 	var err error
 	if owner != "" {
 		if connectorIDs, err = selectIDs(&entity.Connector{}, "tenant_id = ?", owner); err != nil {
@@ -515,11 +498,6 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 			return err
 		}
 	}
-	if len(data.memories) > 0 {
-		if err = tx.Model(&entity.MemoryTask{}).Where("memory_id IN ?", memoryIDs(data.memories)).Pluck("task_id", &memoryTaskIDs).Error; err != nil {
-			return err
-		}
-	}
 	if err := removeIDs("agent versions", &entity.UserCanvasVersion{}, "user_canvas_id", canvasIDs); err != nil {
 		return err
 	}
@@ -533,12 +511,6 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 		return err
 	}
 	if err := removeIDs("ingestion tasks", &entity.IngestionTask{}, "id", ingestionTaskIDs); err != nil {
-		return err
-	}
-	if err := removeIDs("memory tasks", &entity.MemoryTask{}, "memory_id", memoryIDs(data.memories)); err != nil {
-		return err
-	}
-	if err := removeIDs("memory task records", &entity.Task{}, "id", memoryTaskIDs); err != nil {
 		return err
 	}
 	if err := removeIDs("document tasks", &entity.Task{}, "doc_id", data.documentIDs); err != nil {
@@ -631,8 +603,6 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 			model interface{}
 		}{
 			{"searches", &entity.Search{}},
-			{"memories", &entity.Memory{}},
-			{"skill search configurations", &entity.SkillSearchConfig{}},
 			{"compilation templates", &entity.CompilationTemplate{}},
 			{"compilation template groups", &entity.CompilationTemplateGroup{}},
 			{"pipeline logs", &entity.PipelineOperationLog{}},

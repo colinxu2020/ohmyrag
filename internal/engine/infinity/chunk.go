@@ -19,7 +19,6 @@ package infinity
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"hash/fnv"
 	"maps"
@@ -55,8 +54,6 @@ var pagerankAdjustLocks [pagerankAdjustLockCount]sync.Mutex
 // CreateChunkStore creates a chunk table in Infinity
 // baseName is the table name prefix (e.g., "ragflow_<tenant_id>")
 // The full table name is built as "{baseName}_{datasetID}"
-// For skill index (datasetID="skill"), tableName is just baseName and uses skill_infinity_mapping.json
-// For memory message indexes (baseName prefixed "memory_"), uses message_infinity_mapping.json
 // language is the dataset language, which selects the fulltext analyzer; see analyzerForLanguage.
 func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID string, vectorSize int, parserID, language string) error {
 	db, release, err := e.client.checkoutDatabase(ctx, "chunk.go")
@@ -68,42 +65,14 @@ func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID strin
 	return e.createChunkStoreWithDB(db, baseName, datasetID, vectorSize, parserID, language)
 }
 
-// memoryIndexPrefix marks per-memory message indexes (MemoryIndexName).
-const memoryIndexPrefix = "memory_"
-
-// isMemoryIndexName reports whether name is a memory message index.
-func isMemoryIndexName(name string) bool {
-	return strings.HasPrefix(name, memoryIndexPrefix)
-}
-
-// chunkMappingFileName picks the schema an index is created from. Memory message
-// tables need message_infinity_mapping.json: their rows carry user_id,
-// message_id, ... which the chunk mapping does not declare, so creating them
-// from the chunk mapping made every insert fail with 3013.
-func chunkMappingFileName(baseName, datasetID, configured string) string {
-	switch {
-	case datasetID == "skill":
-		return "skill_infinity_mapping.json"
-	case isMemoryIndexName(baseName):
-		return "message_infinity_mapping.json"
-	default:
-		return configured
-	}
-}
-
 func (e *Engine) createChunkStoreWithDB(db *infinity.Database, baseName, datasetID string, vectorSize int, parserID, language string) error {
 	vecSize := vectorSize
 
-	// Determine table name and mapping file based on index type
-	var tableName string
-	var mappingFile string
-
-	tableName = buildChunkTableName(baseName, datasetID)
-	mappingFile = chunkMappingFileName(baseName, datasetID, e.mappingFileName)
+	tableName := buildChunkTableName(baseName, datasetID)
+	mappingFile := e.mappingFileName
 	common.Info("Creating table",
 		zap.String("tableName", tableName),
-		zap.String("mappingFile", mappingFile),
-		zap.Bool("memoryIndex", isMemoryIndexName(baseName)))
+		zap.String("mappingFile", mappingFile))
 
 	fpMapping, err := utility.FindConfFileInProject(mappingFile)
 	if err != nil {
@@ -427,14 +396,7 @@ func (e *Engine) InsertChunks(ctx context.Context, chunks []map[string]interface
 
 	// Transform chunks using helper function
 	insertChunks := make([]map[string]interface{}, len(chunks))
-	memoryIndex := isMemoryIndexName(baseName)
 	for i, chunk := range chunks {
-		if memoryIndex {
-			// Memory rows keep the message mapping's columns; kb_id and
-			// doc_id are not message columns.
-			insertChunks[i] = shapeMemoryMessageRow(chunk, embeddingCols)
-			continue
-		}
 		insertChunks[i] = transformChunkFields(chunk, embeddingCols)
 		// kb_id is owned by the engine at the write boundary (mirrors ES
 		// chunk.go InsertChunks). The ingestion producer no longer stamps it,
@@ -560,26 +522,22 @@ func (e *Engine) dropUndeclaredFields(tableName string, rows []map[string]interf
 	return nil
 }
 
-// declaredChunkColumns returns the columns of the chunk mapping and of the
-// memory message mapping, because memory messages go through InsertChunks too.
 func declaredChunkColumns(mappingFileName string) (map[string]bool, error) {
 	declared := make(map[string]bool)
-	for _, name := range []string{mappingFileName, "message_infinity_mapping.json"} {
-		path, err := utility.FindConfFileInProject(name)
-		if err != nil {
-			return nil, err
-		}
-		data, err := os.ReadFile(*path)
-		if err != nil {
-			return nil, fmt.Errorf("failed to read mapping file %s: %w", *path, err)
-		}
-		var schema map[string]json.RawMessage
-		if err := json.Unmarshal(data, &schema); err != nil {
-			return nil, fmt.Errorf("failed to parse mapping file %s: %w", *path, err)
-		}
-		for column := range schema {
-			declared[column] = true
-		}
+	path, err := utility.FindConfFileInProject(mappingFileName)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(*path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read mapping file %s: %w", *path, err)
+	}
+	var schema map[string]json.RawMessage
+	if err := json.Unmarshal(data, &schema); err != nil {
+		return nil, fmt.Errorf("failed to parse mapping file %s: %w", *path, err)
+	}
+	for column := range schema {
+		declared[column] = true
 	}
 	return declared, nil
 }
@@ -658,13 +616,6 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition map[string]interfac
 	transformed := transformChunkFields(newValue, nil)
 	for k, v := range transformed {
 		newValue[k] = v
-	}
-
-	// Project the update the way an insert is projected, so the logical fields
-	// reach the message mapping's columns (status -> status_int). Without it the
-	// status API failed with 3013 "Column status doesn't exist".
-	if isMemoryIndexName(baseName) {
-		mapMemoryMessageStorageFields(newValue)
 	}
 
 	// Remove original fields that were transformed (they're now in transformed with new names/types)
@@ -943,43 +894,19 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	}
 	defer release()
 
-	isSkillIndex := false
-	for _, idx := range req.IndexNames {
-		if strings.HasPrefix(idx, "skill_") {
-			isSkillIndex = true
-			break
-		}
-	}
-
-	isMemoryIndex := false
-	for _, idx := range req.IndexNames {
-		if isMemoryIndexName(idx) {
-			isMemoryIndex = true
-			break
-		}
-	}
-
 	var outputColumns []string
-	if isSkillIndex {
-		outputColumns = []string{
-			"skill_id", "space_id", "folder_id", "name", "tags", "description", "content",
-			"version", "status", "create_time", "update_time",
-		}
-		outputColumns = convertSelectFields(outputColumns, true, false)
-	} else {
-		outputColumns = []string{
-			"id", "doc_id", "kb_id", "content_ltks", "content_with_weight",
-			"title_tks", "docnm_kwd", "img_id", "available_int", "important_kwd",
-			"position_int", "page_num_int", "top_int", "chunk_order_int",
-			"create_timestamp_flt", "knowledge_graph_kwd", "question_kwd", "question_tks",
-			"doc_type_kwd", "mom_id", "tag_kwd", "pagerank_fea", "tag_feas",
-		}
-		outputColumns = convertSelectFields(outputColumns, false, isMemoryIndex)
+	outputColumns = []string{
+		"id", "doc_id", "kb_id", "content_ltks", "content_with_weight",
+		"title_tks", "docnm_kwd", "img_id", "available_int", "important_kwd",
+		"position_int", "page_num_int", "top_int", "chunk_order_int",
+		"create_timestamp_flt", "knowledge_graph_kwd", "question_kwd", "question_tks",
+		"doc_type_kwd", "mom_id", "tag_kwd", "pagerank_fea", "tag_feas",
 	}
+	outputColumns = convertSelectFields(outputColumns)
 
 	// Allow caller to override output columns (used by KG search, etc.)
 	if len(req.SelectFields) > 0 {
-		outputColumns = convertSelectFields(req.SelectFields, false, isMemoryIndex)
+		outputColumns = convertSelectFields(req.SelectFields)
 	}
 
 	hasTextMatch := false
@@ -1032,14 +959,11 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		if hasVectorMatch && !hasTextMatch {
 			outputColumns = append(outputColumns, "similarity()")
 		}
-		// Skill and memory indexes have no pagerank_fea / tag_feas columns
-		if !isSkillIndex && !isMemoryIndex {
-			if !slices.Contains(outputColumns, common.PAGERANK_FLD) {
-				outputColumns = append(outputColumns, common.PAGERANK_FLD)
-			}
-			if !slices.Contains(outputColumns, common.TAG_FLD) {
-				outputColumns = append(outputColumns, common.TAG_FLD)
-			}
+		if !slices.Contains(outputColumns, common.PAGERANK_FLD) {
+			outputColumns = append(outputColumns, common.PAGERANK_FLD)
+		}
+		if !slices.Contains(outputColumns, common.TAG_FLD) {
+			outputColumns = append(outputColumns, common.TAG_FLD)
 		}
 	}
 
@@ -1047,7 +971,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		outputColumns = append(outputColumns, "row_id()")
 	}
 
-	outputColumns = convertSelectFields(outputColumns, isSkillIndex, isMemoryIndex)
+	outputColumns = convertSelectFields(outputColumns)
 	if hasVectorMatch && matchDense != nil && matchDense.VectorColumnName != "" {
 		outputColumns = append(outputColumns, matchDense.VectorColumnName)
 	}
@@ -1055,20 +979,16 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	var filterParts []string
 
 	if hasTextMatch || hasVectorMatch {
-		// Memory tables have no available_int/status; their conditions come in
-		// through the filter below.
-		if !isMemoryIndex {
-			if req.Filter != nil {
-				if availInt, ok := req.Filter["available_int"]; ok {
-					filterParts = append(filterParts, fmt.Sprintf("available_int=%v", availInt))
-				} else if status, ok := req.Filter["status"]; ok {
-					filterParts = append(filterParts, fmt.Sprintf("status='%s'", status))
-				} else if shouldDefaultAvailableFilter(req, isSkillIndex) {
-					filterParts = append(filterParts, "available_int=1")
-				}
-			} else if shouldDefaultAvailableFilter(req, isSkillIndex) {
+		if req.Filter != nil {
+			if availInt, ok := req.Filter["available_int"]; ok {
+				filterParts = append(filterParts, fmt.Sprintf("available_int=%v", availInt))
+			} else if status, ok := req.Filter["status"]; ok {
+				filterParts = append(filterParts, fmt.Sprintf("status='%s'", status))
+			} else if shouldDefaultAvailableFilter(req) {
 				filterParts = append(filterParts, "available_int=1")
 			}
+		} else if shouldDefaultAvailableFilter(req) {
+			filterParts = append(filterParts, "available_int=1")
 		}
 	}
 
@@ -1086,7 +1006,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	}
 
 	orderBy := req.OrderBy
-	mergeMemoryOrder := isMemoryIndex && !hasTextMatch && !hasVectorMatch && orderBy != nil && len(orderBy.Fields) > 0
 	var rankFeature map[string]float64
 	if req.RankFeature != nil {
 		rankFeature = req.RankFeature
@@ -1200,15 +1119,12 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 				}
 			}
 			tableOutputColumns := outputColumns
-			if mergeMemoryOrder {
-				tableOutputColumns = unionSortColumns(tableOutputColumns, orderBy)
-			}
 			if wildcardSelect {
 				tableOutputColumns = expandSelectWildcards(tableOutputColumns, tableColumns)
 			}
 			tableFilterParts := append([]string(nil), filterParts...)
 			if len(filterCopy) > 0 {
-				if condition := equivalentConditionToStr(filterCopy, tableColumns, isMemoryIndex); condition != "" {
+				if condition := equivalentConditionToStr(filterCopy, tableColumns); condition != "" {
 					tableFilterParts = append(tableFilterParts, condition)
 				}
 			}
@@ -1218,13 +1134,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 			var textFields []string
 			if matchText != nil && len(matchText.Fields) > 0 {
 				textFields = matchText.Fields
-			} else if isSkillIndex {
-				textFields = []string{
-					"name^10",
-					"tags^5",
-					"description^3",
-					"content^1",
-				}
 			} else {
 				textFields = []string{
 					"title_tks^10",
@@ -1307,7 +1216,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 				}
 
 				denseFilterStr := filterStr
-				if denseFilterStr == "" && !isMemoryIndex && shouldDefaultAvailableFilter(req, isSkillIndex) {
+				if denseFilterStr == "" && shouldDefaultAvailableFilter(req) {
 					denseFilterStr = "available_int=1"
 				}
 
@@ -1395,13 +1304,9 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 			}
 
 			// Set limit and offset
-			if mergeMemoryOrder {
-				table = table.Limit(pageSize + offset)
-			} else {
-				table = table.Limit(pageSize)
-				if offset > 0 {
-					table = table.Offset(offset)
-				}
+			table = table.Limit(pageSize)
+			if offset > 0 {
+				table = table.Offset(offset)
 			}
 
 			// Request total_hits_count from Infinity
@@ -1436,24 +1341,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 			searchChunks := chunksFromColumnData(df.ColumnData)
 
 			// Apply field name mapping and row_id handling
-			// Skill index uses different schema
-			// so we skip the document-specific field mappings
-			if isMemoryIndex {
-				// Memory rows come back under the message mapping's storage
-				// column names; rename them to the logical fields the memory
-				// service reads (mirrors the Elasticsearch engine).
-				normalizeMemoryMessageRows(searchChunks)
-			} else if !isSkillIndex {
-				applyFieldMappings(searchChunks)
-			} else {
-				// For skill index, only handle ROW_ID -> row_id() mapping
-				for _, chunk := range searchChunks {
-					if val, ok := chunk["ROW_ID"]; ok {
-						chunk["row_id()"] = val
-						delete(chunk, "ROW_ID")
-					}
-				}
-			}
+			applyFieldMappings(searchChunks)
 
 			// Parse total_hits_count from ExtraInfo
 			var tableTotal int64
@@ -1497,18 +1385,11 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 			scoreColumn = "SIMILARITY"
 		}
 		pagerankField := common.PAGERANK_FLD
-		if isSkillIndex || isMemoryIndex {
-			pagerankField = "" // Skill and memory indexes have no pagerank field
-		}
 
 		allResults = calculateScores(allResults, scoreColumn, pagerankField)
 		allResults = sortByScore(allResults, len(allResults))
 	}
 
-	if mergeMemoryOrder {
-		sortChunksByFields(allResults, orderBy)
-		allResults = allResults[min(offset, len(allResults)):]
-	}
 	if len(allResults) > pageSize {
 		allResults = allResults[:pageSize]
 	}
@@ -1527,8 +1408,8 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	}, nil
 }
 
-func shouldDefaultAvailableFilter(req *types.SearchRequest, isSkillIndex bool) bool {
-	return !isSkillIndex && !req.IncludeUnavailable
+func shouldDefaultAvailableFilter(req *types.SearchRequest) bool {
+	return !req.IncludeUnavailable
 }
 
 // defaultDenseEF floors the HNSW candidate pool ("ef") for Infinity dense
@@ -1637,7 +1518,7 @@ func (e *Engine) SearchByRegexp(ctx context.Context, req *types.RegexpSearchRequ
 	outputColumns = unionSortColumns(outputColumns, req.Sort)
 	// No MATCH is applied, so Infinity accepts no score column to project.
 	outputColumns = stripScorePseudoColumns(outputColumns)
-	outputColumns = convertSelectFields(outputColumns, false, false)
+	outputColumns = convertSelectFields(outputColumns)
 
 	// Same filter for every dataset table; kb_id is implied by the table name.
 	filterStr := buildRegexpFilter(req.Filter, req.Pattern)
@@ -1892,12 +1773,6 @@ func (e *Engine) GetChunk(ctx context.Context, tableName, chunkID string, datase
 	for _, tblName := range tableNames {
 		table, err := db.GetTable(tblName)
 		if err != nil {
-			if isMemoryIndexName(tableName) {
-				var infinityErr *infinity.InfinityException
-				if !errors.As(err, &infinityErr) || infinity.ErrorCode(infinityErr.ErrorCode) != infinity.ErrorCodeTableNotExist {
-					return nil, fmt.Errorf("failed to open message table: %w", err)
-				}
-			}
 			continue
 		}
 
@@ -1905,17 +1780,11 @@ func (e *Engine) GetChunk(ctx context.Context, tableName, chunkID string, datase
 		filter := fmt.Sprintf("id = '%s'", chunkID)
 		result, err := table.Output([]string{"*"}).Filter(filter).ToResult()
 		if err != nil {
-			if isMemoryIndexName(tableName) {
-				return nil, fmt.Errorf("failed to read message: %w", err)
-			}
 			continue
 		}
 
 		qr, ok := result.(*infinity.QueryResult)
 		if !ok {
-			if isMemoryIndexName(tableName) {
-				return nil, fmt.Errorf("unexpected message query result %T", result)
-			}
 			continue
 		}
 
@@ -1960,13 +1829,6 @@ func (e *Engine) GetChunk(ctx context.Context, tableName, chunkID string, datase
 	common.Debug("infinity get chunk", zap.String("chunkID", chunkID), zap.Any("tables", tableNames))
 	decodeJSONFields(chunk)
 	decodeVarcharJSONFields(chunk)
-
-	// Memory rows come back under the message mapping's storage columns, which
-	// the chunk field mappings below would mangle.
-	if isMemoryIndexName(tableName) {
-		normalizeMemoryMessageRows([]map[string]interface{}{chunk})
-		return chunk, nil
-	}
 
 	// Apply field mappings (same as in GetFields)
 	// docnm -> docnm_kwd, title_tks, title_sm_tks
@@ -2127,13 +1989,6 @@ func applyFieldMappings(chunks []map[string]interface{}) {
 			chunk["authors_sm_tks"] = val
 		}
 
-		if val, ok := chunk["message_type_kwd"]; ok {
-			chunk["message_type"] = val
-		}
-		if val, ok := chunk["status_int"]; ok {
-			chunk["status"] = memoryMessageStatusBool(val)
-		}
-
 		// position_int: convert from hex string to array format (grouped by 5)
 		if val, ok := chunk["position_int"].(string); ok {
 			chunk["position_int"] = utility.ConvertHexToPositionIntArray(val)
@@ -2176,109 +2031,6 @@ func applyFieldMappings(chunks []map[string]interface{}) {
 			delete(chunk, "ROW_ID")
 		}
 	}
-}
-
-func memoryMessageStatusBool(value interface{}) bool {
-	switch v := value.(type) {
-	case bool:
-		return v
-	// int32 is what the thrift path returns for the mapping's integer columns;
-	// without it a stored status_int=1 fell through to the default and every
-	// message rendered as disabled.
-	case int:
-		return v != 0
-	case int8:
-		return v != 0
-	case int16:
-		return v != 0
-	case int32:
-		return v != 0
-	case int64:
-		return v != 0
-	case uint:
-		return v != 0
-	case uint8:
-		return v != 0
-	case uint16:
-		return v != 0
-	case uint32:
-		return v != 0
-	case uint64:
-		return v != 0
-	case float32:
-		return v != 0
-	case float64:
-		return v != 0
-	case json.Number:
-		n, err := v.Int64()
-		return err == nil && n != 0
-	case string:
-		return v != "" && v != "0" && !strings.EqualFold(v, "false")
-	default:
-		return false
-	}
-}
-
-// memoryMessageStatusInt renders a logical status as the mapping's status_int.
-func memoryMessageStatusInt(value interface{}) int {
-	if memoryMessageStatusBool(value) {
-		return 1
-	}
-	return 0
-}
-
-// mapMemoryMessageStorageFields renames the logical message fields onto the
-// message mapping's storage columns.
-func mapMemoryMessageStorageFields(row map[string]interface{}) {
-	if val, ok := row["message_type"]; ok {
-		row["message_type_kwd"] = val
-		delete(row, "message_type")
-	}
-	if val, ok := row["status"]; ok {
-		row["status_int"] = memoryMessageStatusInt(val)
-		delete(row, "status")
-	}
-}
-
-// normalizeMemoryMessageRows renames the message mapping's storage columns back
-// to the logical fields the memory service reads.
-func normalizeMemoryMessageRows(rows []map[string]interface{}) {
-	for _, row := range rows {
-		for field, value := range row {
-			if vectorColumnPattern.MatchString(field) {
-				row["content_embed"] = value
-				delete(row, field)
-			}
-		}
-		if val, ok := row["message_type_kwd"]; ok {
-			row["message_type"] = val
-			delete(row, "message_type_kwd")
-		}
-		if val, ok := row["status_int"]; ok {
-			row["status"] = memoryMessageStatusBool(val)
-			delete(row, "status_int")
-		}
-	}
-}
-
-// shapeMemoryMessageRow prepares one raw memory message for insert. The rename
-// onto the message mapping's storage columns (message_type -> message_type_kwd,
-// status -> status_int) is transformChunkFields'; this drops the chunk-only
-// doc_id/kb_id keys and the unset (nil) fields, so the column DEFAULT applies.
-// A NULL cell makes the comparison NULL, which drops the row from
-// `must_not exists forget_at` and reads back as a truthy "null" (showing the
-// message as disabled). Infinity 0.7.4 has no IS NULL / isnull() / coalesce()
-// to rescue it (3069/3030).
-func shapeMemoryMessageRow(chunk map[string]interface{}, embeddingCols [][2]interface{}) map[string]interface{} {
-	row := transformChunkFields(chunk, embeddingCols)
-	delete(row, "doc_id")
-	delete(row, "kb_id")
-	for key, value := range row {
-		if value == nil {
-			delete(row, key)
-		}
-	}
-	return row
 }
 
 // GetFields extracts the requested fields from Infinity search results
@@ -2830,14 +2582,12 @@ func (e *Engine) GetScores(knnResult map[string]interface{}) map[string]float64 
 }
 
 // convertSelectFields converts field names to Infinity format
-// isSkillIndex indicates if this is a skill index (uses skill_id instead of id)
-// isMemoryIndex maps the logical "status" onto the message mapping's status_int.
 //
 // Does NOT mutate the input slice — callers (e.g. retrieval.go) reuse the same
 // SelectFields list both for Search() and GetFields(); mutating it would
 // replace logical names like "content_with_weight" with their Infinity column
 // names ("content"), breaking GetFields's field-presence checks.
-func convertSelectFields(output []string, isSkillIndex, isMemoryIndex bool) []string {
+func convertSelectFields(output []string) []string {
 	fieldMapping := map[string]string{
 		"docnm_kwd":           "docnm",
 		"title_tks":           "docnm",
@@ -2851,13 +2601,7 @@ func convertSelectFields(output []string, isSkillIndex, isMemoryIndex bool) []st
 		"content_sm_ltks":     "content",
 		"authors_tks":         "authors",
 		"authors_sm_tks":      "authors",
-		"message_type":        "message_type_kwd",
 	}
-	if isMemoryIndex {
-		fieldMapping["status"] = "status_int"
-	}
-
-	skillIndex := isSkillIndex
 
 	// Copy + map without mutating the caller's slice.
 	mapped := make([]string, len(output))
@@ -2884,13 +2628,8 @@ func convertSelectFields(output []string, isSkillIndex, isMemoryIndex bool) []st
 	}
 
 	// Add id and empty count if needed
-	// For skill index, use skill_id instead of id
-	idField := "id"
-	if skillIndex {
-		idField = "skill_id"
-	}
-	if !slices.Contains(result, idField) {
-		result = append([]string{idField}, result...)
+	if !slices.Contains(result, "id") {
+		result = append([]string{"id"}, result...)
 	}
 
 	if needEmptyCount {
@@ -3034,7 +2773,6 @@ func wildcardMatchColumn(pattern, name string) bool {
 
 // convertMatchingField converts field names for matching
 // For regular document indices: maps _tks/_kwd fields to column@index_name format
-// For skill indices: maps raw field names to column@index_name format
 // Infinity requires column@index_name when a column has multiple full-text indexes
 func convertMatchingField(fieldWeightStr string) string {
 	// Split on ^ to get field name
@@ -3057,11 +2795,7 @@ func convertMatchingField(fieldWeightStr string) string {
 		"authors_sm_tks":      "authors@ft_authors_rag_fine",
 		"tag_kwd":             "tag_kwd@ft_tag_kwd_whitespace__",
 		"toc_kwd":             "toc_kwd@ft_toc_kwd_whitespace__",
-		// Skill index fields
-		"name":        "name@ft_name_rag_coarse",
-		"tags":        "tags@ft_tags_rag_coarse",
-		"description": "description@ft_description_rag_coarse",
-		"content":     "content@ft_content_rag_coarse",
+		"content":             "content@ft_content_rag_coarse",
 	}
 
 	if newField, ok := fieldMapping[field]; ok {
@@ -3174,27 +2908,20 @@ func buildGraphTypeFilterCondition(value interface{}) string {
 	return joinBalanced(conditions, " OR ")
 }
 
-// equivalentConditionToStr renders a condition map as an Infinity filter
-// string. memoryIndex marks a memory message index, whose source_id column is
-// an integer rather than a keyword.
+// equivalentConditionToStr renders a condition map as an Infinity filter.
 func equivalentConditionToStr(condition map[string]interface{}, tableColumns map[string]struct {
 	Type    string
 	Default interface{}
-}, memoryIndex ...bool) string {
-	return equivalentConditionToStrRaw(types.CompilationFilter(condition), tableColumns, memoryIndex...)
+}) string {
+	return equivalentConditionToStrRaw(types.CompilationFilter(condition), tableColumns)
 }
 
 func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns map[string]struct {
 	Type    string
 	Default interface{}
-}, memoryIndex ...bool) string {
+}) string {
 	if len(condition) == 0 {
 		return ""
-	}
-
-	memIndex := false
-	if len(memoryIndex) > 0 {
-		memIndex = memoryIndex[0]
 	}
 
 	var cond []string
@@ -3204,7 +2931,7 @@ func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns 
 		if k == "and" || k == "or" {
 			var children []string
 			for _, child := range types.FilterClauses(v) {
-				if expr := equivalentConditionToStrRaw(child, tableColumns, memIndex); expr != "" {
+				if expr := equivalentConditionToStrRaw(child, tableColumns); expr != "" {
 					children = append(children, "("+expr+")")
 				}
 			}
@@ -3221,12 +2948,6 @@ func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns 
 			continue
 		}
 
-		if memIndex && k == "session_id_contains" {
-			if text, ok := v.(string); ok {
-				cond = append(cond, infinity.RegexFilter("session_id", regexp.QuoteMeta(text)))
-			}
-			continue
-		}
 		// A prefix needs an anchored regex: `id IN (...)` only names whole ids.
 		if k == "id_prefix" {
 			var prefixConditions []string
@@ -3247,7 +2968,7 @@ func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns 
 		// Handle must_not specially
 		if k == "must_not" {
 			if m, ok := v.(map[string]interface{}); ok {
-				if expr := equivalentConditionToStrRaw(m, tableColumns, memIndex); expr != "" {
+				if expr := equivalentConditionToStrRaw(m, tableColumns); expr != "" {
 					cond = append(cond, "NOT ("+expr+")")
 				}
 			}
@@ -3255,8 +2976,6 @@ func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns 
 		}
 
 		// Handle exists specially (without table schema, use string comparison).
-		// A NULL cell yields NULL here, so writers store the column default
-		// instead (see shapeMemoryMessageRow).
 		if k == "exists" {
 			cond = append(cond, fmt.Sprintf("%v!=''", v))
 			continue
@@ -3281,11 +3000,6 @@ func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns 
 		// Handle keyword fields (exact match, or full-text for the single-token
 		// values Infinity can tokenize — see keywordFilterCondition)
 		keywordField := fieldKeyword(k)
-		if memIndex && k == "source_id" {
-			// The mapping's source_id is an integer, not a keyword column, so
-			// it cannot use the keyword branch's filter_fulltext().
-			keywordField = false
-		}
 		if keywordField {
 			// For keyword fields, values are always treated as strings. Blank
 			// entries are dropped: Infinity rejects a filter with an empty query
@@ -3325,12 +3039,6 @@ func equivalentConditionToStrRaw(condition map[string]interface{}, tableColumns 
 				cond = append(cond, joinBalanced(inCond, " or "))
 			}
 			continue
-		}
-
-		if k == "message_type" {
-			k = "message_type_kwd"
-		} else if k == "status" {
-			k = "status_int"
 		}
 
 		// Handle list values (mixed types - strings get quotes, numbers don't)
@@ -3975,19 +3683,6 @@ func transformChunkFields(chunk map[string]interface{}, embeddingCols [][2]inter
 			d["questions"] = strings.Join(utility.ConvertToStringSlice(v), "\n")
 		case "tag_kwd":
 			d["tag_kwd"] = strings.Join(utility.ConvertToStringSlice(v), "###")
-		case "message_type":
-			d["message_type_kwd"] = v
-		case "status":
-			switch status := v.(type) {
-			case bool:
-				if status {
-					d["status_int"] = 1
-				} else {
-					d["status_int"] = 0
-				}
-			default:
-				d["status_int"] = v
-			}
 		case "question_tks":
 			if _, exists := chunk["question_kwd"]; !exists {
 				d["questions"] = utility.ConvertToString(v)

@@ -479,15 +479,6 @@ func (v *VllmModel) TranscribeAudioWithSender(ctx context.Context, modelName *st
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", v.Name())
 }
 
-// AudioSpeech convert text to audio
-func (v *VllmModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", v.Name())
-}
-
-func (v *VllmModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", v.Name())
-}
-
 // OCRFile OCR file
 func (v *VllmModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: OCRFile", v.Name())

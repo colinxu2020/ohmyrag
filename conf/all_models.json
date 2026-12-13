@@ -32,15 +32,6 @@
       "max_output": 245000
     },
     {
-      "name": "ACE-Step/acestep-v15-xl-sft",
-      "alias": [
-        "acestep-v15-xl-sft"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "agentica-org/DeepCoder-14B-Preview",
       "alias": [
         "DeepCoder-14B-Preview",
@@ -973,16 +964,6 @@
       "max_output": 128000
     },
     {
-      "name": "audio1.0",
-      "model_types": [
-        "tts"
-      ],
-      "thinking": {
-        "default_value": true,
-        "clear_thinking": true
-      }
-    },
-    {
       "name": "Austism/chronos-hermes-13b-v2",
       "alias": [
         "chronos-hermes-13b-v2"
@@ -1046,12 +1027,6 @@
       },
       "context_length": 200000,
       "max_output": 200000
-    },
-    {
-      "name": "azure_tts",
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "BAAI/bge-reranker-v2-m3",
@@ -1212,8 +1187,7 @@
         "Baichuan-Audio-Base"
       ],
       "model_types": [
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -1225,7 +1199,6 @@
       ],
       "model_types": [
         "asr",
-        "tts",
         "chat"
       ],
       "context_length": 32768,
@@ -1370,8 +1343,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -1385,8 +1357,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -2436,15 +2407,6 @@
       ]
     },
     {
-      "name": "bosonai/HiggsAudioV2.5",
-      "alias": [
-        "HiggsAudioV2.5"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "Bria/blur_background",
       "alias": [
         "blur_background"
@@ -2969,74 +2931,6 @@
       "model_types": [
         "chat"
       ]
-    },
-    {
-      "name": "canopylabs/orpheus-v1-english",
-      "alias": [
-        "orpheus-v1-english"
-      ],
-      "max_completion_tokens": 50000,
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 4000,
-      "max_output": 4000
-    },
-    {
-      "name": "canopylabs/orpheus-3b-0.1-ft",
-      "alias": [
-        "orpheus-3b-0.1-ft",
-        "Orpheus 3B 0.1 FT"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "canopylabs/orpheus-arabic-saudi",
-      "alias": [
-        "orpheus-arabic-saudi"
-      ],
-      "max_completion_tokens": 50000,
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 4000,
-      "max_output": 4000
-    },
-    {
-      "name": "cartesia/sonic",
-      "alias": [
-        "sonic",
-        "Cartesia Sonic"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "cartesia/sonic-2",
-      "alias": [
-        "sonic-2",
-        "Cartesia Sonic 2"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 448,
-      "max_output": 448
-    },
-    {
-      "name": "cartesia/sonic-3",
-      "alias": [
-        "sonic-3",
-        "Cartesia Sonic 3"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 448,
-      "max_output": 448
     },
     {
       "name": "cc-3-5-haiku-20241022",
@@ -4056,18 +3950,6 @@
       ],
       "context_length": 131072,
       "max_output": 131072
-    },
-    {
-      "name": "deepgram/aura-2",
-      "alias": [
-        "aura-2",
-        "Deepgram Aura 2"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 448,
-      "max_output": 448
     },
     {
       "name": "deepgram/nova-3-en",
@@ -6446,12 +6328,6 @@
       "max_output": 32000
     },
     {
-      "name": "doubao_tts_hd",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "dreamina-seedance-2-0-fast-260128",
       "model_types": []
     },
@@ -6709,7 +6585,6 @@
         "speech-lm-v1"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6728,7 +6603,6 @@
         "fish-speech-1"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6738,7 +6612,6 @@
         "fish-speech-1.2"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6748,7 +6621,6 @@
         "fish-speech-1.2-sft"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6758,7 +6630,6 @@
         "fish-speech-1.4"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6768,7 +6639,6 @@
         "fish-speech-1.5"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6778,7 +6648,6 @@
         "s1-mini"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -6788,7 +6657,6 @@
         "s2-pro"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -7219,12 +7087,6 @@
       "max_output": 200000
     },
     {
-      "name": "glm-tts-clone",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "glm-z1-air",
       "model_types": [
         "chat"
@@ -7315,8 +7177,7 @@
         "models/gemini-3.5-live-translate-preview"
       ],
       "model_types": [
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 131072,
       "max_output": 131072
@@ -7407,23 +7268,10 @@
       "model_types": [
         "chat",
         "asr",
-        "tts",
         "vision"
       ],
       "context_length": 131072,
       "max_output": 131072
-    },
-    {
-      "name": "google/gemini-3.1-flash-tts-preview",
-      "alias": [
-        "gemini-3.1-flash-tts-preview",
-        "models/gemini-3.1-flash-tts-preview"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 8192,
-      "max_output": 8192
     },
     {
       "name": "google/gemini-3.1-pro-preview",
@@ -7616,7 +7464,6 @@
       "model_types": [
         "chat",
         "asr",
-        "tts",
         "vision"
       ],
       "context_length": 131072,
@@ -7638,18 +7485,6 @@
       },
       "context_length": 1048576,
       "max_output": 1048576
-    },
-    {
-      "name": "google/gemini-2.5-flash-preview-tts",
-      "alias": [
-        "gemini-2.5-flash-preview-tts",
-        "models/gemini-2.5-flash-preview-tts"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 8192,
-      "max_output": 8192
     },
     {
       "name": "google/gemini-2.5-pro",
@@ -7688,18 +7523,6 @@
       },
       "context_length": 1048576,
       "max_output": 1048576
-    },
-    {
-      "name": "google/gemini-2.5-pro-preview-tts",
-      "alias": [
-        "gemini-2.5-pro-preview-tts",
-        "models/gemini-2.5-pro-preview-tts"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 8192,
-      "max_output": 8192
     },
     {
       "name": "google/gemini-2.0-flash-20250609",
@@ -8917,51 +8740,10 @@
       "max_output": 480
     },
     {
-      "name": "google/lyria-3-clip-preview",
-      "alias": [
-        "models/lyria-3-clip-preview",
-        "lyria-3-clip-preview"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 131072,
-      "max_output": 131072
-    },
-    {
-      "name": "google/lyria-3-pro-preview",
-      "alias": [
-        "models/lyria-3-pro-preview",
-        "lyria-3-pro-preview"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 131072,
-      "max_output": 131072
-    },
-    {
-      "name": "google/lyria-realtime-exp",
-      "alias": [
-        "models/lyria-realtime-exp",
-        "lyria-realtime-exp"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "google/magenta-realtime",
       "alias": [],
       "model_types": [
         "chat"
-      ]
-    },
-    {
-      "name": "google/magenta-realtime-2",
-      "alias": [],
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -10517,8 +10299,7 @@
       "name": "gpt-4o-audio-preview",
       "model_types": [
         "chat",
-        "vision",
-        "tts"
+        "vision"
       ],
       "context_length": 128000,
       "max_output": 128000
@@ -10536,8 +10317,7 @@
       "name": "gpt-4o-audio-preview-2024-12-17",
       "model_types": [
         "chat",
-        "vision",
-        "tts"
+        "vision"
       ],
       "context_length": 128000,
       "max_output": 128000
@@ -10581,18 +10361,6 @@
       "max_output": 128000
     },
     {
-      "name": "gpt-4o-mini-audio-preview",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "gpt-4o-mini-audio-preview-2024-12-17",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "gpt-4o-mini-realtime-preview",
       "model_types": [
         "chat"
@@ -10612,30 +10380,6 @@
       ],
       "context_length": 16000,
       "max_output": 16000
-    },
-    {
-      "name": "gpt-4o-mini-tts",
-      "model_types": [
-        "tts",
-        "chat"
-      ],
-      "alias": []
-    },
-    {
-      "name": "gpt-4o-mini-tts-1",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "gpt-4o-mini-tts-2025-12-15",
-      "model_types": [
-        "tts",
-        "chat"
-      ],
-      "alias": [
-        "openai/gpt-4o-mini-tts-2025-12-15"
-      ]
     },
     {
       "name": "gpt-4o-plus",
@@ -11551,16 +11295,6 @@
       ]
     },
     {
-      "name": "hexgrad/Kokoro-82M",
-      "alias": [
-        "Kokoro-82M",
-        "Kokoro 82M"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "HiDream-ai/HiDream-I1-Dev",
       "alias": [
         "HiDream-I1-Dev"
@@ -12038,51 +11772,6 @@
       "context_length": 512,
       "max_output": 512,
       "max_batch_size": 2048
-    },
-    {
-      "name": "inworld-ai/inworld-tts-1.5-max",
-      "alias": [
-        "inworld-tts-1.5-max"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "inworld-ai/inworld-tts-1.5-mini",
-      "alias": [
-        "inworld-tts-1.5-mini"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "inworld-ai/realtime-tts-1.5-max",
-      "alias": [
-        "realtime-tts-1.5-max"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "inworld-ai/realtime-tts-1.5-mini",
-      "alias": [
-        "realtime-tts-1.5-mini"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "inworld-ai/realtime-tts-2",
-      "alias": [
-        "realtime-tts-2"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "jina-deepsearch-v1",
@@ -14500,12 +14189,6 @@
       ]
     },
     {
-      "name": "kling-audio",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "kling-avatar-image2video",
       "model_types": [
         "vision"
@@ -14514,12 +14197,6 @@
     {
       "name": "kling-custom-elements",
       "model_types": []
-    },
-    {
-      "name": "kling-custom-voices",
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "kling-effects",
@@ -14700,16 +14377,6 @@
       "model_types": []
     },
     {
-      "name": "kuaishou/kling_audio_text_to_audio",
-      "alias": [
-        "kling_audio_text_to_audio",
-        "kling-audio-text-to-audio"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "kuaishou/kling_audio_video_to_audio",
       "alias": [
         "kling_audio_video_to_audio",
@@ -14788,16 +14455,6 @@
       ],
       "model_types": [
         "vision"
-      ]
-    },
-    {
-      "name": "kuaishou/kling_tts",
-      "alias": [
-        "kling_tts",
-        "kling-tts"
-      ],
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -15174,24 +14831,6 @@
       ]
     },
     {
-      "name": "meituan-longcat/longcat-audiodit-1b",
-      "alias": [
-        "LongCat-AudioDiT-1B"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "meituan-longcat/longcat-audiodit-3.5b",
-      "alias": [
-        "LongCat-AudioDiT-3.5B"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "meituan-longcat/longcat-flash-chat",
       "alias": [
         "LongCat-Flash-Chat"
@@ -15244,8 +14883,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 131072,
       "max_output": 131072
@@ -15258,8 +14896,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 131072,
       "max_output": 131072
@@ -15413,8 +15050,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ]
     },
     {
@@ -17240,18 +16876,6 @@
       "max_output": 131072
     },
     {
-      "name": "MiniMax-Voice-Clone",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "MiniMax-Voice-Design",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "MiniMaxAI/MiniMax-M2.5-FP4",
       "alias": [
         "MiniMax-M2.5-FP4",
@@ -18404,8 +18028,7 @@
         "kimi-audio-7b"
       ],
       "model_types": [
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 0,
       "max_output": 0
@@ -18416,8 +18039,7 @@
         "kimi-audio-7b-instruct"
       ],
       "model_types": [
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 0,
       "max_output": 0
@@ -20207,8 +19829,7 @@
         "personaplex-7b-v1"
       ],
       "model_types": [
-        "asr",
-        "tts"
+        "asr"
       ]
     },
     {
@@ -22305,8 +21926,7 @@
         "RE-USE"
       ],
       "model_types": [
-        "asr",
-        "tts"
+        "asr"
       ]
     },
     {
@@ -23269,15 +22889,6 @@
       "max_output": 1047576
     },
     {
-      "name": "openai/gpt-4o-mini-tts-2025-03-20",
-      "alias": [
-        "gpt-4o-mini-tts-2025-03-20"
-      ],
-      "model_types": [
-        "chat"
-      ]
-    },
-    {
       "name": "openai/gpt-4o-mini-search-preview-2025-03-11",
       "alias": [
         "gpt-4o-mini-search-preview-2025-03-11"
@@ -23301,7 +22912,6 @@
         "gpt-4o-mini-audio"
       ],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -23410,7 +23020,6 @@
       "name": "openai/gpt-4o-mini-audio-preview",
       "alias": [],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -23418,7 +23027,6 @@
       "name": "openai/gpt-4o-mini-realtime-preview",
       "alias": [],
       "model_types": [
-        "tts",
         "asr"
       ]
     },
@@ -23432,13 +23040,6 @@
       ],
       "context_length": 128000,
       "max_output": 128000
-    },
-    {
-      "name": "openai/gpt-4o-mini-tts",
-      "alias": [],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "openai/gpt-4o-search-preview",
@@ -23802,16 +23403,6 @@
       "max_output": 128000
     },
     {
-      "name": "openai/gpt-audio-1.5",
-      "alias": [
-        "gpt-audio-1.5",
-        "gpt-audio-1-5"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "openai/gpt-audio-mini",
       "alias": [
         "gpt-audio-mini"
@@ -24002,15 +23593,6 @@
       "max_output": 131072
     },
     {
-      "name": "openai/gpt-realtime-1.5",
-      "alias": [
-        "gpt-realtime-1-5"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "openai/imagegpt-large",
       "alias": [
         "imagegpt-large"
@@ -24035,24 +23617,6 @@
       ],
       "model_types": [
         "vision"
-      ]
-    },
-    {
-      "name": "openai/jukebox-1b-lyrics",
-      "alias": [
-        "jukebox-1b-lyrics"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "openai/jukebox-5b-lyrics",
-      "alias": [
-        "jukebox-5b-lyrics"
-      ],
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -24299,43 +23863,6 @@
       "max_dimension": 1536,
       "dimensions": [],
       "max_batch_size": 2048
-    },
-    {
-      "name": "openai/tts",
-      "alias": [
-        "tts"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "openai/tts-1",
-      "alias": [],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "openai/tts-1-1106",
-      "alias": [],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "openai/tts-1-hd",
-      "alias": [],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "openai/tts-1-hd-1106",
-      "alias": [],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "openai/whisper-1",
@@ -25241,12 +24768,6 @@
       "model_types": []
     },
     {
-      "name": "pixverse-lipsync",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "pixverse-mask-selection",
       "model_types": [
         "vision"
@@ -25275,12 +24796,6 @@
       "model_types": []
     },
     {
-      "name": "pixverse-sound-effect",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "pixverse-swap",
       "model_types": [
         "vision"
@@ -25295,12 +24810,6 @@
     {
       "name": "pixverse-video",
       "model_types": []
-    },
-    {
-      "name": "playai-tts",
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "poolside/laguna-m.1:free",
@@ -25664,24 +25173,6 @@
       "context_length": 32768,
       "max_output": 32768,
       "max_batch_size": 2048
-    },
-    {
-      "name": "Qwen/Qwen3-TTS",
-      "alias": [
-        "Qwen3-TTS"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "Qwen/Qwen3-TTS-VoiceDesign",
-      "alias": [
-        "Qwen3-TTS-VoiceDesign"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "Qwen/Qwen2.5-72B-Instruct-128K",
@@ -26537,24 +26028,6 @@
       ]
     },
     {
-      "name": "qwen/qwen3-tts-instruct-flash-2026-01-26",
-      "alias": [
-        "qwen3-tts-instruct-flash-2026-01-26"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-vd-2026-01-26",
-      "alias": [
-        "qwen3-tts-vd-2026-01-26"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "qwen/qwen3-max-2026-01-23",
       "alias": [
         "qwen3-max-2026-01-23"
@@ -26586,24 +26059,6 @@
       "max_output": 262144
     },
     {
-      "name": "qwen/qwen3-tts-instruct-flash-realtime-2026-01-22",
-      "alias": [
-        "qwen3-tts-instruct-flash-realtime-2026-01-22"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-vc-2026-01-22",
-      "alias": [
-        "qwen3-tts-vc-2026-01-22"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "qwen/qwen3-vl-flash-2026-01-22",
       "alias": [
         "qwen3-vl-flash-2026-01-22"
@@ -26632,24 +26087,6 @@
       }
     },
     {
-      "name": "qwen/qwen3-tts-vc-realtime-2026-01-15",
-      "alias": [
-        "qwen3-tts-vc-realtime-2026-01-15"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-vd-realtime-2026-01-15",
-      "alias": [
-        "qwen3-tts-vd-realtime-2026-01-15"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "qwen/qwen3-vl-plus-2025-12-19",
       "alias": [
         "qwen3-vl-plus-2025-12-19"
@@ -26662,15 +26099,6 @@
         "default_value": true,
         "clear_thinking": true
       }
-    },
-    {
-      "name": "qwen/qwen3-tts-vd-realtime-2025-12-16",
-      "alias": [
-        "qwen3-tts-vd-realtime-2025-12-16"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "qwen/qwen3-livetranslate-flash-2025-12-01",
@@ -26701,33 +26129,6 @@
         "chat",
         "vision",
         "asr"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-flash-2025-11-27",
-      "alias": [
-        "qwen3-tts-flash-2025-11-27"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-flash-realtime-2025-11-27",
-      "alias": [
-        "qwen3-tts-flash-realtime-2025-11-27"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-vc-realtime-2025-11-27",
-      "alias": [
-        "qwen3-tts-vc-realtime-2025-11-27"
-      ],
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -26823,24 +26224,6 @@
       ],
       "model_types": [
         "asr"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-flash-2025-09-18",
-      "alias": [
-        "qwen3-tts-flash-2025-09-18"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-flash-realtime-2025-09-18",
-      "alias": [
-        "qwen3-tts-flash-realtime-2025-09-18"
-      ],
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -28354,8 +27737,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "max_completion_tokens": 16384,
       "context_length": 65536,
@@ -28447,108 +27829,6 @@
       "tokenizer": "qwen-bpe",
       "context_length": 32768,
       "max_output": 32768
-    },
-    {
-      "name": "qwen/qwen3-tts-12hz-0.6b-base",
-      "alias": [
-        "qwen3-tts-12hz-0.6b-base"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 65536,
-      "max_output": 65536
-    },
-    {
-      "name": "qwen/qwen3-tts-12hz-0.6b-customvoice",
-      "alias": [
-        "qwen3-tts-12hz-0.6b-customvoice"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 65536,
-      "max_output": 65536
-    },
-    {
-      "name": "qwen/qwen3-tts-12hz-1.7b-base",
-      "alias": [
-        "qwen3-tts-12hz-1.7b-base"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 65536,
-      "max_output": 65536
-    },
-    {
-      "name": "qwen/qwen3-tts-12hz-1.7b-customvoice",
-      "alias": [
-        "qwen3-tts-12hz-1.7b-customvoice"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 65536,
-      "max_output": 65536
-    },
-    {
-      "name": "qwen/qwen3-tts-12hz-1.7b-voicedesign",
-      "alias": [
-        "qwen3-tts-12hz-1.7b-voicedesign"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 65536,
-      "max_output": 65536
-    },
-    {
-      "name": "qwen/qwen3-tts-flash",
-      "alias": [
-        "qwen3-tts-flash"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-flash-realtime",
-      "alias": [
-        "qwen3-tts-flash-realtime"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-instruct-flash",
-      "alias": [
-        "qwen3-tts-instruct-flash"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-instruct-flash-realtime",
-      "alias": [
-        "qwen3-tts-instruct-flash-realtime"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen3-tts-tokenizer-12hz",
-      "alias": [
-        "qwen3-tts-tokenizer-12hz"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 8000,
-      "max_output": 8000
     },
     {
       "name": "qwen/qwen3-vl-235b-a22b",
@@ -30347,8 +29627,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -30361,8 +29640,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -30375,8 +29653,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -30389,8 +29666,7 @@
       "model_types": [
         "chat",
         "vision",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 32768,
       "max_output": 32768
@@ -31777,15 +31053,6 @@
       ]
     },
     {
-      "name": "qwen/qwen-tts-realtime-2025-07-15",
-      "alias": [
-        "qwen-tts-realtime-2025-07-15"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "qwen/qwen-turbo-2025-07-15",
       "alias": [
         "qwen-turbo-2025-07-15",
@@ -31814,15 +31081,6 @@
       "model_types": [
         "chat",
         "vision"
-      ]
-    },
-    {
-      "name": "qwen/qwen-tts-2025-05-22",
-      "alias": [
-        "qwen-tts-2025-05-22"
-      ],
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -31894,15 +31152,6 @@
         "default_value": true,
         "clear_thinking": true
       }
-    },
-    {
-      "name": "qwen/qwen-tts-2025-04-10",
-      "alias": [
-        "qwen-tts-2025-04-10"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "qwen/qwen-vl-max-2025-04-08",
@@ -32832,26 +32081,6 @@
       ]
     },
     {
-      "name": "qwen/qwen-tts",
-      "alias": [
-        "qwen-tts",
-        "qwen-tts-latest"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "qwen/qwen-tts-realtime",
-      "alias": [
-        "qwen-tts-realtime",
-        "qwen-tts-realtime-latest"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "qwen/qwen-turbo",
       "alias": [
         "qwen-turbo",
@@ -33405,99 +32634,6 @@
       ]
     },
     {
-      "name": "ResembleAI/chatterbox",
-      "alias": [
-        "chatterbox"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "ResembleAI/chatterbox-multilingual",
-      "alias": [
-        "chatterbox-multilingual"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "ResembleAI/chatterbox-turbo",
-      "alias": [
-        "chatterbox-turbo"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "rime-labs/rime-arcana-v3",
-      "alias": [
-        "rime-arcana-v3",
-        "Rime Labs Arcana v3"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "rime-labs/rime-arcana-v3-turbo",
-      "alias": [
-        "rime-arcana-v3-turbo",
-        "Rime Labs Arcana v3 Turbo"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 448,
-      "max_output": 448
-    },
-    {
-      "name": "rime-labs/rime-mist-v3",
-      "alias": [
-        "rime-mist-v3",
-        "Rime Labs Mist v3"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 448,
-      "max_output": 448
-    },
-    {
-      "name": "rime-labs/rime-mist-v3-omni",
-      "alias": [
-        "rime-mist-v3-omni",
-        "Rime Labs Mist v3 Omni"
-      ],
-      "model_types": [
-        "tts"
-      ],
-      "context_length": 448,
-      "max_output": 448
-    },
-    {
-      "name": "rime-labs/rime-arcana-v2",
-      "alias": [
-        "rime-arcana-v2",
-        "Rime Labs Arcana v2"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "rime-labs/rime-mist-v2",
-      "alias": [
-        "rime-mist-v2",
-        "Rime Labs Mist v2"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "run-diffusion/Juggernaut-Flux",
       "alias": [
         "Juggernaut-Flux"
@@ -34048,15 +33184,6 @@
       "context_length": 77,
       "max_output": 77,
       "max_batch_size": 1
-    },
-    {
-      "name": "sesame/csm-1b",
-      "alias": [
-        "csm-1b"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "sf/zai-org/GLM-4.5-Air",
@@ -34740,15 +33867,13 @@
     {
       "name": "speech-02-hd",
       "model_types": [
-        "chat",
-        "tts"
+        "chat"
       ]
     },
     {
       "name": "speech-02-turbo",
       "model_types": [
-        "chat",
-        "tts"
+        "chat"
       ]
     },
     {
@@ -34766,15 +33891,13 @@
     {
       "name": "speech-2.6-hd",
       "model_types": [
-        "chat",
-        "tts"
+        "chat"
       ]
     },
     {
       "name": "speech-2.6-turbo",
       "model_types": [
-        "chat",
-        "tts"
+        "chat"
       ],
       "alias": [
         "minimax/speech-2.6-turbo",
@@ -34786,15 +33909,13 @@
     {
       "name": "speech-2.8-hd",
       "model_types": [
-        "chat",
-        "tts"
+        "chat"
       ]
     },
     {
       "name": "speech-2.8-turbo",
       "model_types": [
-        "chat",
-        "tts"
+        "chat"
       ],
       "alias": [
         "minimax/speech-2.8-turbo",
@@ -35018,21 +34139,9 @@
       "max_output": 100000
     },
     {
-      "name": "step-tts-2",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "stepaudio-2.5-asr",
       "model_types": [
         "asr"
-      ]
-    },
-    {
-      "name": "stepaudio-2.5-tts",
-      "model_types": [
-        "tts"
       ]
     },
     {
@@ -35351,15 +34460,6 @@
       "max_output": 0
     },
     {
-      "name": "stepfun-ai/step-audio-tts-3b",
-      "alias": [
-        "step-audio-tts-3b"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "stepfun-ai/step3",
       "alias": [
         "step3"
@@ -35497,15 +34597,6 @@
       "model_types": []
     },
     {
-      "name": "suno_music_open",
-      "alias": [
-        "suno-music-open"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "suno_persona_open",
       "alias": [
         "suno-persona-open"
@@ -35518,15 +34609,6 @@
         "suno-upload-open"
       ],
       "model_types": []
-    },
-    {
-      "name": "suno_uploads",
-      "alias": [
-        "suno-uploads"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "suno_upsample-tags",
@@ -35613,8 +34695,7 @@
       ],
       "model_types": [
         "chat",
-        "asr",
-        "tts"
+        "asr"
       ],
       "context_length": 262144,
       "max_output": 262144
@@ -36238,15 +35319,6 @@
       "model_types": []
     },
     {
-      "name": "tencent/HunyuanVideo-Foley",
-      "alias": [
-        "HunyuanVideo-Foley"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "tencent/HunyuanVideo-I2V",
       "alias": [
         "HunyuanVideo-I2V"
@@ -36787,15 +35859,6 @@
       "max_output": 262144
     },
     {
-      "name": "tencent/SongGeneration",
-      "alias": [
-        "SongGeneration"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "tencent/SongPrep-7B",
       "alias": [
         "SongPrep-7B"
@@ -37221,44 +36284,6 @@
       ]
     },
     {
-      "name": "tts-1",
-      "model_types": [
-        "tts",
-        "chat"
-      ],
-      "alias": []
-    },
-    {
-      "name": "tts-1-1106",
-      "model_types": [
-        "tts",
-        "chat"
-      ],
-      "alias": []
-    },
-    {
-      "name": "tts-1-hd",
-      "model_types": [
-        "tts",
-        "chat"
-      ],
-      "alias": []
-    },
-    {
-      "name": "tts-1-hd-1106",
-      "model_types": [
-        "tts",
-        "chat"
-      ],
-      "alias": []
-    },
-    {
-      "name": "tts-hd-1",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "u1",
       "model_types": [
         "chat"
@@ -37405,12 +36430,6 @@
         "Vidu Q3 Turbo"
       ],
       "model_types": []
-    },
-    {
-      "name": "vidu-tts",
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "vidu2.0",
@@ -38356,16 +37375,6 @@
       "max_output": 1048576
     },
     {
-      "name": "xiaomi/mimo-v2.5-tts",
-      "alias": [
-        "mimo-v2.5-tts",
-        "XiaomiMiMo/MiMo-V2.5-tts"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "xiaomi/mimo-v2-flash",
       "alias": [],
       "model_types": [
@@ -38377,33 +37386,6 @@
       },
       "context_length": 262144,
       "max_output": 262144
-    },
-    {
-      "name": "xiaomi/mimo-v2-tts",
-      "alias": [
-        "mimo-v2-tts"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "XiaomiMiMo/MiMo-V2.5-tts-voiceclone",
-      "alias": [
-        "MiMo-V2.5-tts-voiceclone"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "XiaomiMiMo/MiMo-V2.5-tts-voicedesign",
-      "alias": [
-        "MiMo-V2.5-tts-voicedesign"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "xiaomimimo/mimo-v2-flash",
@@ -39948,15 +38930,6 @@
       "max_output": 512
     },
     {
-      "name": "zai-org/GLM-TTS",
-      "alias": [
-        "GLM-TTS"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "zai-org/GLM-Z1-32B-0414",
       "alias": [
         "GLM-Z1-32B-0414"
@@ -40422,24 +39395,6 @@
       "max_batch_size": 512
     },
     {
-      "name": "Zyphra/Zonos-v0.1-hybrid",
-      "alias": [
-        "Zonos-v0.1-hybrid"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "Zyphra/Zonos-v0.1-transformer",
-      "alias": [
-        "Zonos-v0.1-transformer"
-      ],
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
       "name": "zzkj",
       "alias": [
         "WiseDiag-Z1"
@@ -40658,15 +39613,6 @@
       ],
       "context_length": 131072,
       "max_output": 131072
-    },
-    {
-      "name": "qwen/qwen3-s2s-flash-realtime-2025-09-22",
-      "alias": [
-        "qwen3-s2s-flash-realtime-2025-09-22"
-      ],
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "qwen/qwen-max-1201",

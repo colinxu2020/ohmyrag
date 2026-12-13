@@ -88,79 +88,6 @@ func TestNormalizeChunkKeepsZeroAndFalsyValues(t *testing.T) {
 	}
 }
 
-// TestNormalizeMemoryAliasesAndDefaults checks memory field aliasing and
-// default filling.
-func TestNormalizeMemoryAliasesAndDefaults(t *testing.T) {
-	got, err := normalizeMemory(map[string]interface{}{
-		"id": "memory-1_1", "message_id": "1",
-		"message_type": "raw", "status": false,
-		"content":       "hello world",
-		"content_embed": []interface{}{0.25, 0.5},
-	}, "memory-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got["message_type_kwd"] != "raw" {
-		t.Fatalf("message_type must map to message_type_kwd: %#v", got)
-	}
-	if got["status_int"] != 0 {
-		t.Fatalf("status bool must encode as status_int 0/1, got %#v", got["status_int"])
-	}
-	if got["content_ltks"] != "hello world" {
-		t.Fatalf("content must map to content_ltks: %#v", got)
-	}
-	if got["q_2_vec"] != "[0.25,0.5]" {
-		t.Fatalf("content_embed must land in the dimension column: %#v", got["q_2_vec"])
-	}
-	if got["tokenized_content_ltks"] == "" {
-		t.Fatal("tokenized_content_ltks companion must be derived from content")
-	}
-	if got["memory_id"] != "memory-1" {
-		t.Fatalf("memory_id must default to the dataset id, got %#v", got["memory_id"])
-	}
-	if got["zone_id"] != 0 {
-		t.Fatalf("zone_id must default to 0, got %#v", got["zone_id"])
-	}
-	if _, present := got["forget_at_flt"]; present {
-		t.Fatal("memory tables carry no forget_at_flt column")
-	}
-}
-
-// TestNormalizeMemoryStatusDefaultsToOne checks the memory status default.
-func TestNormalizeMemoryStatusDefaultsToOne(t *testing.T) {
-	got, err := normalizeMemory(map[string]interface{}{"id": "m1", "memory_id": "m"}, "m")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got["status_int"] != 1 {
-		t.Fatalf("status must default to 1 (valid), got %#v", got["status_int"])
-	}
-}
-
-// TestNormalizeSkillDerivesTokenFields checks that skill normalization
-// derives the tokenized companion fields.
-func TestNormalizeSkillDerivesTokenFields(t *testing.T) {
-	got, err := normalizeSkill(map[string]interface{}{
-		"skill_id": "s-1", "name": "pdf reader", "content": "opens files",
-		"q_2_vec": []interface{}{1, 0},
-	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got["skill_id"] != "s-1" {
-		t.Fatalf("skill_id must be kept, got %#v", got["skill_id"])
-	}
-	if got["name_tks"] == "" || got["content_tks"] == "" {
-		t.Fatalf("token companion fields must be derived: %#v", got)
-	}
-	if _, present := got["tags_tks"]; !present {
-		t.Fatalf("absent tags must still carry an (empty) token field: %#v", got)
-	}
-	if got["q_2_vec"] != "[1,0]" {
-		t.Fatalf("skill vector encoding changed: %#v", got["q_2_vec"])
-	}
-}
-
 // TestEncodeUpdateValueRoutesByKind checks UPDATE value encoding per row
 // kind and column.
 func TestEncodeUpdateValueRoutesByKind(t *testing.T) {
@@ -168,17 +95,9 @@ func TestEncodeUpdateValueRoutesByKind(t *testing.T) {
 	if err != nil || vector != "[0.5,-0.5]" {
 		t.Fatalf("vector update must encode text, got %#v err %v", vector, err)
 	}
-	status, err := encodeUpdateValue("memory", "status_int", true)
-	if err != nil || status != 1 {
-		t.Fatalf("memory status update must encode bool as 1, got %#v err %v", status, err)
-	}
 	joined, err := encodeUpdateValue("chunk", "important_kwd", []interface{}{"a", "b"})
 	if err != nil || joined != "a###b" {
 		t.Fatalf("chunk update must keep ### joining, got %#v err %v", joined, err)
-	}
-	raw, err := encodeUpdateValue("memory", "content_ltks", "raw text")
-	if err != nil || raw != "raw text" {
-		t.Fatalf("memory text update must pass through, got %#v err %v", raw, err)
 	}
 }
 

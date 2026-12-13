@@ -389,15 +389,6 @@ func (b *BaiduModel) TranscribeAudioWithSender(ctx context.Context, modelName *s
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", b.Name())
 }
 
-// AudioSpeech convert text to audio
-func (b *BaiduModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", b.Name())
-}
-
-func (b *BaiduModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", b.Name())
-}
-
 // OCRFile OCR file
 type qianfanOCRResponse struct {
 	Id     string `json:"id"`

@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
@@ -282,113 +281,6 @@ func (s *ModelCallService) TranscribeAudioStream(ctx context.Context, modelRef s
 	return common.CodeSuccess, nil
 }
 
-func (s *ModelCallService) AudioSpeech(ctx context.Context, modelRef string, audioContent *string, config *modelModule.TTSConfig) (*modelModule.TTSResponse, common.ErrorCode, error) {
-	tenantID, code, err := s.tenantIDForRequest(ctx)
-	if err != nil {
-		return nil, code, err
-	}
-	if config == nil {
-		config = &modelModule.TTSConfig{}
-	}
-	var (
-		response *modelModule.TTSResponse
-		callCode = common.CodeNotFound
-	)
-	err = dao.InvokeWithGroupFailover(ctx, dao.DB, tenantID, entity.ModelTypeTTS, modelRef,
-		func(ctx context.Context) (*modelModule.TTSModel, error) {
-			return s.resolveTTSModel(ctx, tenantID, modelRef)
-		}, nil,
-		func(ctx context.Context, ttsModel *modelModule.TTSModel) error {
-			callCode = common.CodeServerError
-			resp, invErr := ttsModel.Speech(ctx, audioContent, config, nil)
-			if invErr != nil {
-				return invErr
-			}
-			if resp == nil {
-				return errors.New("empty audio speech response")
-			}
-			response = resp
-			callCode = common.CodeSuccess
-			return nil
-		},
-		func(m *modelModule.TTSModel) string { return m.ModelID },
-		AuxChatFailoverCanRetry)
-	if err != nil {
-		return nil, callCode, err
-	}
-	return response, common.CodeSuccess, nil
-}
-
-func (s *ModelCallService) AudioSpeechForTenant(ctx context.Context, modelRef, tenantID string, audioContent *string, config *modelModule.TTSConfig) (*modelModule.TTSResponse, common.ErrorCode, error) {
-	if s == nil || s.modelFactory == nil {
-		return nil, common.CodeServerError, errors.New("model call service is not initialized")
-	}
-	if config == nil {
-		config = &modelModule.TTSConfig{}
-	}
-	var (
-		response *modelModule.TTSResponse
-		callCode = common.CodeNotFound
-	)
-	err := dao.InvokeWithGroupFailover(ctx, dao.DB, tenantID, entity.ModelTypeTTS, modelRef,
-		func(ctx context.Context) (*modelModule.TTSModel, error) {
-			return s.resolveTTSModel(ctx, tenantID, modelRef)
-		}, nil,
-		func(ctx context.Context, ttsModel *modelModule.TTSModel) error {
-			callCode = common.CodeServerError
-			resp, invErr := ttsModel.Speech(ctx, audioContent, config, nil)
-			if invErr != nil {
-				return invErr
-			}
-			if resp == nil {
-				return errors.New("empty audio speech response")
-			}
-			response = resp
-			callCode = common.CodeSuccess
-			return nil
-		},
-		func(m *modelModule.TTSModel) string { return m.ModelID },
-		AuxChatFailoverCanRetry)
-	if err != nil {
-		return nil, callCode, err
-	}
-	return response, common.CodeSuccess, nil
-}
-
-func (s *ModelCallService) AudioSpeechStream(ctx context.Context, modelRef string, audioContent *string, config *modelModule.TTSConfig, sender func(*string, *string) error) (common.ErrorCode, error) {
-	tenantID, code, err := s.tenantIDForRequest(ctx)
-	if err != nil {
-		return code, err
-	}
-	if config == nil {
-		config = &modelModule.TTSConfig{}
-	}
-	delivered := false
-	wrappedSender := func(status, msg *string) error {
-		delivered = true
-		return sender(status, msg)
-	}
-	callCode := common.CodeNotFound
-	err = dao.InvokeWithGroupFailover(ctx, dao.DB, tenantID, entity.ModelTypeTTS, modelRef,
-		func(ctx context.Context) (*modelModule.TTSModel, error) {
-			return s.resolveTTSModel(ctx, tenantID, modelRef)
-		}, nil,
-		func(ctx context.Context, ttsModel *modelModule.TTSModel) error {
-			callCode = common.CodeServerError
-			if invErr := ttsModel.SpeechWithSender(ctx, audioContent, config, nil, wrappedSender); invErr != nil {
-				return invErr
-			}
-			callCode = common.CodeSuccess
-			return nil
-		},
-		func(m *modelModule.TTSModel) string { return m.ModelID },
-		func(err error) bool { return !delivered && AuxChatFailoverCanRetry(err) })
-	if err != nil {
-		return callCode, err
-	}
-	return common.CodeSuccess, nil
-}
-
 func (s *ModelCallService) OCRFile(ctx context.Context, modelRef string, content []byte, url *string, config *modelModule.OCRConfig) (*modelModule.OCRFileResponse, common.ErrorCode, error) {
 	tenantID, code, err := s.tenantIDForRequest(ctx)
 	if err != nil {
@@ -455,16 +347,6 @@ func (s *ModelCallService) ParseFile(ctx context.Context, modelRef string, conte
 		return nil, common.CodeServerError, errors.New("empty parse file response")
 	}
 	return response, common.CodeSuccess, nil
-}
-
-// resolveTTSModel resolves the requested TTS model, falling back to the
-// tenant default when modelRef is empty.
-func (s *ModelCallService) resolveTTSModel(ctx context.Context, tenantID, modelRef string) (*modelModule.TTSModel, error) {
-	modelCtx := permission.WithTenantID(ctx, tenantID)
-	if strings.TrimSpace(modelRef) == "" {
-		return s.modelFactory.NewDefaultTTSModel(modelCtx)
-	}
-	return s.modelFactory.NewTTSModel(modelCtx, modelRef)
 }
 
 func (s *ModelCallService) tenantIDForRequest(ctx context.Context) (string, common.ErrorCode, error) {

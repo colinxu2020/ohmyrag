@@ -110,12 +110,6 @@ func (m *DeepDocModel) TranscribeAudio(context.Context, *string, *string, *APICo
 func (m *DeepDocModel) TranscribeAudioWithSender(context.Context, *string, *string, *APIConfig, *ASRConfig, *common.ModelUsage, func(*string, *string) error) error {
 	return m.unsupported("TranscribeAudioWithSender")
 }
-func (m *DeepDocModel) AudioSpeech(context.Context, *string, *string, *APIConfig, *TTSConfig, *common.ModelUsage) (*TTSResponse, error) {
-	return nil, m.unsupported("AudioSpeech")
-}
-func (m *DeepDocModel) AudioSpeechWithSender(context.Context, *string, *string, *APIConfig, *TTSConfig, *common.ModelUsage, func(*string, *string) error) error {
-	return m.unsupported("AudioSpeechWithSender")
-}
 func (m *DeepDocModel) OCRFile(context.Context, *string, []byte, *string, *APIConfig, *OCRConfig, *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, m.unsupported("OCRFile")
 }

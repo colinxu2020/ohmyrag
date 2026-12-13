@@ -511,7 +511,6 @@ var providerAPIKeyConfigFields = map[string]struct{}{
 	"auth_mode":                {},
 	"aws_role_arn":             {},
 	"bedrock_region":           {},
-	"fish_audio_refid":         {},
 	"google_project_id":        {},
 	"google_region":            {},
 	"group_id":                 {},
@@ -531,7 +530,6 @@ var safeProviderAPIKeyConfigFields = map[string]struct{}{
 	"api_version":              {},
 	"auth_mode":                {},
 	"bedrock_region":           {},
-	"fish_audio_refid":         {},
 	"google_project_id":        {},
 	"google_region":            {},
 	"group_id":                 {},
@@ -1625,10 +1623,6 @@ func verifyProviderModel(ctx context.Context, driver modelModule.ModelDriver, pr
 				}
 				rerankModel := modelModule.NewRerankModel(driver, &modelName, apiConfig, 0)
 				_, err = rerankModel.Rerank(ctx, rerankRequest, &modelModule.RerankConfig{}, nil)
-			case "tts":
-				content := "hello"
-				ttsModel := modelModule.NewTTSModel(driver, &modelName, apiConfig)
-				_, err = ttsModel.Speech(ctx, &content, nil, nil)
 			case "asr":
 				err = verifyASRModel(ctx, driver, modelName, apiConfig)
 			case "ocr":

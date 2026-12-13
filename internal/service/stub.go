@@ -200,7 +200,7 @@ func queryScopeForAccessUser(ctx context.Context, checker *permission.Checker, q
 	if accessUserID == "" || accessUserID == currentUserID {
 		return checker.QueryScope(ctx, query)
 	}
-	if query.Kind == permission.ResourceKindMemory || query.Kind == permission.ResourceKindCanvas {
+	if query.Kind == permission.ResourceKindCanvas {
 		if currentUserID == "" {
 			return permission.QueryScope{}, permission.ErrUnauthenticated
 		}

@@ -525,7 +525,8 @@ func ParseListModel(modelList ModelList) []ListModelResponse {
 	pm := GetProviderManager()
 	for _, model := range modelList.Models {
 		modelName := strings.TrimSpace(model.ID)
-		if modelName == "" {
+		_, speechSynthesis := modelNameTokens(modelName)["tts"]
+		if modelName == "" || speechSynthesis || strings.Contains(strings.ToLower(modelName), "text-to-speech") {
 			continue
 		}
 		var modelResponse ListModelResponse
@@ -568,32 +569,6 @@ func ParseListModel(modelList ModelList) []ListModelResponse {
 		models = append(models, modelResponse)
 	}
 	return FillMissingModelTypes(models)
-}
-
-const (
-	// streamTTSErrorBodyBytes caps the part of a non-200 streaming-TTS response
-	// that is quoted in the error message, so a large error page cannot inflate
-	// the error string.
-	streamTTSErrorBodyBytes = 1024
-	// streamTTSErrorBodyDrainBytes bounds the follow-up read that lets a short
-	// error page release its connection for reuse.
-	streamTTSErrorBodyDrainBytes = 4 << 10
-)
-
-// readStreamTTSErrorBody captures the head of a failed streaming-TTS response
-// for the error message, then drains a bounded remainder so the transport can
-// reuse the connection. A read failure in either phase is returned with what was
-// captured so far: reading only the head can succeed on a body that is later
-// cut short.
-func readStreamTTSErrorBody(body io.Reader) ([]byte, error) {
-	head, err := io.ReadAll(io.LimitReader(body, streamTTSErrorBodyBytes))
-	if err != nil {
-		return head, err
-	}
-	if _, err := io.Copy(io.Discard, io.LimitReader(body, streamTTSErrorBodyDrainBytes)); err != nil {
-		return head, err
-	}
-	return head, nil
 }
 
 // PostJSONRequest marshals body to JSON, creates a POST request to url

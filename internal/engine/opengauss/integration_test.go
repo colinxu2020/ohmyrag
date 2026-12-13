@@ -102,30 +102,6 @@ func TestOpenGaussStorageRoundTrip(t *testing.T) {
 			t.Fatalf("scoped hybrid recall: %v, %v", res, err)
 		}
 	})
-	t.Run("memory session substring and numeric page order", func(t *testing.T) {
-		ctx := t.Context()
-		prefix := "memory_" + strconv.FormatInt(time.Now().UnixNano(), 10)
-		tables := []string{prefix + "a", prefix + "b"}
-		for i, table := range tables {
-			cleanupTestStore(t, func(ctx context.Context) error { return engine.DropChunkStore(ctx, table, "") })
-			docs := []map[string]any{{"id": "other", "message_id": 999, "session_id": "abc"}}
-			for _, id := range [][]int64{{9, 9007199254740992}, {10, 9007199254740993}}[i] {
-				docs = append(docs, map[string]any{"id": fmt.Sprint(id), "message_id": id, "session_id": "a%_bc", "valid_at": "2026-01-01 00:00:00"})
-			}
-			if _, err := engine.InsertChunks(ctx, docs, table, "mem", ""); err != nil {
-				t.Fatal(err)
-			}
-		}
-		req := &types.SearchRequest{IndexNames: tables, KbIDs: []string{"mem"}, Filter: map[string]any{"session_id_contains": "%_"},
-			OrderBy: new(types.OrderByExpr).Desc("valid_at").Desc("message_id"), Limit: 1}
-		for i, want := range []string{"9007199254740993", "9007199254740992", "10", "9"} {
-			req.Offset = i
-			res, err := engine.Search(ctx, req)
-			if err != nil || res.Total != 4 || len(res.Chunks) != 1 || res.Chunks[0]["id"] != want {
-				t.Fatalf("memory page %d: %v, %v", i, res, err)
-			}
-		}
-	})
 	t.Run("report limits and authorized rows", func(t *testing.T) {
 		ctx := t.Context()
 		rows, err := engine.RunSQL(ctx, "SELECT\n i AS \"limit\", 'a;b' AS label FROM generate_series(1,1030) i", "")
@@ -255,24 +231,6 @@ func TestOpenGaussStorageRoundTrip(t *testing.T) {
 			if err != nil || page.Total != int64(len(page.Chunks)) {
 				t.Fatalf("inconsistent first page: %v, %v", page, err)
 			}
-		}
-	})
-	t.Run("skill identifiers and vector columns", func(t *testing.T) {
-		ctx := t.Context()
-		table := "skill_" + strconv.FormatInt(time.Now().UnixNano(), 10)
-		cleanupTestStore(t, func(ctx context.Context) error { return engine.DropChunkStore(ctx, table, "") })
-		_, err := engine.BulkIndex(ctx, table, []any{map[string]any{"skill_id": "guide/setup", "q_2_vec": []float64{1, 0}}, map[string]any{"skill_id": "guide_setup", "q_3_vec": []float64{0, 1, 0}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := engine.DeleteDocument(ctx, table, "guide_setup"); err != nil {
-			t.Fatal(err)
-		}
-		if row, err := engine.GetChunk(ctx, table, "guide/setup", nil); err != nil || row == nil {
-			t.Fatalf("exact skill deletion lost sibling: %v", err)
-		}
-		if row, err := engine.GetChunk(ctx, table, "guide_setup", nil); err != nil || row != nil {
-			t.Fatalf("deleted skill lookup: %v, %v", row, err)
 		}
 	})
 	t.Run("metadata key edits", func(t *testing.T) {
@@ -791,61 +749,6 @@ func testStorageRoundTrip(t *testing.T, engine *Engine) {
 	deleted, err := engine.DeleteChunks(ctx, map[string]interface{}{"id": "c2"}, table, dataset)
 	if err != nil || deleted != 1 {
 		t.Fatalf("delete = %d err = %v", deleted, err)
-	}
-
-	// --- Memory store: tsquery fulltext + fusion ---
-	memoryTable := "memory_og_it_" + suffix
-	memoryID := "mem-" + suffix
-	cleanupTestStore(t, func(ctx context.Context) error { return engine.DropChunkStore(ctx, memoryTable, "") })
-	if err := engine.CreateChunkStore(ctx, memoryTable, memoryID, 0, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := engine.InsertChunks(ctx, []map[string]interface{}{
-		{"id": memoryID + "_1", "content": "remember the opengauss meeting", "status": true,
-			"content_embed": []interface{}{0.25, 0.5}},
-	}, memoryTable, memoryID, ""); err != nil {
-		t.Fatal(err)
-	}
-	memoryText, err := engine.Search(ctx, &types.SearchRequest{
-		IndexNames: []string{memoryTable}, KbIDs: []string{memoryID}, Limit: 10,
-		SelectFields: []string{"content", "status"},
-		MatchExprs:   []interface{}{&types.MatchTextExpr{MatchingText: "opengauss meeting"}},
-	})
-	if err != nil {
-		t.Fatalf("memory fulltext: %v", err)
-	}
-	if len(memoryText.Chunks) != 1 || memoryText.Chunks[0]["content"] != "remember the opengauss meeting" {
-		t.Fatalf("memory fulltext hits = %#v", memoryText.Chunks)
-	}
-	memoryFusion, err := engine.Search(ctx, &types.SearchRequest{
-		IndexNames: []string{memoryTable}, KbIDs: []string{memoryID}, Limit: 10,
-		SelectFields: []string{"content"},
-		MatchExprs: []interface{}{
-			&types.MatchTextExpr{MatchingText: "opengauss", TopN: 10},
-			&types.MatchDenseExpr{VectorColumnName: "q_2_vec", EmbeddingData: []float64{0.25, 0.5},
-				EmbeddingDataType: "float", TopN: 10},
-			&types.FusionExpr{Method: "weighted_sum", TopN: 10,
-				FusionParams: map[string]interface{}{"weights": "0.5,0.5"}},
-		},
-	})
-	if err != nil {
-		t.Fatalf("memory fusion: %v", err)
-	}
-	if len(memoryFusion.Chunks) != 1 {
-		t.Fatalf("memory fusion hits = %#v", memoryFusion.Chunks)
-	}
-
-	for _, edit := range []map[string]any{{"memory_id": "other"}, {"remove": "memory_id"}} {
-		if err := engine.UpdateChunks(ctx, map[string]any{"id": memoryID + "_1"}, edit, memoryTable, memoryID); err == nil {
-			t.Fatal("memory ownership was editable")
-		}
-	}
-	if err := engine.UpdateChunks(ctx, map[string]any{"id": memoryID + "_1"}, map[string]any{"remove": "content"}, memoryTable, memoryID); err != nil {
-		t.Fatal(err)
-	}
-	var contentLen, tokensLen int
-	if err := engine.db.QueryRowContext(ctx, "SELECT coalesce(length(content_ltks),0), coalesce(length(tokenized_content_ltks),0) FROM "+quoteIdent(memoryTable)+" WHERE id=$1 AND memory_id=$2", memoryID+"_1", memoryID).Scan(&contentLen, &tokensLen); err != nil || contentLen != 0 || tokensLen != 0 {
-		t.Fatalf("reset memory row: content length %d, token length %d, error %v", contentLen, tokensLen, err)
 	}
 
 	// --- Metadata store CRUD ---

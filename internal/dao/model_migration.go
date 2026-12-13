@@ -61,7 +61,6 @@ var modelTypeStringToBit = map[string]int{
 	"vision":      8,
 	"image2text":  8,
 	"rerank":      16,
-	"tts":         32,
 	"ocr":         64,
 	"decision":    128,
 	"scoring":     256,
@@ -1146,10 +1145,9 @@ func tenantModelModelTypeIsInteger(db *gorm.DB) (bool, error) {
 // Model id normalization ports ModelIdConfigStage.
 
 var modelIDStringColumns = map[string][]string{
-	"tenant":        {"llm_id", "embd_id", "asr_id", "img2txt_id", "rerank_id", "tts_id", "ocr_id", "decision_id", "scoring_id"},
+	"tenant":        {"llm_id", "embd_id", "asr_id", "img2txt_id", "rerank_id", "ocr_id", "decision_id", "scoring_id"},
 	"user_tenant":   {"scoring_id"},
 	"knowledgebase": {"embd_id"},
-	"memory":        {"embd_id", "llm_id"},
 }
 
 var modelIDJSONColumns = map[string][]string{
@@ -1169,7 +1167,6 @@ var modelIDFieldSet = map[string]bool{
 	"rerank_id":       true,
 	"asr_id":          true,
 	"img2txt_id":      true,
-	"tts_id":          true,
 	"ocr_id":          true,
 	"decision_id":     true,
 	"scoring_id":      true,
@@ -1358,15 +1355,10 @@ var tenantModelIDFields = map[string][]tenantModelIDField{
 		{"tenant_asr_id", "asr_id", "speech2text"},
 		{"tenant_img2txt_id", "img2txt_id", "image2text"},
 		{"tenant_rerank_id", "rerank_id", "rerank"},
-		{"tenant_tts_id", "tts_id", "tts"},
 		{"tenant_ocr_id", "ocr_id", "ocr"},
 	},
 	"knowledgebase": {
 		{"tenant_embd_id", "embd_id", "embedding"},
-	},
-	"memory": {
-		{"tenant_embd_id", "embd_id", "embedding"},
-		{"tenant_llm_id", "llm_id", "chat"},
 	},
 }
 

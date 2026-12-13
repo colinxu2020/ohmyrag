@@ -540,9 +540,6 @@ func TestMistralUnsupportedDefaultsReturnNoSuchMethod(t *testing.T) {
 		{"TranscribeAudioWithSender", func() error {
 			return m.TranscribeAudioWithSender(ctx, &modelName, nil, &APIConfig{}, nil, nil, nil)
 		}},
-		{"AudioSpeechWithSender", func() error {
-			return m.AudioSpeechWithSender(ctx, &modelName, nil, &APIConfig{}, nil, nil, nil)
-		}},
 		{"ParseFile", func() error {
 			_, err := m.ParseFile(ctx, &modelName, nil, nil, &APIConfig{}, nil, nil)
 			return err

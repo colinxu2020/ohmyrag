@@ -105,9 +105,9 @@ func TestSetVariableFlattensNativeJSONScalars(t *testing.T) {
 		},
 		{
 			name:      "json object keeps its encoding",
-			varName:   "sandbox.self_managed",
-			body:      `{"var_name":"sandbox.self_managed","var_value":{"endpoint":"http://sandbox:9385"}}`,
-			wantValue: `{"endpoint":"http://sandbox:9385"}`,
+			varName:   "mail.config",
+			body:      `{"var_name":"mail.config","var_value":{"endpoint":"https://example.org"}}`,
+			wantValue: `{"endpoint":"https://example.org"}`,
 		},
 	}
 

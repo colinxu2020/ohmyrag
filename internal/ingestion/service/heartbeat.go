@@ -26,10 +26,7 @@ import (
 )
 
 // Heartbeat renews one broker message's AckWait deadline by calling
-// Handle.InProgress periodically until Stop. It is task-kind agnostic: the log
-// label comes from the explicit id passed at construction, never from
-// TaskContext.IngestionTask (which is nil for memory tasks), so the same type
-// serves both the ingestion and memory execution paths.
+// Handle.InProgress periodically until Stop.
 //
 // Contract: Stop blocks until the renewal goroutine has exited, guaranteeing no
 // InProgress call is in flight when it returns. Callers must Stop before

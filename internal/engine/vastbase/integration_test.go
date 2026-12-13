@@ -209,48 +209,6 @@ func TestVastbaseStorageRoundTrip(t *testing.T) {
 		t.Fatalf("delete = %d err = %v", deleted, err)
 	}
 
-	// --- Memory store: tsquery fulltext + fusion ---
-	memoryTable := "memory_vb_it_" + suffix
-	memoryID := "mem-" + suffix
-	defer engine.DropChunkStore(ctx, memoryTable, "")
-	if err := engine.CreateChunkStore(ctx, memoryTable, memoryID, 0, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := engine.InsertChunks(ctx, []map[string]interface{}{
-		{"id": memoryID + "_1", "content": "remember the vastbase meeting", "status": true,
-			"content_embed": []interface{}{0.25, 0.5}},
-	}, memoryTable, memoryID, ""); err != nil {
-		t.Fatal(err)
-	}
-	memoryText, err := engine.Search(ctx, &types.SearchRequest{
-		IndexNames: []string{memoryTable}, KbIDs: []string{memoryID}, Limit: 10,
-		SelectFields: []string{"content", "status"},
-		MatchExprs:   []interface{}{&types.MatchTextExpr{MatchingText: "vastbase meeting"}},
-	})
-	if err != nil {
-		t.Fatalf("memory fulltext: %v", err)
-	}
-	if len(memoryText.Chunks) != 1 || memoryText.Chunks[0]["content"] != "remember the vastbase meeting" {
-		t.Fatalf("memory fulltext hits = %#v", memoryText.Chunks)
-	}
-	memoryFusion, err := engine.Search(ctx, &types.SearchRequest{
-		IndexNames: []string{memoryTable}, KbIDs: []string{memoryID}, Limit: 10,
-		SelectFields: []string{"content"},
-		MatchExprs: []interface{}{
-			&types.MatchTextExpr{MatchingText: "vastbase", TopN: 10},
-			&types.MatchDenseExpr{VectorColumnName: "q_2_vec", EmbeddingData: []float64{0.25, 0.5},
-				EmbeddingDataType: "float", TopN: 10},
-			&types.FusionExpr{Method: "weighted_sum", TopN: 10,
-				FusionParams: map[string]interface{}{"weights": "0.5,0.5"}},
-		},
-	})
-	if err != nil {
-		t.Fatalf("memory fusion: %v", err)
-	}
-	if len(memoryFusion.Chunks) != 1 {
-		t.Fatalf("memory fusion hits = %#v", memoryFusion.Chunks)
-	}
-
 	// --- Metadata store CRUD ---
 	tenant := "it" + suffix
 	defer engine.DropMetadataStore(ctx, tenant)

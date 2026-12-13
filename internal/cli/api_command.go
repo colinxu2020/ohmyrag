@@ -26,7 +26,6 @@ import (
 	"net"
 	netUrl "net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"ragflow/internal/cli/utils"
 	"ragflow/internal/common"
@@ -283,36 +282,6 @@ func (c *CLI) APIListSearchesCommand(commandCount int, cmd *Command) (ResponseIf
 	var result ListSearchesResponse
 	if err = json.Unmarshal(resp.Body, &result); err != nil {
 		return nil, fmt.Errorf("list searches failed: invalid JSON (%w)", err)
-	}
-
-	if result.Code != 0 {
-		return nil, fmt.Errorf("%s", result.Message)
-	}
-	result.Duration = resp.Duration
-
-	return &result, nil
-}
-
-// APIListMemoriesCommand lists memories
-func (c *CLI) APIListMemoriesCommand(commandCount int, cmd *Command) (ResponseIf, error) {
-	httpClient, err := c.apiModeClient()
-	if err != nil {
-		return nil, err
-	}
-
-	// Normal mode
-	resp, err := httpClient.Request(commandCount, "GET", "/memories", httpClient.AuthKind(), nil, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list memories: %w", err)
-	}
-
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("failed to list memories: HTTP %d, body: %s", resp.StatusCode, string(resp.Body))
-	}
-
-	var result ListMemoriesResponse
-	if err = json.Unmarshal(resp.Body, &result); err != nil {
-		return nil, fmt.Errorf("list memories failed: invalid JSON (%w)", err)
 	}
 
 	if result.Code != 0 {
@@ -656,46 +625,6 @@ func (c *CLI) APICreateSearchCommand(commandCount int, cmd *Command) (ResponseIf
 	var result SimpleResponse
 	result.Code = 0
 	result.Message = "Search created successfully"
-	result.Duration = resp.Duration
-	return &result, nil
-}
-
-func (c *CLI) APICreateMemoryCommand(commandCount int, cmd *Command) (ResponseIf, error) {
-	httpClient, err := c.apiModeClient()
-	if err != nil {
-		return nil, err
-	}
-
-	memoryName, ok := cmd.Params["memory_name"].(string)
-	if !ok {
-		return nil, fmt.Errorf("memory_name parameter is required")
-	}
-
-	payload := map[string]interface{}{
-		"name": memoryName,
-	}
-
-	resp, err := httpClient.Request(commandCount, "POST", "/memories", httpClient.AuthKind(), nil, payload)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create memory: %w", err)
-	}
-
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("failed to create memory: HTTP %d, body: %s", resp.StatusCode, string(resp.Body))
-	}
-
-	var createResult CommonDataResponse
-	if err = json.Unmarshal(resp.Body, &createResult); err != nil {
-		return nil, fmt.Errorf("create memory failed: invalid JSON (%w)", err)
-	}
-
-	if createResult.Code != 0 {
-		return nil, fmt.Errorf("%s", createResult.Message)
-	}
-
-	var result SimpleResponse
-	result.Code = 0
-	result.Message = "Memory created successfully"
 	result.Duration = resp.Duration
 	return &result, nil
 }
@@ -1329,33 +1258,6 @@ func (c *CLI) APIDropSearchCommand(commandCount int, cmd *Command) (ResponseIf, 
 	return HandleSimpleResponse(resp, "drop search")
 }
 
-// APIDropMemoryCommand DROP MEMORY 'memory_name'
-func (c *CLI) APIDropMemoryCommand(commandCount int, cmd *Command) (ResponseIf, error) {
-	httpClient, err := c.apiModeClient()
-	if err != nil {
-		return nil, err
-	}
-
-	memoryName, ok := cmd.Params["memory_name"].(string)
-	if !ok {
-		return nil, fmt.Errorf("memory_name parameter is required")
-	}
-
-	memoryID, err := c.getMemoryIDByName(memoryName)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get memory ID by name %q: %w", memoryName, err)
-	}
-
-	endPoint := utils.APIPath("/memories", memoryID)
-
-	resp, err := httpClient.Request(commandCount, "DELETE", endPoint, httpClient.AuthKind(), nil, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to drop memory: %w", err)
-	}
-
-	return HandleSimpleResponse(resp, "drop memory")
-}
-
 // APIAddProviderInstanceCommand creates a new provider instance
 // CREATE PROVIDER <name> INSTANCE <instance_name> KEY <api_key> URL <base_url> REGION <region>
 func (c *CLI) APIAddProviderInstanceCommand(commandCount int, cmd *Command) (ResponseIf, error) {
@@ -1903,210 +1805,6 @@ func (c *CLI) APIRerankUserDocumentCommand(commandCount int, cmd *Command) (Resp
 	}
 
 	return HandleCommonResponse(resp, "rerank document")
-}
-
-func (c *CLI) APITTSUserCommand(commandCount int, cmd *Command) (ResponseIf, error) {
-	httpClient, err := c.apiModeClient()
-	if err != nil {
-		return nil, err
-	}
-
-	var providerName, instanceName, modelName string
-
-	// Check if composite_model_name is provided in command
-	compositeModelName, ok := cmd.Params["composite_model_name"].(string)
-	if ok {
-		modelName, instanceName, providerName, err = common.ExtractCompositeName(compositeModelName)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	modelID, ok := cmd.Params["model_id"].(string)
-	if !ok {
-		modelID = ""
-	}
-
-	if modelID == "" && compositeModelName == "" {
-		if c.CurrentModel == nil {
-			return nil, fmt.Errorf("model name or ID not provided and no current model set. Use 'use model' command first")
-		}
-
-		// Use current model if set
-		if c.CurrentModel.ModelID != "" {
-			modelID = c.CurrentModel.ModelID
-		} else {
-			providerName = c.CurrentModel.Provider
-			instanceName = c.CurrentModel.Instance
-			modelName = c.CurrentModel.Model
-		}
-	}
-
-	text, ok := cmd.Params["text"].(string)
-	if !ok {
-		return nil, fmt.Errorf("text not provided")
-	}
-
-	//fileToSave, ok := cmd.Params["file"].(string)
-	//if !ok {
-	//	return nil, fmt.Errorf("file not provided")
-	//}
-
-	payload := map[string]interface{}{
-		"text": text,
-	}
-	if modelID == "" {
-		payload["provider_name"] = providerName
-		payload["instance_name"] = instanceName
-		payload["model_name"] = modelName
-	} else {
-		payload["model_id"] = modelID
-	}
-
-	ttsConfigPayload := make(map[string]interface{})
-
-	explicitFormat, hasExplicitFormat := cmd.Params["format"].(string)
-
-	if paramStr, ok := cmd.Params["param_str"].(string); ok && paramStr != "" {
-		var dynamicParams map[string]interface{}
-		if err := json.Unmarshal([]byte(paramStr), &dynamicParams); err != nil {
-			return nil, fmt.Errorf("param string must be valid JSON. Error: %w", err)
-		}
-
-		ttsConfigPayload["params"] = dynamicParams
-
-		if !hasExplicitFormat {
-			var findFormat func(map[string]interface{}) string
-			findFormat = func(m map[string]interface{}) string {
-				if val, ok := m["format"]; ok {
-					return fmt.Sprintf("%v", val)
-				}
-				if val, ok := m["response_format"]; ok {
-					return fmt.Sprintf("%v", val)
-				}
-				for _, v := range m {
-					if subMap, ok := v.(map[string]interface{}); ok {
-						if res := findFormat(subMap); res != "" {
-							return res
-						}
-					}
-				}
-				return ""
-			}
-			if ext := findFormat(dynamicParams); ext != "" {
-				explicitFormat = ext
-			}
-		}
-	}
-
-	if explicitFormat != "" {
-		ttsConfigPayload["format"] = explicitFormat
-	} else {
-		ttsConfigPayload["format"] = "mp3"
-	}
-
-	if len(ttsConfigPayload) > 0 {
-		payload["tts_config"] = ttsConfigPayload
-	}
-
-	url := "/audio/speech"
-
-	resp, err := httpClient.Request(commandCount, "POST", url, httpClient.AuthKind(), nil, payload)
-	if err != nil {
-		return nil, fmt.Errorf("failed to TTS document: %w", err)
-	}
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("failed to TTS document: HTTP %d, body: %s", resp.StatusCode, string(resp.Body))
-	}
-
-	var ttsResult struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-		Data    struct {
-			Audio string `json:"audio"`
-		} `json:"data"`
-	}
-
-	if err = json.Unmarshal(resp.Body, &ttsResult); err != nil {
-		return nil, fmt.Errorf("TTS document failed: invalid JSON (%w)", err)
-	}
-
-	if ttsResult.Code != 0 {
-		return nil, fmt.Errorf("%s", ttsResult.Message)
-	}
-
-	// Convert Base64 back to the original audio byte stream
-	audioBytes, err := base64.StdEncoding.DecodeString(ttsResult.Data.Audio)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode audio base64: %w", err)
-	}
-
-	shouldPlay, _ := cmd.Params["play"].(bool)
-	shouldSave, _ := cmd.Params["save"].(bool)
-	saveDir, _ := cmd.Params["save_path"].(string)
-
-	// format file name
-	safeModelName := strings.ReplaceAll(modelName, "/", "_")
-	safeModelName = strings.ReplaceAll(safeModelName, ":", "-")
-	fileName := fmt.Sprintf("%s_output.%s", safeModelName, explicitFormat)
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		cwd = "."
-	}
-	localPath := filepath.Join(cwd, fileName)
-
-	if err = os.WriteFile(localPath, audioBytes, 0644); err != nil {
-		return nil, fmt.Errorf("failed to write local audio file: %w", err)
-	}
-
-	if shouldPlay {
-		cmdExec := exec.Command("aplay", localPath)
-		if err = cmdExec.Run(); err != nil {
-			fmt.Printf("Play error: %v (Hint: did you use 'format: wav' in your params?)\n", err)
-		}
-	}
-
-	var finalMessage string
-	if shouldSave {
-		if saveDir == "" {
-			saveDir = cwd
-		} else {
-			absSaveDir, err := filepath.Abs(saveDir)
-			if err == nil {
-				saveDir = absSaveDir
-			}
-
-			if err = os.MkdirAll(saveDir, 0755); err != nil {
-				return nil, fmt.Errorf("failed to create save directory: %w", err)
-			}
-
-			finalPath := filepath.Join(saveDir, fileName)
-			if err = os.WriteFile(finalPath, audioBytes, 0644); err != nil {
-				return nil, fmt.Errorf("failed to save file to target directory: %w", err)
-			}
-
-			if saveDir != cwd {
-				os.Remove(localPath)
-			}
-
-			finalMessage = fmt.Sprintf("Saved to directory: %s", finalPath)
-		}
-	} else {
-		defer os.Remove(localPath)
-		finalMessage = "TTS Task Completed (Audio not saved)"
-	}
-
-	if finalMessage != "" && shouldSave {
-		fmt.Println(finalMessage)
-	}
-
-	var result SimpleResponse
-	result.Code = 0
-	result.Message = "SUCCESS"
-	result.Duration = resp.Duration
-
-	return &result, nil
 }
 
 func (c *CLI) APIASRUserCommand(commandCount int, cmd *Command) (ResponseIf, error) {

@@ -68,11 +68,6 @@ type DocEngine interface {
 	MetadataStoreExists(ctx context.Context, tenantID string) (bool, error)
 	SearchMetadata(ctx context.Context, req *types.SearchMetadataRequest) (*types.SearchMetadataResult, error)
 
-	// Document operations (used by skill indexing)
-	IndexDocument(ctx context.Context, indexName, docID string, doc interface{}) error
-	DeleteDocument(ctx context.Context, indexName, docID string) error
-	BulkIndex(ctx context.Context, indexName string, docs []interface{}) (interface{}, error)
-
 	// Utility functions for search result processing
 	GetFields(chunks []map[string]interface{}, fields []string) map[string]map[string]interface{}
 	GetAggregation(chunks []map[string]interface{}, fieldName string) []map[string]interface{}
@@ -120,7 +115,7 @@ func IsOceanBaseFamily(engineName string) bool {
 // IsVastbase reports whether a configured engine is the Vastbase G100
 // implementation. Vastbase is PostgreSQL-wire based and shares several
 // service-layer behaviors with the OceanBase family (local rerank, chunk
-// vectors in select fields, shared-table memory lifecycle) but is a separate
+// vectors in select fields) but is a separate
 // SQL implementation, so it keeps its own predicate instead of joining
 // IsOceanBaseFamily.
 func IsVastbase(engineName string) bool {

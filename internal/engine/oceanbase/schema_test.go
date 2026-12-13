@@ -36,10 +36,10 @@ func TestDropChunkStoreIgnoresMissingSharedTable(t *testing.T) {
 	engine := newEngineWithDB("seekdb", "legacy_doc", db)
 
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")).
-		WithArgs("legacy_doc", "memory_tenant_1").
+		WithArgs("legacy_doc", "ragflow_tenant_1").
 		WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(0))
 
-	if err = engine.DropChunkStore(t.Context(), "memory_tenant_1", "memory_1"); err != nil {
+	if err = engine.DropChunkStore(t.Context(), "ragflow_tenant_1", "ragflow_1"); err != nil {
 		t.Fatalf("DropChunkStore() error = %v", err)
 	}
 	if err = mock.ExpectationsWereMet(); err != nil {
@@ -54,7 +54,6 @@ func TestDropChunkStoreDeletesOnlyScopedRows(t *testing.T) {
 		datasetID string
 		fieldName string
 	}{
-		{name: "memory", tableName: "memory_tenant_1", datasetID: "memory_1", fieldName: "memory_id"},
 		{name: "chunk", tableName: "ragflow_tenant_1", datasetID: "kb_1", fieldName: "kb_id"},
 	}
 	for _, test := range tests {
@@ -90,7 +89,6 @@ func TestDropChunkStoreDropsTableForUnscopedDataset(t *testing.T) {
 		datasetID string
 	}{
 		{name: "empty dataset", datasetID: ""},
-		{name: "skill dataset", datasetID: "skill"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -115,7 +113,7 @@ func TestDropChunkStoreDropsTableForUnscopedDataset(t *testing.T) {
 }
 
 func TestRegularIndexNamePreservesShortNamesAndCapsLongNames(t *testing.T) {
-	if got, want := regularIndexName("memory_tenant_1", "memory_id"), "ix_memory_tenant_1_memory_id"; got != want {
+	if got, want := regularIndexName("ragflow_tenant_1", "ragflow_id"), "ix_ragflow_tenant_1_ragflow_id"; got != want {
 		t.Fatalf("regularIndexName() = %q, want %q", got, want)
 	}
 
@@ -148,10 +146,10 @@ func TestFindVectorColumnUsesExpectedColumn(t *testing.T) {
 
 	query := "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME REGEXP '^q_[0-9]+_vec$' AND COLUMN_NAME = ? ORDER BY COLUMN_NAME LIMIT 1"
 	mock.ExpectQuery(regexp.QuoteMeta(query)).
-		WithArgs("legacy_doc", "memory_tenant_1", "q_1024_vec").
+		WithArgs("legacy_doc", "ragflow_tenant_1", "q_1024_vec").
 		WillReturnRows(sqlmock.NewRows([]string{"COLUMN_NAME"}).AddRow("q_1024_vec"))
 
-	column, err := engine.findVectorColumn(t.Context(), "memory_tenant_1", "q_1024_vec")
+	column, err := engine.findVectorColumn(t.Context(), "ragflow_tenant_1", "q_1024_vec")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,10 +171,10 @@ func TestTableCollationMatchesEngine(t *testing.T) {
 			defer db.Close()
 			engine := newEngineWithDB(tc.engine, "test", db)
 			query := regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")
-			mock.ExpectQuery(query).WithArgs("test", "memory_test").WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(0))
-			mock.ExpectExec(regexp.QuoteMeta("CREATE TABLE `memory_test` (`id` VARCHAR(32)) DEFAULT CHARSET=utf8mb4 COLLATE=" + tc.collation + " ORGANIZATION=heap")).WillReturnResult(sqlmock.NewResult(0, 0))
-			mock.ExpectQuery(query).WithArgs("test", "memory_test").WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
-			if err := engine.ensureTable(t.Context(), "memory_test", []columnDefinition{{name: "id", typeSQL: "VARCHAR(32)"}}, "test_"); err != nil {
+			mock.ExpectQuery(query).WithArgs("test", "ragflow_test").WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(0))
+			mock.ExpectExec(regexp.QuoteMeta("CREATE TABLE `ragflow_test` (`id` VARCHAR(32)) DEFAULT CHARSET=utf8mb4 COLLATE=" + tc.collation + " ORGANIZATION=heap")).WillReturnResult(sqlmock.NewResult(0, 0))
+			mock.ExpectQuery(query).WithArgs("test", "ragflow_test").WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
+			if err := engine.ensureTable(t.Context(), "ragflow_test", []columnDefinition{{name: "id", typeSQL: "VARCHAR(32)"}}, "test_"); err != nil {
 				t.Fatal(err)
 			}
 			if err := mock.ExpectationsWereMet(); err != nil {

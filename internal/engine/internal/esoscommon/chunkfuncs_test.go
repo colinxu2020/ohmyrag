@@ -118,45 +118,6 @@ func TestConditionTermsList(t *testing.T) {
 	}
 }
 
-func TestMapMemoryMessageESField(t *testing.T) {
-	if got := esoscommon.MapMemoryMessageESField("message_type", false); got != "message_type_kwd" {
-		t.Errorf("message_type -> %q", got)
-	}
-	if got := esoscommon.MapMemoryMessageESField("status", false); got != "status_int" {
-		t.Errorf("status -> %q", got)
-	}
-	if got := esoscommon.MapMemoryMessageESField("content", true); got != "tokenized_content_ltks" {
-		t.Errorf("content tokenized -> %q", got)
-	}
-	if got := esoscommon.MapMemoryMessageESField("content", false); got != "content_ltks" {
-		t.Errorf("content plain -> %q", got)
-	}
-	// boost suffix preserved (coupled field pair)
-	if got := esoscommon.MapMemoryMessageESField("content^2", false); got != "content_ltks^2" {
-		t.Errorf("content boost -> %q", got)
-	}
-}
-
-func TestMapMemoryMessageESFields(t *testing.T) {
-	// deduplicates mapped fields
-	got := esoscommon.MapMemoryMessageESFields([]string{"content", "content"}, false)
-	if len(got) != 1 || got[0] != "content_ltks" {
-		t.Errorf("dedup -> %v", got)
-	}
-	// empty input returned unchanged (adversarial)
-	empty := esoscommon.MapMemoryMessageESFields([]string{}, false)
-	if len(empty) != 0 {
-		t.Errorf("empty -> %v", empty)
-	}
-}
-
-func TestMapSkillSearchFields(t *testing.T) {
-	got := esoscommon.MapSkillSearchFields([]string{"name", "description^3"})
-	if len(got) != 2 || got[0] != "name_tks" || got[1] != "description_tks^3" {
-		t.Errorf("skill fields -> %v", got)
-	}
-}
-
 func TestFormatOrderedTagFeas(t *testing.T) {
 	// nil -> (nil, false)
 	if _, ok := esoscommon.FormatOrderedTagFeas(nil); ok {
@@ -180,41 +141,6 @@ func TestFormatOrderedTagFeas(t *testing.T) {
 	}
 }
 
-func TestParseMemoryMessageVectorSize(t *testing.T) {
-	if dim, ok := esoscommon.ParseMemoryMessageVectorSize("q_128_vec"); !ok || dim != 128 {
-		t.Errorf("q_128_vec -> (%v,%v)", dim, ok)
-	}
-	if _, ok := esoscommon.ParseMemoryMessageVectorSize("foo"); ok {
-		t.Error("non-vector field should fail (adversarial)")
-	}
-	if _, ok := esoscommon.ParseMemoryMessageVectorSize("q_0_vec"); ok {
-		t.Error("zero dim should fail (adversarial)")
-	}
-}
-
-func TestMemoryMessageVectorField(t *testing.T) {
-	if got := esoscommon.MemoryMessageVectorField(128); got == "" {
-		t.Error("expected non-empty vector column name")
-	}
-}
-
-func TestGetDefaultSkillMapping(t *testing.T) {
-	m := esoscommon.GetDefaultSkillMapping(esoscommon.ESVectorField)
-	if m == nil {
-		t.Error("mapping must not be nil")
-	}
-}
-
-func TestLoadSkillMapping(t *testing.T) {
-	m, err := esoscommon.LoadSkillMapping("conf/skill_es_mapping.json", esoscommon.ESVectorField)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if m == nil {
-		t.Error("mapping must not be nil")
-	}
-}
-
 func TestBuildRankFeatureQuery(t *testing.T) {
 	q := esoscommon.BuildRankFeatureQuery(map[string]float64{"pagerank": 0.5}, true)
 	if len(q) == 0 {
@@ -227,7 +153,7 @@ func TestBuildRankFeatureQuery(t *testing.T) {
 }
 
 func TestBuildQueryStringQuery(t *testing.T) {
-	q := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{MatchingText: "foo"}, false, false)
+	q := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{MatchingText: "foo"})
 	if q == nil {
 		t.Error("query must not be nil")
 	}
@@ -288,81 +214,5 @@ func TestCalculateScores(t *testing.T) {
 	out := esoscommon.CalculateScores(in, "score", "pagerank")
 	if len(out) != 1 {
 		t.Fatalf("expected 1 chunk, got %d", len(out))
-	}
-}
-
-func TestNormalizeMemoryMessageChunks(t *testing.T) {
-	in := []map[string]interface{}{
-		{"content_ltks": "hi", "message_type_kwd": "chat", "status_int": 1, "q_1_vec": []float32{0.1}},
-	}
-	esoscommon.NormalizeMemoryMessageChunks(in)
-	c := in[0]
-	if c["content"] != "hi" {
-		t.Errorf("content_ltks should map to content, got %v", c["content"])
-	}
-	if c["message_type"] != "chat" {
-		t.Errorf("message_type_kwd should map to message_type, got %v", c["message_type"])
-	}
-	if c["status"] != true {
-		t.Errorf("status_int 1 should map to status true, got %v", c["status"])
-	}
-	if c["content_embed"] == nil {
-		t.Error("vector field q_1_vec should map to content_embed")
-	}
-	if _, ok := c["content_ltks"]; ok {
-		t.Error("content_ltks should be deleted after remap")
-	}
-}
-
-func TestMapMemoryMessageToESDoc(t *testing.T) {
-	doc := esoscommon.MapMemoryMessageToESDoc(map[string]interface{}{"id": "1", "content": "x"})
-	if doc == nil {
-		t.Error("doc must not be nil")
-	}
-}
-
-func TestMapMemoryMessageESConditionFields(t *testing.T) {
-	out := esoscommon.MapMemoryMessageESConditionFields(map[string]interface{}{"message_type": "x"})
-	if out == nil {
-		t.Error("must not be nil")
-	}
-}
-
-func TestMapMemoryMessageESUpdateFields(t *testing.T) {
-	out := esoscommon.MapMemoryMessageESUpdateFields(map[string]interface{}{"content": "x"})
-	if out == nil {
-		t.Error("must not be nil")
-	}
-}
-
-func TestMemoryMessageStatusBool(t *testing.T) {
-	if !esoscommon.MemoryMessageStatusBool(true) {
-		t.Error("true -> true")
-	}
-	if !esoscommon.MemoryMessageStatusBool("weird") {
-		t.Error("non-empty string should be true")
-	}
-}
-
-func TestMemoryMessageStatusInt(t *testing.T) {
-	if v := esoscommon.MemoryMessageStatusInt(1); v != 1 {
-		t.Errorf("int 1 -> %v", v)
-	}
-	if v := esoscommon.MemoryMessageStatusInt("active"); v != 1 {
-		t.Errorf("string active -> %v", v)
-	}
-}
-
-func TestMemoryMessageVectorProperty(t *testing.T) {
-	p := esoscommon.MemoryMessageVectorProperty(128, esoscommon.ESVectorField)
-	if p == nil {
-		t.Error("property must not be nil")
-	}
-}
-
-func TestGetMemoryMessageMapping(t *testing.T) {
-	m := esoscommon.GetMemoryMessageMapping(128, esoscommon.ESVectorField)
-	if m == nil {
-		t.Error("mapping must not be nil")
 	}
 }

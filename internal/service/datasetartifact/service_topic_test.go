@@ -3,7 +3,6 @@ package datasetartifact
 import (
 	"context"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -98,43 +97,6 @@ func TestHasWikiWithSourceAccessGroupsBySourceList(t *testing.T) {
 	if !reflect.DeepEqual(eng.request.Fields, []string{"source_doc_ids"}) ||
 		!reflect.DeepEqual(eng.request.Filter, map[string]any{"type_kwd": []string{CompileKwdWikiPage}, "available_int": 1}) {
 		t.Fatalf("wiki existence grouped request = %#v", eng.request)
-	}
-}
-
-type skillSourceGroupEngine struct {
-	engine.DocEngine
-	request types.ChunkGroupRequest
-	visited int
-}
-
-func (e *skillSourceGroupEngine) GroupChunks(_ context.Context, req types.ChunkGroupRequest, visit types.ChunkGroupVisitor) error {
-	e.request = req
-	for i := range 600 {
-		e.visited++
-		group := types.ChunkGroup{Fields: map[string]any{"source_doc_ids": []string{"source", strconv.Itoa(i)}}, Count: 1}
-		if err := visit(group); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func TestHasSkillWithSourceAccessStopsAfterReadableGroup(t *testing.T) {
-	eng := &skillSourceGroupEngine{}
-	svc := NewWithEngine(eng)
-	found, err := svc.HasSkillWithSourceAccess(t.Context(), "tenant", "kb", func(sources [][]string) ([]bool, error) {
-		visible := make([]bool, len(sources))
-		for i, group := range sources {
-			visible[i] = reflect.DeepEqual(group, []string{"source", "300"})
-		}
-		return visible, nil
-	})
-	if err != nil || !found || eng.visited >= 600 {
-		t.Fatalf("has skill = %t, %v, visited %d groups", found, err, eng.visited)
-	}
-	if eng.request.GroupByMember || !reflect.DeepEqual(eng.request.Fields, []string{"source_doc_ids"}) ||
-		!reflect.DeepEqual(eng.request.Filter, map[string]any{"compile_kwd": []string{CompileKwdSkillAll}}) {
-		t.Fatalf("skill existence grouped request = %#v", eng.request)
 	}
 }
 
@@ -233,29 +195,6 @@ func TestWikiPageItemsFromChunksStripsPageTypePrefix(t *testing.T) {
 	got := items[0]
 	if got.Slug != "Daisy" || got.Title != "Daisy" || got.PageType != "entity" || got.Topic != "General" || got.Summary != "a summary" {
 		t.Fatalf("item = %#v, want bare slug and mapped fields", got)
-	}
-}
-
-// TestSkillSourceDocGroupsKeepsUnavailableRows pins that the group read behind the
-// skill permission checks stays unscoped by availability. Every skill read these
-// groups guard (GetSkillTree/GetSkillPage/HasSkill) goes through searchCompiled,
-// which applies no available_int filter, so narrowing the groups would let a row
-// that is still displayed escape the check.
-func TestSkillSourceDocGroupsKeepsUnavailableRows(t *testing.T) {
-	eng := &wikiTopicGroupEngine{}
-	svc := &DatasetArtifactService{docEngine: eng}
-	groups, err := svc.SkillSourceDocGroups(t.Context(), "tenant", "kb", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, scoped := eng.request.Filter["available_int"]; scoped {
-		t.Fatalf("group filter = %#v; want no available_int scope", eng.request.Filter)
-	}
-	if !reflect.DeepEqual(eng.request.Filter["compile_kwd"], []string{CompileKwdSkillAll}) {
-		t.Fatalf("group filter[compile_kwd] = %v; want [%s]", eng.request.Filter["compile_kwd"], CompileKwdSkillAll)
-	}
-	if len(groups) != 3 {
-		t.Fatalf("groups = %#v; want the three source sets the engine returned", groups)
 	}
 }
 

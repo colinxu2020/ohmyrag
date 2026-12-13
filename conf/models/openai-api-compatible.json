@@ -6,8 +6,7 @@
     "models": "models",
     "embedding": "embeddings",
     "rerank": "rerank",
-    "asr": "audio/transcriptions",
-    "tts": "audio/speech"
+    "asr": "audio/transcriptions"
   },
   "class": "local",
   "models": []

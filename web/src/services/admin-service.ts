@@ -147,12 +147,6 @@ const {
   adminListResources,
 
   adminGetSystemVersion,
-
-  adminListSandboxProviders,
-  adminGetSandboxProviderSchema,
-  adminGetSandboxConfig,
-  adminSetSandboxConfig,
-  adminTestSandboxConnection,
 } = api;
 
 type ResponseData<D = NonNullable<unknown>> = {
@@ -262,51 +256,3 @@ export const listResources = () =>
 
 export const getSystemVersion = () =>
   request.get<ResponseData<{ version: string }>>(adminGetSystemVersion);
-
-// Sandbox settings APIs
-export const listSandboxProviders = () =>
-  request.get<ResponseData<AdminService.SandboxProvider[]>>(
-    adminListSandboxProviders,
-  );
-
-export const getSandboxProviderSchema = (providerId: string) =>
-  request.get<ResponseData<Record<string, AdminService.SandboxConfigField>>>(
-    adminGetSandboxProviderSchema(providerId),
-  );
-
-export const getSandboxConfig = (providerType?: string) =>
-  request.get<ResponseData<AdminService.SandboxConfig>>(adminGetSandboxConfig, {
-    params: { provider_type: providerType },
-  });
-
-export const setSandboxConfig = (params: {
-  providerType: string;
-  config: Record<string, unknown>;
-}) =>
-  request.post<ResponseData<AdminService.SandboxConfig>>(
-    adminSetSandboxConfig,
-    {
-      provider_type: params.providerType,
-      config: params.config,
-    },
-  );
-
-export const testSandboxConnection = (params: {
-  providerType: string;
-  config: Record<string, unknown>;
-}) =>
-  request.post<
-    ResponseData<{
-      success: boolean;
-      message: string;
-      details?: {
-        exit_code: number;
-        execution_time: number;
-        stdout: string;
-        stderr: string;
-      };
-    }>
-  >(adminTestSandboxConnection, {
-    provider_type: params.providerType,
-    config: params.config,
-  });

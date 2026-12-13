@@ -388,37 +388,6 @@ func TestUpdateChunksKeywordRemovalReadsModifiesWrites(t *testing.T) {
 	}
 }
 
-// TestUpdateChunksMemoryContentRewritesTokenizedCompanion checks that a
-// memory content update re-derives the tokenized lookup column.
-func TestUpdateChunksMemoryContentRewritesTokenizedCompanion(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatB}, db)
-
-	expectCount(mock, tableCountQuery(), "memory_t1")
-	expectListColumns(mock, "memory_t1",
-		[2]string{"id", "varchar"}, [2]string{"memory_id", "varchar"},
-		[2]string{"content_ltks", "text"}, [2]string{"tokenized_content_ltks", "text"},
-	)
-	mock.ExpectExec(regexp.QuoteMeta(
-		`UPDATE "memory_t1" SET "content_ltks" = $1, "tokenized_content_ltks" = $2 WHERE "id" = $3 AND "memory_id" = $4`)).
-		WithArgs("new text", sqlmock.AnyArg(), "m1_1", "mem-1").
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	if err := engine.UpdateChunks(context.Background(),
-		map[string]interface{}{"id": "m1_1"},
-		map[string]interface{}{"content": "new text"},
-		"memory_t1", "mem-1"); err != nil {
-		t.Fatal(err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestUpdateChunksMissingTableReportsIndexNotFound checks the error shape
 // when the named table does not exist.
 func TestUpdateChunksMissingTableReportsIndexNotFound(t *testing.T) {
@@ -506,34 +475,22 @@ func TestGetChunkScopedQuery(t *testing.T) {
 		t.Fatalf("keyword decode = %#v", chunk["important_kwd"])
 	}
 
-	// Memory rows report not-found instead of nil.
-	mock.ExpectQuery(regexp.QuoteMeta(tableCountQuery())).WithArgs("memory_t1").
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	if _, err := engine.GetChunk(context.Background(), "memory_t1", "m1_1", []string{"mem-1"}); !errors.Is(err, types.ErrDocumentNotFound) {
-		t.Fatalf("err = %v", err)
-	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// TestTableKindRouting checks tableKind classification across skill,
-// memory, and chunk tables.
 func TestTableKindRouting(t *testing.T) {
 	cases := []struct {
-		table    string
-		datasets []string
-		want     string
+		table string
+		want  string
 	}{
-		{"memory_t1", []string{"mem-1"}, "memory"},
-		{"skill_t1", nil, "skill"},
-		{"t1", []string{"skill"}, "skill"},
-		{"ragflow_doc_meta_tenant", nil, "metadata"},
-		{"t1", []string{"kb-1"}, "chunk"},
+		{"ragflow_doc_meta_tenant", "metadata"},
+		{"t1", "chunk"},
 	}
 	for _, test := range cases {
-		if got := tableKind(test.table, test.datasets...); got != test.want {
-			t.Fatalf("tableKind(%q, %v) = %q, want %q", test.table, test.datasets, got, test.want)
+		if got := tableKind(test.table); got != test.want {
+			t.Fatalf("tableKind(%q) = %q, want %q", test.table, got, test.want)
 		}
 	}
 }

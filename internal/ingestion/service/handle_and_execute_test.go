@@ -18,17 +18,14 @@ package service
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/engine"
 	"ragflow/internal/entity"
 	"ragflow/internal/ingestion/testutil"
-	servicepkg "ragflow/internal/service"
 	"ragflow/internal/service/ingestprogress"
 )
 
@@ -87,72 +84,6 @@ func TestHandleAndExecute_RedeliveryOpensFreshAttemptAndPropagatesToken(t *testi
 		if propagated[i] != beginner.attemptIDs[i] {
 			t.Fatalf("delivery %d ran with token %q, want %q (context hand-off broken)", i, propagated[i], beginner.attemptIDs[i])
 		}
-	}
-}
-
-// TestHandleAndExecute_MemoryTaskIDInvokesRunner verifies memory deliveries
-// need only the task id because execution input lives in the database.
-func TestHandleAndExecute_MemoryTaskIDInvokesRunner(t *testing.T) {
-	ingestor := newUnitIngestor("test-mem-malformed", 1)
-	ingestor.SetMemoryMessageService(servicepkg.NewMemoryMessageService(servicepkg.NewMemoryService(dao.DB, engine.Get())))
-
-	runnerCalled := false
-	ingestor.runMemoryTask = func(ctx context.Context, taskID, leaseOwner string) (servicepkg.MemoryTaskDisposition, error) {
-		runnerCalled = true
-		if taskID != "mem-bad-payload" || leaseOwner == "" {
-			t.Fatalf("runner identity = %q/%q", taskID, leaseOwner)
-		}
-		return servicepkg.MemoryTaskAcknowledge, nil
-	}
-
-	handle := &fakeTaskHandle{msg: common.TaskMessage{
-		TaskID:   "mem-bad-payload",
-		TaskType: common.TaskTypeMemory,
-	}}
-
-	ingestor.handleAndExecute(nil, handle)
-
-	if !runnerCalled {
-		t.Fatal("expected runMemoryTask to be called with task id only")
-	}
-	if handle.acks.Load() != 1 || handle.nacks.Load() != 0 {
-		t.Fatalf("expected 1 Ack/0 Nack, got acks=%d nacks=%d", handle.acks.Load(), handle.nacks.Load())
-	}
-}
-
-// TestHandleAndExecute_MemoryExtractorDisabledAcks verifies that a memory task
-// received when memory extractor is disabled is ack-skipped.
-func TestHandleAndExecute_MemoryExtractorDisabledAcks(t *testing.T) {
-	ingestor := newUnitIngestor("test-mem-disabled", 1)
-	// memorySvc is nil
-
-	handle := &fakeTaskHandle{msg: common.TaskMessage{
-		TaskID:   "mem-disabled",
-		TaskType: common.TaskTypeMemory,
-	}}
-
-	ingestor.handleAndExecute(nil, handle)
-
-	if handle.acks.Load() != 1 || handle.nacks.Load() != 0 {
-		t.Fatalf("expected 1 Ack/0 Nack, got acks=%d nacks=%d", handle.acks.Load(), handle.nacks.Load())
-	}
-}
-
-// TestHandleAndExecute_MemoryEmptyTaskIDAcks verifies that a memory task with
-// an empty task ID is ack-skipped.
-func TestHandleAndExecute_MemoryEmptyTaskIDAcks(t *testing.T) {
-	ingestor := newUnitIngestor("test-mem-empty-id", 1)
-	ingestor.SetMemoryMessageService(servicepkg.NewMemoryMessageService(servicepkg.NewMemoryService(dao.DB, engine.Get())))
-
-	handle := &fakeTaskHandle{msg: common.TaskMessage{
-		TaskID:   "",
-		TaskType: common.TaskTypeMemory,
-	}}
-
-	ingestor.handleAndExecute(nil, handle)
-
-	if handle.acks.Load() != 1 || handle.nacks.Load() != 0 {
-		t.Fatalf("expected 1 Ack/0 Nack, got acks=%d nacks=%d", handle.acks.Load(), handle.nacks.Load())
 	}
 }
 
@@ -476,48 +407,6 @@ func TestHandleAndExecute_DocumentDuplicateClaimRenewsLease(t *testing.T) {
 	}
 	if doc.Progress != 0.42 || doc.ChunkNum != 7 || doc.TokenNum != 9 || doc.ProcessDuration != 12.5 {
 		t.Fatalf("duplicate delivery rewrote document state: progress=%v chunks=%d tokens=%d duration=%v", doc.Progress, doc.ChunkNum, doc.TokenNum, doc.ProcessDuration)
-	}
-}
-
-// TestHandleAndExecute_MemoryUnsettledDispositionDefersToDurableRecovery
-// verifies DB lease admission controls settlement for duplicate or failed work.
-func TestHandleAndExecute_MemoryUnsettledDispositionDefersToDurableRecovery(t *testing.T) {
-	ingestor := newUnitIngestor("test-mem-dup", 1)
-	ingestor.SetMemoryMessageService(servicepkg.NewMemoryMessageService(servicepkg.NewMemoryService(dao.DB, engine.Get())))
-	ingestor.runMemoryTask = func(context.Context, string, string) (servicepkg.MemoryTaskDisposition, error) {
-		return servicepkg.MemoryTaskLeaveUnsettled, nil
-	}
-
-	handle := &fakeTaskHandle{msg: common.TaskMessage{
-		TaskID:   "mem-dup-1",
-		TaskType: common.TaskTypeMemory,
-	}}
-
-	ingestor.handleAndExecute(nil, handle)
-
-	if handle.acks.Load() != 0 || handle.nacks.Load() != 0 {
-		t.Fatalf("expected 0 Ack/0 Nack, got acks=%d nacks=%d", handle.acks.Load(), handle.nacks.Load())
-	}
-}
-
-// TestHandleAndExecute_MemoryPersistedRetryAcks verifies an execution error is
-// still acknowledged after the service durably schedules its retry.
-func TestHandleAndExecute_MemoryPersistedRetryAcks(t *testing.T) {
-	ingestor := newUnitIngestor("test-mem-retry", 1)
-	ingestor.SetMemoryMessageService(servicepkg.NewMemoryMessageService(servicepkg.NewMemoryService(dao.DB, engine.Get())))
-	ingestor.runMemoryTask = func(context.Context, string, string) (servicepkg.MemoryTaskDisposition, error) {
-		return servicepkg.MemoryTaskAcknowledge, errors.New("retry scheduled")
-	}
-
-	handle := &fakeTaskHandle{msg: common.TaskMessage{
-		TaskID:   "mem-retry-1",
-		TaskType: common.TaskTypeMemory,
-	}}
-
-	ingestor.handleAndExecute(nil, handle)
-
-	if handle.acks.Load() != 1 || handle.nacks.Load() != 0 {
-		t.Fatalf("expected 1 Ack/0 Nack, got acks=%d nacks=%d", handle.acks.Load(), handle.nacks.Load())
 	}
 }
 

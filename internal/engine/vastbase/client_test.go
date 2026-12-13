@@ -215,7 +215,7 @@ func TestAdjustChunkPagerankSQL(t *testing.T) {
 
 // TestValidateIdentifier checks accepted and rejected identifier names.
 func TestValidateIdentifier(t *testing.T) {
-	for _, name := range []string{"t1", "memory_x", "skill_abc", "ragflow_doc_meta_tenant-1"} {
+	for _, name := range []string{"t1", "ragflow_abc", "ragflow_doc_meta_tenant-1"} {
 		if err := validateIdentifier(name); err != nil {
 			t.Fatalf("validateIdentifier(%q) = %v", name, err)
 		}

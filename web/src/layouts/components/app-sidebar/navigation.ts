@@ -50,9 +50,9 @@ export const NavItems: NavItem[] = [
   {
     key: NavItemKey.Context,
     path: Routes.Datasets,
-    labelKey: 'sidebar.context',
+    labelKey: 'header.dataset',
     icon: ContextIcon,
-    activeAliases: [Routes.DatasetBase, Routes.Memories, Routes.Memory],
+    activeAliases: [Routes.DatasetBase],
   },
   {
     key: NavItemKey.Application,
@@ -113,22 +113,6 @@ export const IntegrationsNavItem = {
   icon: LucidePlug,
 };
 
-// Page-level pill tabs rendered above the list pages of a sidebar group.
-export interface PageTabGroup {
-  key: NavItemKey.Context;
-  tabs: { path: string; labelKey: string }[];
-}
-
-export const PageTabGroups: PageTabGroup[] = [
-  {
-    key: NavItemKey.Context,
-    tabs: [
-      { path: Routes.Datasets, labelKey: 'header.dataset' },
-      { path: Routes.Memories, labelKey: 'header.memories' },
-    ],
-  },
-];
-
 export function getActiveNavItemKey(pathname: string): NavItemKey | undefined {
   const item = NavItems.find(
     (x) =>
@@ -144,17 +128,6 @@ export function getActiveIntegrationKey(pathname: string): string | undefined {
   return IntegrationChildren.find((x) => matchesPath(pathname, x.path))?.key;
 }
 
-export function getActivePageTab(pathname: string) {
-  const group = PageTabGroups.find((g) =>
-    g.tabs.some((tab) => matchesPath(pathname, tab.path)),
-  );
-  if (!group) {
-    return undefined;
-  }
-  const activeTab = group.tabs.find((tab) => matchesPath(pathname, tab.path));
-  return { group, activePath: activeTab?.path ?? group.tabs[0].path };
-}
-
 export function useActiveNavigation() {
   const { pathname } = useLocation();
 
@@ -162,7 +135,6 @@ export function useActiveNavigation() {
     () => ({
       activeNavKey: getActiveNavItemKey(pathname),
       activeIntegrationKey: getActiveIntegrationKey(pathname),
-      pageTab: getActivePageTab(pathname),
     }),
     [pathname],
   );

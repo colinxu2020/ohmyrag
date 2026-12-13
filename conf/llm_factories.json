@@ -186,7 +186,7 @@
         {
             "name": "OpenAI",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TTS,TEXT RE-RANK,SPEECH2TEXT,MODERATION",
+            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,SPEECH2TEXT,MODERATION",
             "status": "1",
             "rank": "999",
             "url": "https://api.openai.com/v1",
@@ -364,13 +364,6 @@
                     "tags": "SPEECH2TEXT",
                     "max_tokens": 26214400,
                     "model_type": "speech2text",
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "tts-1",
-                    "tags": "TTS",
-                    "max_tokens": 2048,
-                    "model_type": "tts",
                     "is_tools": false
                 }
             ]
@@ -553,7 +546,7 @@
         {
             "name": "Tongyi-Qianwen",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,TTS,SPEECH2TEXT,MODERATION",
+            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,SPEECH2TEXT,MODERATION",
             "status": "1",
             "rank": "994",
             "url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -1151,20 +1144,6 @@
                     "is_tools": false
                 },
                 {
-                    "llm_name": "qwen3-tts-flash-realtime",
-                    "model_type": [
-                        "tts"
-                    ],
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "qwen3-tts-flash",
-                    "model_type": [
-                        "tts"
-                    ],
-                    "is_tools": false
-                },
-                {
                     "llm_name": "deepseek-v4-pro",
                     "max_tokens": 1048576,
                     "model_type": [
@@ -1542,18 +1521,6 @@
                     "tags": "TEXT EMBEDDING,2K",
                     "max_tokens": 2048,
                     "model_type": "embedding"
-                },
-                {
-                    "llm_name": "sambert-zhide-v1",
-                    "tags": "TTS",
-                    "max_tokens": 2048,
-                    "model_type": "tts"
-                },
-                {
-                    "llm_name": "sambert-zhiru-v1",
-                    "tags": "TTS",
-                    "max_tokens": 2048,
-                    "model_type": "tts"
                 },
                 {
                     "llm_name": "text-embedding-v3",
@@ -2000,7 +1967,7 @@
         {
             "name": "Xinference",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TTS,SPEECH2TEXT,MODERATION,TEXT RE-RANK",
+            "tags": "LLM,TEXT EMBEDDING,SPEECH2TEXT,MODERATION,TEXT RE-RANK",
             "status": "1",
             "llm": []
         },
@@ -3642,7 +3609,7 @@
         {
             "name": "StepFun",
             "logo": "",
-            "tags": "LLM,IMAGE2TEXT,SPEECH2TEXT,TTS",
+            "tags": "LLM,IMAGE2TEXT,SPEECH2TEXT",
             "status": "1",
             "llm": [
                 {
@@ -3739,20 +3706,6 @@
                         "chat"
                     ],
                     "is_tools": true
-                },
-                {
-                    "llm_name": "step-tts-mini",
-                    "tags": "TTS,1000c",
-                    "max_tokens": 1000,
-                    "model_type": "tts",
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "step-tts-vivid",
-                    "tags": "TTS,1000c",
-                    "max_tokens": 1000,
-                    "model_type": "tts",
-                    "is_tools": false
                 },
                 {
                     "llm_name": "step-asr",
@@ -4339,7 +4292,7 @@
         {
             "name": "SILICONFLOW",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT,TTS,SPEECH2TEXT",
+            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT,SPEECH2TEXT",
             "status": "1",
             "rank": "986",
             "url": "https://api.siliconflow.cn/v1",
@@ -4886,27 +4839,13 @@
                     "max_tokens": 8192,
                     "model_type": "rerank",
                     "is_tools": false
-                },
-                {
-                    "llm_name": "fnlp/MOSS-TTSD-v0.5",
-                    "tags": "TTS",
-                    "max_tokens": 26214400,
-                    "model_type": "tts",
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "FunAudioLLM/CosyVoice2-0.5B",
-                    "tags": "TTS",
-                    "max_tokens": 26214400,
-                    "model_type": "tts",
-                    "is_tools": false
                 }
             ]
         },
         {
             "name": "siliconflow_intl",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT,TTS",
+            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT",
             "status": "1",
             "llm": [
                 {
@@ -5328,13 +5267,6 @@
                     "max_tokens": 33000,
                     "model_type": "chat",
                     "is_tools": true
-                },
-                {
-                    "llm_name": "IndexTeam/IndexTTS-2",
-                    "tags": "TTS",
-                    "max_tokens": 1000,
-                    "model_type": "tts",
-                    "is_tools": false
                 }
             ]
         },
@@ -5617,7 +5549,7 @@
         {
             "name": "XunFei Spark",
             "logo": "",
-            "tags": "LLM,TTS",
+            "tags": "LLM",
             "status": "1",
             "llm": [
                 {
@@ -5699,7 +5631,7 @@
         {
             "name": "Fish Audio",
             "logo": "",
-            "tags": "TTS",
+            "tags": "",
             "status": "1",
             "llm": []
         },
@@ -6417,14 +6349,14 @@
         {
             "name": "GPUStack",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TTS,SPEECH2TEXT,TEXT RE-RANK",
+            "tags": "LLM,TEXT EMBEDDING,SPEECH2TEXT,TEXT RE-RANK",
             "status": "1",
             "llm": []
         },
         {
             "name": "DeepInfra",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TTS,SPEECH2TEXT,MODERATION",
+            "tags": "LLM,TEXT EMBEDDING,SPEECH2TEXT,MODERATION",
             "status": "1",
             "llm": [
                 {
@@ -6551,21 +6483,6 @@
                     "llm_name": "google/gemma-3-4b-it",
                     "tags": "LLM,CHAT",
                     "model_type": "chat"
-                },
-                {
-                    "llm_name": "hexgrad/Kokoro-82M",
-                    "tags": "TTS",
-                    "model_type": "tts"
-                },
-                {
-                    "llm_name": "canopylabs/orpheus-3b-0.1-ft",
-                    "tags": "TTS",
-                    "model_type": "tts"
-                },
-                {
-                    "llm_name": "sesame/csm-1b",
-                    "tags": "TTS",
-                    "model_type": "tts"
                 },
                 {
                     "llm_name": "microsoft/Phi-4-multimodal-instruct",
@@ -7177,13 +7094,6 @@
                     "max_tokens": 26214400,
                     "model_type": "speech2text",
                     "is_tools": false
-                },
-                {
-                    "llm_name": "tts-1",
-                    "tags": "TTS",
-                    "max_tokens": 2048,
-                    "model_type": "tts",
-                    "is_tools": false
                 }
             ],
             "url": "https://api.cometapi.com/v1"
@@ -7487,13 +7397,6 @@
                     "tags": "SPEECH2TEXT",
                     "max_tokens": 26214400,
                     "model_type": "speech2text",
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "tts-1",
-                    "tags": "TTS",
-                    "max_tokens": 2048,
-                    "model_type": "tts",
                     "is_tools": false
                 }
             ],
@@ -8438,7 +8341,7 @@
         {
             "name": "FuturMix",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,IMAGE2TEXT,SPEECH2TEXT,TTS,TEXT RE-RANK",
+            "tags": "LLM,TEXT EMBEDDING,IMAGE2TEXT,SPEECH2TEXT,TEXT RE-RANK",
             "status": "1",
             "url": "https://futurmix.ai/v1",
             "llm": [
@@ -8520,20 +8423,6 @@
                     "tags": "TEXT EMBEDDING,8K",
                     "max_tokens": 8191,
                     "model_type": "embedding",
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "tts-1",
-                    "tags": "TTS",
-                    "max_tokens": 4096,
-                    "model_type": "tts",
-                    "is_tools": false
-                },
-                {
-                    "llm_name": "tts-1-hd",
-                    "tags": "TTS",
-                    "max_tokens": 4096,
-                    "model_type": "tts",
                     "is_tools": false
                 },
                 {
@@ -8748,7 +8637,7 @@
         {
             "name": "RAGcon",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TTS,TEXT RE-RANK,SPEECH2TEXT,IMAGE2TEXT",
+            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,SPEECH2TEXT,IMAGE2TEXT",
             "status": "1",
             "llm": [],
             "url": "https://connect.ragcon.com/v1"
@@ -8811,7 +8700,7 @@
         {
             "name": "New API",
             "logo": "",
-            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT,TTS,SPEECH2TEXT",
+            "tags": "LLM,TEXT EMBEDDING,TEXT RE-RANK,IMAGE2TEXT,SPEECH2TEXT",
             "status": "1",
             "llm": [],
             "rank": "885"

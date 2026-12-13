@@ -31,7 +31,6 @@ const (
 	modelTypeRerank    = "rerank"
 	modelTypeASR       = "asr"
 	modelTypeVision    = "vlm"
-	modelTypeTTS       = "tts"
 	modelTypeOCR       = "ocr"
 	modelTypeDecision  = "decision"
 )
@@ -48,8 +47,8 @@ var (
 )
 
 // InferModelTypes derives RAGFlow LLM model types from the model name using
-// keyword heuristics, covering all seven supported types: chat, embedding,
-// rerank, asr, tts, ocr, and vlm (always combined with chat).
+// keyword heuristics, covering the supported types: chat, embedding,
+// rerank, asr, ocr, and vlm (always combined with chat).
 func InferModelTypes(modelName string) []string {
 	modelName = strings.TrimSpace(modelName)
 	if modelName == "" {
@@ -112,8 +111,6 @@ func inferModelTypesByName(modelName string) []string {
 		return []string{modelTypeOCR}
 	case hasToken("asr", "stt", "transcribe", "transcriber", "whisper", "audio"):
 		return []string{modelTypeASR}
-	case hasToken("tts") || strings.Contains(lowerName, "text-to-speech"):
-		return []string{modelTypeTTS}
 	case hasToken("embed", "embedding", "embeddings", "bge", "e5"):
 		return []string{modelTypeEmbedding}
 	case strings.Contains(lowerName, "qwen-vl") ||

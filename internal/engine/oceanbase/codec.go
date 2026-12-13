@@ -61,18 +61,6 @@ var knownChunkColumns = func() map[string]bool {
 	return known
 }()
 
-var memoryFieldToColumn = map[string]string{
-	"message_type": "message_type_kwd",
-	"status":       "status_int",
-	"content":      "content_ltks",
-}
-
-var memoryColumnToField = map[string]string{
-	"message_type_kwd": "message_type",
-	"status_int":       "status",
-	"content_ltks":     "content",
-}
-
 // normalizeChunk builds the row for a chunk table. tableColumns is the live
 // column set of the target table: a field the table has is written to its
 // column, anything else goes into the extra JSON column, which is where an
@@ -162,102 +150,6 @@ func mapChunkField(field string) string {
 		return "_order_id"
 	}
 	return field
-}
-
-func normalizeMemory(document map[string]interface{}) (map[string]interface{}, error) {
-	result := make(map[string]interface{}, len(memoryColumns)+1)
-	for _, column := range memoryColumns {
-		result[column.name] = nil
-	}
-	for key, value := range document {
-		if mapped, ok := memoryFieldToColumn[key]; ok {
-			key = mapped
-		}
-		if key == "content_embed" {
-			vector, ok := floatSlice(value)
-			if !ok || len(vector) == 0 {
-				continue
-			}
-			key = common.VectorColumnName(len(vector))
-			value = vector
-		}
-		if vectorColumnPattern.MatchString(key) {
-			encoded, err := encodeVector(value)
-			if err != nil {
-				return nil, fmt.Errorf("encode %s: %w", key, err)
-			}
-			result[key] = encoded
-			continue
-		}
-		if _, ok := result[key]; !ok {
-			continue
-		}
-		result[key] = value
-	}
-	if status, ok := result["status_int"].(bool); ok {
-		if status {
-			result["status_int"] = 1
-		} else {
-			result["status_int"] = 0
-		}
-	}
-	if result["status_int"] == nil {
-		result["status_int"] = 1
-	}
-	if result["zone_id"] == nil {
-		result["zone_id"] = 0
-	}
-	if content := stringValue(result["content_ltks"]); content != "" {
-		result["tokenized_content_ltks"] = tokenizeMemoryContent(content)
-	}
-	return result, nil
-}
-
-func tokenizeMemoryContent(content string) string {
-	tokens, err := tokenizer.Tokenize(content)
-	if err != nil {
-		return content
-	}
-	fineTokens, err := tokenizer.FineGrainedTokenize(tokens)
-	if err != nil {
-		return tokens
-	}
-	return fineTokens
-}
-
-func normalizeSkill(document map[string]interface{}, documentID string) (map[string]interface{}, error) {
-	result := make(map[string]interface{}, len(skillColumns)+1)
-	for _, column := range skillColumns {
-		result[column.name] = nil
-	}
-	for key, value := range document {
-		if vectorColumnPattern.MatchString(key) {
-			encoded, err := encodeVector(value)
-			if err != nil {
-				return nil, err
-			}
-			result[key] = encoded
-			continue
-		}
-		if _, ok := result[key]; ok {
-			result[key] = value
-		}
-	}
-	if stringValue(result["skill_id"]) == "" {
-		result["skill_id"] = documentID
-	}
-	for _, pair := range [][2]string{{"name", "name_tks"}, {"tags", "tags_tks"}, {"description", "description_tks"}, {"content", "content_tks"}} {
-		if result[pair[1]] != nil {
-			continue
-		}
-		original := stringValue(result[pair[0]])
-		tokens, err := tokenizer.Tokenize(original)
-		if err != nil {
-			tokens = original
-		}
-		result[pair[1]] = tokens
-	}
-	return result, nil
 }
 
 func encodeColumnValue(columnName string, value interface{}) (interface{}, error) {

@@ -461,9 +461,6 @@ export default {
       uploadFailed: 'Falha no carregamento',
       regenerate: 'Regenerar',
       read: 'Ler conteúdo',
-      tts: 'Texto para fala',
-      ttsTip:
-        'Certifique-se de selecionar um modelo TTS na página Configurações antes de habilitar esta opção para reproduzir texto como áudio.',
       relatedQuestion: 'Pergunta relacionada',
       answerTitle: 'R',
       multiTurn: 'Otimização de múltiplas interações',
@@ -560,9 +557,6 @@ export default {
       rerankModel: 'Modelo de Reordenação',
       rerankModelTip:
         'O modelo de rerank padrão para reranking de trechos. Se você não encontrar um modelo no menu suspenso, verifique a página Provedores de modelos para ver se o seu provedor de modelo oferece suporte a este modelo.',
-      ttsModel: 'Modelo TTS',
-      ttsModelTip:
-        'O modelo padrão de text-to-speech. Se você não encontrar um modelo no menu suspenso, verifique a página Provedores de modelos para ver se o seu provedor de modelo oferece suporte a este modelo.',
       workspace: 'Área de trabalho',
       upgrade: 'Atualizar',
       addLlmTitle: 'Adicionar LLM',
@@ -627,11 +621,7 @@ export default {
       yiyanAKMessage: 'Por favor, insira sua chave da API',
       addyiyanSK: 'Chave secreta yiyan',
       yiyanSKMessage: 'Por favor, insira sua chave secreta',
-      FishAudioModelNameMessage:
-        'Por favor, dê um nome ao seu modelo de síntese de voz',
-      addFishAudioAK: 'Chave da API Fish Audio',
       addFishAudioAKMessage: 'Por favor, insira sua chave da API',
-      addFishAudioRefID: 'ID de referência do FishAudio',
       addFishAudioRefIDMessage:
         'Por favor, insira o ID de referência (deixe em branco para usar o modelo padrão).',
       modelProvidersWarn: `Por favor, adicione tanto o modelo de incorporação quanto o LLM em <b>Configurações > Provedores de Modelo</b> primeiro. Depois, defina-os nas 'Configurações do modelo do sistema'.`,

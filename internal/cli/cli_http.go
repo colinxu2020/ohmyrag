@@ -360,8 +360,6 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APIListDatasetFilesCommand(commandCount, cmd)
 	case "api_list_searches":
 		return c.APIListSearchesCommand(commandCount, cmd)
-	case "api_list_memories":
-		return c.APIListMemoriesCommand(commandCount, cmd)
 	case "search_on_datasets":
 		return c.SearchOnDatasets(commandCount, cmd)
 	case "search_help":
@@ -373,8 +371,6 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APICreateDatasetCommand(commandCount, cmd)
 	case "api_create_search":
 		return c.APICreateSearchCommand(commandCount, cmd)
-	case "api_create_memory":
-		return c.APICreateMemoryCommand(commandCount, cmd)
 	case "api_create_model_group":
 		return c.APICreateModelGroupCommand(commandCount, cmd)
 	case "api_create_group":
@@ -439,8 +435,6 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.APIDropDatasetCommand(commandCount, cmd)
 	case "api_drop_search":
 		return c.APIDropSearchCommand(commandCount, cmd)
-	case "api_drop_memory":
-		return c.APIDropMemoryCommand(commandCount, cmd)
 	case "api_add_provider_instance":
 		return c.APIAddProviderInstanceCommand(commandCount, cmd)
 	case "api_list_provider_instances":
@@ -461,8 +455,6 @@ func (c *CLI) ExecuteUserCommand(commandCount int, cmd *Command) (ResponseIf, er
 		return c.EmbedUserTextCommand(commandCount, cmd)
 	case "api_rarank_user_document":
 		return c.APIRerankUserDocumentCommand(commandCount, cmd)
-	case "tts_user_command":
-		return c.APITTSUserCommand(commandCount, cmd)
 	case "asr_user_command":
 		return c.APIASRUserCommand(commandCount, cmd)
 	case "ocr_user_command":

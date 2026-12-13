@@ -119,237 +119,10 @@ export default {
       setting: 'Paramètres utilisateur',
       logout: 'Déconnexion',
       fileManager: 'Gestion des fichiers',
-      skills: 'Compétences',
       flow: 'Agent',
       search: 'Recherche',
       welcome: 'Bienvenue sur',
       dataset: 'Base de connaissances',
-      memories: 'Mémoire',
-    },
-    skills: {
-      title: 'Compétences',
-      selectSpace: 'Sélectionnez un espace de compétences pour commencer',
-      spacePlaceholder: "Entrez un nom d'espace",
-      createSpace: 'Créer un espace de compétences',
-      createSpaceTitle: 'Créer un nouvel espace de compétences',
-      createSpaceDescription:
-        'Créez un nouvel espace pour organiser et gérer vos compétences.',
-      spaceName: "Nom de l'espace",
-      spaceNamePlaceholder: 'ex. : mon-espace',
-      spaceNameRequired: "Veuillez entrer un nom d'espace",
-      noSpaces: 'Aucun espace de compétences. Créez le premier !',
-      enterSpace: 'Entrer',
-      spaceCreated: 'Espace de compétences créé avec succès',
-      spaceDeleted: 'Espace de compétences supprimé avec succès',
-      fetchError: 'Impossible de récupérer les compétences',
-      deleteSpaceTitle: "Supprimer l'espace de compétences",
-      deleteSpaceDescription:
-        'Êtes-vous sûr de vouloir supprimer cet espace de compétences ? Cette action est irréversible et toutes les compétences de cet espace seront définitivement supprimées.',
-      deleteSpaceName: "Nom de l'espace",
-      uploadSuccess: 'Compétence téléversée avec succès',
-      uploadError: 'Échec du téléversement de la compétence',
-      deleteSuccess: 'Compétence supprimée avec succès',
-      deleteError: 'Échec de la suppression de la compétence',
-      skillExists:
-        'Une compétence portant ce nom existe déjà. Veuillez la supprimer ou utiliser un nom différent.',
-      uploadSkill: 'Téléverser une compétence',
-      searchPlaceholder: 'Rechercher des compétences...',
-      noSkills: "Aucune compétence pour l'instant. Téléversez la première.",
-      noSearchResults: 'Aucune compétence ne correspond à votre recherche',
-      filesCount: '{{count}} fichiers',
-      foldersCount: '{{count}} dossiers',
-      pageInfo: 'Page {{current}} sur {{total}}',
-      totalSkills: '{{total}} compétences au total',
-      backToSkills: 'Retour aux compétences',
-      selectFileToView: 'Sélectionnez un fichier à afficher',
-      skillName: 'Nom de la compétence',
-      skillNamePlaceholder: 'ex. : ma-super-competence',
-      skillNameHelp:
-        'Seuls les lettres, chiffres, tirets et underscores sont autorisés',
-      source: 'Source',
-      version: 'Version',
-      skillVersion: 'Version',
-      skillVersionPlaceholder: 'ex. : 1.0.0',
-      versionFormatHelp: 'La version doit être au format semver (ex. : 1.0.0)',
-      versionRequired: 'La version est requise',
-      selectFilesOrFolder: 'Sélectionner des fichiers ou un dossier',
-      uploadDescription:
-        'Téléversez des fichiers de compétence. Vous pouvez glisser-déposer des fichiers ou sélectionner un dossier.',
-      selectFolder: 'Sélectionner un dossier',
-      dragFilesHint: 'ou glissez les fichiers ci-dessous',
-      dragFilesTitle: 'Glissez le dossier de compétence ici',
-      dragFilesDescription:
-        'Glissez-déposez un dossier de compétence ici, ou utilisez le bouton « Sélectionner un dossier » ci-dessous.',
-      filesSelected: '{{count}} fichiers sélectionnés',
-      uploading: 'Téléversement en cours...',
-      files: 'Fichiers',
-      noFiles: 'Aucun fichier',
-      versionHistory: 'Historique des versions',
-      selectVersion: 'Sélectionner une version à prévisualiser',
-      latest: 'Dernière',
-      metadata: {
-        basic: 'Informations de base',
-        emoji: 'Emoji',
-        skillKey: 'Clé de compétence',
-        always: 'Toujours actif',
-        primaryEnv: "Variable d'environnement principale",
-        requires: 'Prérequis',
-        requiredBins: 'Binaires requis',
-        requiredEnv: "Variables d'environnement requises",
-        anyBins: 'Au moins un requis',
-        install: 'Dépendances',
-        links: 'Liens',
-        homepage: "Page d'accueil",
-        repository: 'Dépôt',
-        documentation: 'Documentation',
-      },
-      validation: {
-        missing_skill_md:
-          'Compétence invalide : SKILL.md introuvable. Assurez-vous que votre répertoire de compétences contient un fichier SKILL.md valide.',
-        invalid_frontmatter:
-          'Compétence invalide : SKILL.md doit avoir un frontmatter valide (commencer et finir par ---).',
-        missing_name:
-          'Compétence invalide : le frontmatter de SKILL.md doit inclure un champ "name".',
-        invalid_name_format:
-          'Compétence invalide : "name" doit être en minuscules et compatible URL (lettres, chiffres, tirets uniquement).',
-        invalid_version:
-          'Compétence invalide : "version" doit être un semver valide (ex. : 1.0.0).',
-        invalid_metadata:
-          'Compétence invalide : les métadonnées contiennent des champs invalides.',
-        invalid_file_type:
-          'Compétence invalide : seuls les fichiers texte sont autorisés.',
-        invalid_path:
-          'Compétence invalide : le chemin du fichier contient des caractères invalides.',
-        file_too_large:
-          'Compétence invalide : la taille du fichier dépasse la limite de 5 Mo.',
-        total_size_exceeded:
-          'Compétence invalide : la taille totale du bundle dépasse la limite de 50 Mo.',
-        no_files:
-          'Aucun fichier sélectionné. Veuillez sélectionner un dossier de compétence.',
-        noValidFiles:
-          'Aucun fichier valide trouvé. Veuillez vérifier votre sélection.',
-        junkFilesFound:
-          'Fichiers temporaires détectés (ex. : .DS_Store). Veuillez les supprimer avant de téléverser.',
-        read_failed:
-          'Compétence invalide : impossible de lire le fichier SKILL.md.',
-        invalid: 'Format de compétence invalide.',
-        valid: 'Format de compétence valide. Prêt à téléverser.',
-        versionExists:
-          'Cette version existe déjà. Veuillez utiliser un numéro de version différent.',
-        error: 'Validation échouée',
-      },
-      parsedMetadata: 'Extrait depuis SKILL.md :',
-      addSkill: 'Ajouter une compétence',
-      upload: 'Téléverser',
-      importFromGit: 'Importer depuis Git',
-      gitPlatform: 'Plateforme',
-      repoUrl: 'URL du dépôt',
-      repoUrlHelp: "Prend en charge l'URL du dépôt avec un chemin optionnel",
-      accessToken: "Jeton d'accès",
-      githubTokenHelp:
-        'Pour les dépôts privés ou des limites de taux plus élevées (5000 req/heure)',
-      giteeTokenHelp:
-        'Pour les dépôts privés ou des limites de taux plus élevées (2000 req/heure)',
-      rateLimitInfo: 'Informations sur les limites de taux',
-      githubRateLimit:
-        'Dépôts publics : 60 requêtes/heure par IP. Utilisez un jeton pour 5000 req/heure.',
-      giteeRateLimit:
-        'Dépôts publics : 1000 requêtes/heure par IP. Utilisez un jeton pour 2000 req/heure.',
-      import: 'Importer',
-      importing: 'Importation en cours...',
-      configureSearch: 'Configurer la recherche',
-    },
-    skillSearch: {
-      configTitle: 'Configuration de la recherche de compétences',
-      configDesc:
-        'Configurez la façon dont les compétences sont indexées et recherchées',
-      embeddingModel: "Modèle d'embedding",
-      embeddingModelPlaceholder: "Sélectionnez un modèle d'embedding",
-      vectorSimilarityWeight: 'Poids de la similarité vectorielle',
-      similarityThreshold: 'Seuil de similarité',
-      topK: 'Top K résultats',
-      indexFields: "Champs d'index",
-      indexFieldsDesc:
-        "Sélectionnez les champs à inclure dans l'index de recherche",
-      fieldName: 'Nom',
-      fieldNameDesc: 'Nom de la compétence',
-      fieldTags: 'Étiquettes',
-      fieldTagsDesc: 'Étiquettes de la compétence',
-      fieldDescription: 'Description',
-      fieldDescriptionDesc: 'Description de la compétence',
-      fieldContent: 'Contenu',
-      fieldContentDesc: 'Contenu de la compétence (ex. : README)',
-      weight: 'Poids',
-      pureVector: 'Vectoriel uniquement',
-      hybrid: 'Hybride',
-      keyword: 'Mot-clé',
-      vector: 'Vectoriel',
-      keywordOnly: 'Mots-clés uniquement',
-      balanced: 'Équilibré',
-      vectorOnly: 'Vectoriel uniquement',
-      reindex: 'Tout réindexer',
-      reindexing: 'Réindexation en cours...',
-      reindexSuccess: 'Réindexation réussie',
-      pleaseSelectEmbeddingModel: "Veuillez sélectionner un modèle d'embedding",
-      saveSuccess: 'Enregistré avec succès',
-      saveError: "Échec de l'enregistrement",
-      semanticSearchPlaceholder: 'Rechercher des compétences par sens...',
-      switchToSemantic: 'Passer à la recherche sémantique',
-      switchToLocal: 'Passer à la recherche locale',
-    },
-    memory: {
-      taskLogDialog: {
-        title: 'Journal des tâches',
-        startTime: 'Heure de début',
-        status: 'Statut',
-        details: 'Détails',
-        success: 'Succès',
-        running: 'En cours',
-        failed: 'Échoué',
-      },
-      messages: {
-        forget: 'Oublier',
-        forgetMessageTip: 'Êtes-vous sûr de vouloir oublier ?',
-        messageDescription:
-          "L'extraction de mémoire est configurée avec les invites et la température des paramètres avancés.",
-        copied: 'Copié !',
-        contentEmbed: 'Contenu intégré',
-        content: 'Contenu',
-        delMessageWarn:
-          'Après avoir oublié, ce message ne sera plus récupéré par les agents.',
-        forgetMessage: 'Oublier le message',
-        sessionId: 'ID de session',
-        agent: 'Agent',
-        type: 'Type',
-        validDate: 'Date de validité',
-        forgetAt: 'Oublier le',
-        source: 'Source',
-        enable: 'Activer',
-        action: 'Action',
-      },
-      config: {
-        descriptionPlaceholder: 'Décrivez votre mémoire',
-        memorySizeTooltip:
-          "Tient compte du contenu de chaque message + son vecteur d'embedding (≈ Contenu + Dimensions × 8 octets).\nExemple : un message de 1 Ko avec un embedding de 1024 dimensions utilise ~9 Ko. La limite par défaut de 5 Mo contient ~500 messages de ce type.",
-        avatar: 'Avatar',
-        description: 'Description',
-        memorySize: 'Taille de la mémoire',
-        advancedSettings: 'Paramètres avancés',
-        permission: 'Permission',
-        onlyMe: 'Moi uniquement',
-        team: 'Équipe',
-        storageType: 'Type de stockage',
-        storageTypePlaceholder: 'Veuillez sélectionner le type de stockage',
-        forgetPolicy: "Politique d'oubli",
-        temperature: 'Température',
-        systemPrompt: 'Invite système',
-        systemPromptPlaceholder: "Veuillez entrer l'invite système",
-        userPrompt: 'Invite utilisateur',
-        userPromptPlaceholder: "Veuillez entrer l'invite utilisateur",
-      },
-      sideBar: {
-        messages: 'Messages',
-      },
     },
     knowledgeList: {
       welcome: 'Bon retour',
@@ -1041,9 +814,6 @@ Applicable lorsque vous avez besoin que le LLM résume le document entier.
       uploadFailed: 'Échec du téléversement',
       regenerate: 'Régénérer',
       read: 'Lire le contenu',
-      tts: 'Texte en parole',
-      ttsTip:
-        "Assurez-vous de sélectionner un modèle TTS dans la page Paramètres avant d'activer cette option pour jouer le texte en audio.",
       relatedQuestion: 'Question associée',
       answerTitle: 'R',
       multiTurn: 'Optimisation multi-tours',
@@ -1267,9 +1037,6 @@ Applicable lorsque vous avez besoin que le LLM résume le document entier.
       rerankModel: 'Modèle de rerank',
       rerankModelTip:
         'Le modèle de rerank par défaut pour le rerank des segments. Si vous ne trouvez pas de modèle dans la liste déroulante, consultez la page Fournisseurs de modèles pour voir si votre fournisseur le supporte.',
-      ttsModel: 'Modèle TTS',
-      ttsModelTip:
-        'Le modèle de synthèse vocale par défaut. Si vous ne trouvez pas de modèle dans la liste déroulante, consultez la page Fournisseurs de modèles pour voir si votre fournisseur le supporte.',
       workspace: 'Espace de travail',
       upgrade: 'Mettre à jour',
       addLlmTitle: 'Ajouter LLM',
@@ -1340,11 +1107,7 @@ Applicable lorsque vous avez besoin que le LLM résume le document entier.
       yiyanAKMessage: 'Veuillez saisir votre clé API',
       addyiyanSK: 'Clé secrète yiyan',
       yiyanSKMessage: 'Veuillez saisir votre clé secrète',
-      FishAudioModelNameMessage:
-        'Veuillez donner un nom à votre modèle de synthèse vocale',
-      addFishAudioAK: 'Clé API Fish Audio',
       addFishAudioAKMessage: 'Veuillez saisir votre clé API',
-      addFishAudioRefID: 'ID de référence FishAudio',
       addFishAudioRefIDMessage:
         "Veuillez saisir l'ID de référence (laissez vide pour utiliser le modèle par défaut).",
       GoogleModelIDMessage: 'Veuillez saisir votre ID modèle !',
@@ -1828,7 +1591,6 @@ Exemple : Virtual Hosted Style`,
         embedding: 'Embedding',
         rerank: 'Rerank',
         sequence2text: 'ASR',
-        tts: 'TTS',
         image2text: 'VLM',
         speech2text: 'ASR',
         decision: 'Decision',
@@ -2836,7 +2598,6 @@ Les informations structurées importantes peuvent inclure : noms, dates, lieux, 
         logs: 'Journaux',
         agentStatus: "Statut de l'agent :",
       },
-      saveToMemory: 'Enregistrer en mémoire',
       retrievalFrom: 'Récupération depuis',
       id: 'ID',
       state: 'État',
@@ -2952,33 +2713,6 @@ Ce processus agrège des variables de plusieurs branches en une seule variable p
       exitBulkManage: 'Quitter la gestion en masse',
       selected: 'Sélectionné',
     },
-    memories: {
-      llmTooltip:
-        'Analyse le contenu des conversations, extrait les informations clés et génère des résumés de mémoire structurés.',
-      embeddingModelTooltip:
-        'Convertit le texte en vecteurs numériques pour la recherche de similarité sémantique et la récupération de mémoire.',
-      embeddingModelError:
-        'Le type de mémoire est requis et "raw" ne peut pas être supprimé.',
-      memoryTypeTooltip: `Brut : le contenu brut du dialogue entre l'utilisateur et l'agent (requis par défaut).
-Mémoire sémantique : connaissances générales et faits sur l'utilisateur et le monde.
-Mémoire épisodique : enregistrements horodatés d'événements et d'expériences spécifiques.
-Mémoire procédurale : compétences acquises, habitudes et procédures automatisées.`,
-      raw: 'brut',
-      semantic: 'sémantique',
-      episodic: 'épisodique',
-      procedural: 'procédural',
-      editName: 'Modifier le nom',
-      memory: 'Mémoire',
-      createMemory: 'Créer une mémoire',
-      name: 'Nom',
-      memoryNamePlaceholder: 'nom de la mémoire',
-      memoryType: 'Type de mémoire',
-      embeddingModel: "Modèle d'embedding",
-      selectModel: 'Sélectionner un modèle',
-      llm: 'LLM',
-      delMemoryWarn:
-        'Après suppression, tous les messages de cette mémoire seront supprimés et ne pourront plus être récupérés par les agents.',
-    },
     search: {
       searchApps: 'Applications de recherche',
       createSearch: 'Créer une recherche',
@@ -3074,7 +2808,6 @@ Mémoire procédurale : compétences acquises, habitudes et procédures automati
       delFilesContent: '{{count}} fichiers sélectionnés',
       delChat: 'Supprimer le chat',
       delMember: 'Supprimer le membre',
-      delMemory: 'Supprimer la mémoire',
     },
     empty: {
       noMCP: 'Aucun serveur MCP disponible',
@@ -3086,10 +2819,6 @@ Mémoire procédurale : compétences acquises, habitudes et procédures automati
       notFoundChat: 'Chat introuvable',
       searchTitle: 'Aucune recherche créée pour le moment',
       notFoundSearch: 'Recherche introuvable',
-      memoryTitle: 'Aucune mémoire créée pour le moment',
-      notFoundMemory: 'Mémoire introuvable',
-      skillsTitle: 'Aucun espace de compétences créé pour le moment',
-      notFoundSkills: 'Espace de compétences introuvable',
       addNow: 'Ajouter maintenant',
     },
     admin: {
@@ -3114,7 +2843,6 @@ Mémoire procédurale : compétences acquises, habitudes et procédures automati
         search: 'Recherche',
         file: 'Fichier',
         team: 'Équipe',
-        memory: 'Mémoire',
       },
 
       permissionType: {
@@ -3126,40 +2854,9 @@ Mémoire procédurale : compétences acquises, habitudes et procédures automati
 
       serviceStatus: 'Services',
       userManagement: 'Utilisateurs',
-      sandboxSettings: 'Bac à sable',
       registrationWhitelist: 'Liste blanche',
       roles: 'Rôles',
       monitoring: 'Surveillance',
-
-      sandboxSettingsPage: {
-        description:
-          "Configurez le fournisseur de bac à sable pour l'exécution de code. Le bac à sable est utilisé par le composant Code dans les agents.",
-        providerSelection: 'Sélection du fournisseur',
-        providerSelectionDescription:
-          "Choisissez un fournisseur de bac à sable pour l'exécution de code",
-
-        namedProviderConfiguration: 'Configuration {{name}}',
-        namedProviderConfigurationDescription:
-          'Configurez les paramètres de connexion pour {{name}}.',
-
-        saveConfiguration: 'Enregistrer la configuration',
-        saving: 'Enregistrement…',
-
-        testConnectionResultModal: {
-          title: 'Résultat du test de connexion',
-          testing: 'Test de connexion au fournisseur de bac à sable…',
-          success: 'Connexion au fournisseur de bac à sable réussie',
-          failed: 'Échec de la connexion au fournisseur de bac à sable',
-
-          exitCode: 'Code de sortie',
-          executionTime: "Temps d'exécution",
-          stdout: 'Sortie standard',
-          stderr: "Sortie d'erreur / trace",
-        },
-
-        testConnection: 'Tester la connexion',
-        testing: 'Test en cours…',
-      },
 
       selectFile: 'Sélectionner un fichier',
       noFileSelected: 'Aucun fichier sélectionné',

@@ -53,7 +53,6 @@ func newOpenRouterForTest(baseURL string) *OpenRouterModel {
 			Chat:    "chat/completions",
 			Models:  "models",
 			ASR:     "audio/transcriptions",
-			TTS:     "audio/speech",
 			Balance: "credits",
 		},
 	)

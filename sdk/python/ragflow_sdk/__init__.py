@@ -29,6 +29,5 @@ from .ragflow import RAGFlow
 from .modules.dataset import DataSet
 from .modules.document import Document
 from .modules.chunk import Chunk
-from .modules.memory import Memory
 
 __version__ = importlib.metadata.version("ragflow_sdk")

@@ -213,20 +213,6 @@ const apiEndpoints = {
     `${restAPIv1}/datasets/${datasetId}/artifacts/structure`,
   clearWiki: (datasetId: string) =>
     `${restAPIv1}/datasets/${datasetId}/artifacts`,
-  getDatasetSkillTree: (datasetId: string) =>
-    `${restAPIv1}/datasets/${datasetId}/skills`,
-  getDatasetSkillPage: (datasetId: string, skillKwd: string) =>
-    `${restAPIv1}/datasets/${datasetId}/skills/${skillKwd
-      .split('/')
-      .map((s) => encodeURIComponent(s))
-      .join('/')}`,
-  deleteDatasetSkillTree: (datasetId: string) =>
-    `${restAPIv1}/datasets/${datasetId}/skills`,
-  deleteDatasetSkillPage: (datasetId: string, skillKwd: string) =>
-    `${restAPIv1}/datasets/${datasetId}/skills/${skillKwd
-      .split('/')
-      .map((s) => encodeURIComponent(s))
-      .join('/')}`,
   getDatasetNav: (datasetId: string) =>
     `${restAPIv1}/datasets/${datasetId}/navigation`,
   getDatasetNavChildren: (datasetId: string, name: string) =>
@@ -356,19 +342,6 @@ const apiEndpoints = {
     `${restAPIv1}/searches/${params.search_id}`,
   updateSearchSetting: (params: { search_id: string }) =>
     `${restAPIv1}/searches/${params.search_id}`,
-  // memory
-  createMemory: `${restAPIv1}/memories`,
-  getMemoryList: `${restAPIv1}/memories`,
-  getMemoryConfig: (id: string) => `${restAPIv1}/memories/${id}/config`,
-  deleteMemory: (id: string) => `${restAPIv1}/memories/${id}`,
-  getMemoryDetail: (id: string) => `${restAPIv1}/memories/${id}`,
-  updateMemorySetting: (id: string) => `${restAPIv1}/memories/${id}`,
-  deleteMemoryMessage: (data: { memory_id: string; message_id: string }) =>
-    `${restAPIv1}/messages/${data.memory_id}:${data.message_id}`,
-  getMessageContent: (data: { memory_id: string; message_id: string }) =>
-    `${restAPIv1}/messages/${data.memory_id}:${data.message_id}/content`,
-  updateMessageState: (data: { memory_id: string; message_id: string }) =>
-    `${restAPIv1}/messages/${data.memory_id}:${data.message_id}`,
 
   // data pipeline
   listBuiltinPipelines: `${restAPIv1}/pipelines`,
@@ -414,23 +387,6 @@ const apiEndpoints = {
   adminListResources: `${restAPIv1}/admin/roles/resources`,
 
   adminGetSystemVersion: `${restAPIv1}/admin/version`,
-
-  // Sandbox settings
-  adminListSandboxProviders: `${restAPIv1}/admin/sandbox/providers`,
-  adminGetSandboxProviderSchema: (providerId: string) =>
-    `${restAPIv1}/admin/sandbox/providers/${providerId}/schema`,
-  adminGetSandboxConfig: `${restAPIv1}/admin/sandbox/config`,
-  adminSetSandboxConfig: `${restAPIv1}/admin/sandbox/config`,
-  adminTestSandboxConnection: `${restAPIv1}/admin/sandbox/test`,
-
-  // Skill spaces
-  skillSpaces: `${restAPIv1}/skills/spaces`,
-  skillSpace: (spaceId: string) => `${restAPIv1}/skills/spaces/${spaceId}`,
-  skillSpaceByFolder: `${restAPIv1}/skills/space/by-folder`,
-  skillConfig: `${restAPIv1}/skills/config`,
-  skillSearch: `${restAPIv1}/skills/search`,
-  skillIndex: `${restAPIv1}/skills/index`,
-  skillReindex: `${restAPIv1}/skills/reindex`,
 };
 
 // Enterprise customization overlays: the enterprise repository carries real

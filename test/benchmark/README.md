@@ -83,9 +83,6 @@ Auth and bootstrap flags (used when --api-key is not provided)
   --tenant-asr-id
     Tenant ASR model ID (default empty).
     Env: RAGFLOW_TENANT_ASR_ID
-  --tenant-tts-id
-    Tenant TTS model ID.
-    Env: RAGFLOW_TENANT_TTS_ID
 ```
 
 Dataset/document flags

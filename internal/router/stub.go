@@ -51,7 +51,6 @@ func allowAll() gin.HandlerFunc {
 func ToggleDataset() gin.HandlerFunc { return allowAll() }
 func ToggleSearch() gin.HandlerFunc  { return allowAll() }
 func ToggleFile() gin.HandlerFunc    { return allowAll() }
-func ToggleMemory() gin.HandlerFunc  { return allowAll() }
 func ToggleModel() gin.HandlerFunc   { return allowAll() }
 
 // registerWikiPageVersionRoutesEE registers no wiki page history routes in the

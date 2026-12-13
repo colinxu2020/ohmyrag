@@ -15,13 +15,7 @@
  */
 
 /** What a model is used as. VLM is a chat model that also accepts images. */
-export type GPUStackModelKind =
-  | 'chat'
-  | 'vlm'
-  | 'embedding'
-  | 'rerank'
-  | 'asr'
-  | 'tts';
+export type GPUStackModelKind = 'chat' | 'vlm' | 'embedding' | 'rerank' | 'asr';
 
 /** Display order of the model groups. */
 export const GPUSTACK_MODEL_KINDS: GPUStackModelKind[] = [
@@ -30,7 +24,6 @@ export const GPUSTACK_MODEL_KINDS: GPUStackModelKind[] = [
   'embedding',
   'rerank',
   'asr',
-  'tts',
 ];
 
 /** Used when GPUStack does not report a context length (audio models). */
@@ -56,7 +49,6 @@ export function kindFromModelTypes(types?: string[] | null): GPUStackModelKind {
   if (list.includes('embedding')) return 'embedding';
   if (list.includes('rerank')) return 'rerank';
   if (list.includes('asr') || list.includes('speech2text')) return 'asr';
-  if (list.includes('tts')) return 'tts';
   return 'chat';
 }
 

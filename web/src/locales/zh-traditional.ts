@@ -568,8 +568,6 @@ export default {
       uploadFailed: '上傳失敗',
       regenerate: '重新生成',
       read: '朗讀內容',
-      tts: '文字轉語音',
-      ttsTip: '是否用語音轉換播放語音，請先在設定裡面選擇TTS（語音轉換模型）。',
       relatedQuestion: '相關問題',
       answerTitle: '智慧回答',
       multiTurn: '多輪對話優化',
@@ -710,9 +708,6 @@ export default {
       systemModelSettings: '設定預設模型',
       chatModel: '聊天模型',
       chatModelTip: '所有新創建的知識庫都會使用默認的聊天模型。',
-      ttsModel: '語音合成模型',
-      ttsModelTip:
-        '默認的tts模型會被用於在對話過程中請求語音生成時使用。如未显示可选模型，請前往「模型供應商」頁面，確認你的模型供应商是否提供该模型。',
       embeddingModel: '嵌入模型',
       embeddingModelTip:
         '如未顯示可選模型，前往「模型供應商」頁面，確認你的模型供應商是否提供該模型。',
@@ -788,10 +783,7 @@ export default {
       yiyanAKMessage: '請輸入 API Key',
       addyiyanSK: '一言 SECRET KEY',
       yiyanSKMessage: '請輸入 SECRET KEY',
-      FishAudioModelNameMessage: '請為你的TTS模型起名',
-      addFishAudioAK: 'Fish Audio API Key',
       addFishAudioAKMessage: '請輸入 API Key',
-      addFishAudioRefID: 'FishAudio Reference ID',
       addFishAudioRefIDMessage: '請輸入引用模型的ID（留空表示使用默認模型）',
       GoogleModelIDMessage: '請輸入 model ID!',
       addGoogleProjectID: 'Project ID',
@@ -1438,7 +1430,6 @@ export default {
         search: '搜尋',
         file: '檔案',
         team: '團隊',
-        memory: '記憶',
       },
 
       permissionType: {
@@ -1450,38 +1441,9 @@ export default {
 
       serviceStatus: '服務',
       userManagement: '使用者',
-      sandboxSettings: '沙箱',
       registrationWhitelist: '白名單',
       roles: '角色',
       monitoring: '監控',
-
-      sandboxSettingsPage: {
-        description:
-          '配置程式碼執行沙箱供应商。沙箱由 Agent 中的程式碼元件使用。',
-        providerSelection: '供应商選擇',
-        providerSelectionDescription: '為程式碼執行選擇沙箱供应商',
-
-        namedProviderConfiguration: '{{name}} 配置',
-        namedProviderConfigurationDescription: '配置 {{name}} 的連線設定。',
-
-        saveConfiguration: '儲存配置',
-        saving: '儲存中...',
-
-        testConnectionResultModal: {
-          title: '連線測試結果',
-          testing: '正在測試與沙箱供应商的連線...',
-          success: '已成功連線沙箱供应商',
-          failed: '連線沙箱供应商失敗',
-
-          exitCode: '退出碼',
-          executionTime: '執行時間',
-          stdout: '標準輸出',
-          stderr: '錯誤輸出 / 堆疊追蹤',
-        },
-
-        testConnection: '測試連線',
-        testing: '測試中...',
-      },
 
       selectFile: '選擇檔案',
       noFileSelected: '未選擇檔案',

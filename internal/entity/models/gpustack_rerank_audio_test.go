@@ -209,108 +209,6 @@ func TestGPUStackTranscribeAudio(t *testing.T) {
 	}
 }
 
-func TestGPUStackAudioSpeech(t *testing.T) {
-	withSSRFBypass(t)
-	for _, tc := range []struct {
-		name   string
-		config *TTSConfig
-		format string
-	}{
-		{"backend default", nil, ""},
-		{"format only", &TTSConfig{Format: "mp3"}, "mp3"},
-		{"custom voice", &TTSConfig{Format: "wav", Params: map[string]interface{}{"voice": "Vivian", "speed": 1.2}}, "wav"},
-		{"alloy", &TTSConfig{Params: map[string]interface{}{"voice": "alloy"}}, ""},
-		{"named voice", &TTSConfig{Params: map[string]interface{}{"voice": "Chinese Female"}}, ""},
-		{"voice id", &TTSConfig{Params: map[string]interface{}{"voice": map[string]interface{}{"id": "custom-voice"}}}, ""},
-	} {
-		for _, stream := range []bool{false, true} {
-			for _, authenticated := range []bool{true, false} {
-				t.Run(fmt.Sprintf("%s/stream=%t/auth=%t", tc.name, stream, authenticated), func(t *testing.T) {
-					before, _ := json.Marshal(tc.config)
-					srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-						wantAuth := ""
-						if authenticated {
-							wantAuth = "Bearer test-key"
-						}
-						if r.Header.Get("Authorization") != wantAuth {
-							t.Errorf("auth=%q", r.Header.Get("Authorization"))
-						}
-						// The voice lookup: this model declares none.
-						if r.Method == http.MethodGet && r.URL.Path == "/v1/models" {
-							_, _ = w.Write([]byte(`{"data":[{"id":"tts-model"}]}`))
-							return
-						}
-						if r.Method != http.MethodPost || r.URL.Path != "/v1/audio/speech" {
-							t.Errorf("request=%s %s", r.Method, r.URL.Path)
-						}
-						var body map[string]interface{}
-						if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-							t.Error(err)
-							return
-						}
-						if body["model"] != "tts-model" || body["input"] != "你好" {
-							t.Errorf("body=%v", body)
-						}
-						var wantVoice interface{}
-						wantVoicePresent := false
-						if tc.config != nil {
-							wantVoice, wantVoicePresent = tc.config.Params["voice"]
-						}
-						voice, present := body["voice"]
-						if present != wantVoicePresent || !reflect.DeepEqual(voice, wantVoice) {
-							t.Errorf("voice=%v (present=%t), want %v (present=%t)", voice, present, wantVoice, wantVoicePresent)
-						}
-						if tc.config != nil && tc.config.Params["speed"] != nil && body["speed"] != tc.config.Params["speed"] {
-							t.Errorf("speed=%v", body["speed"])
-						}
-						if tc.format != "" && body["response_format"] != tc.format {
-							t.Errorf("audio settings=%v", body)
-						}
-						if stream && body["stream_format"] != "audio" {
-							t.Errorf("stream_format=%v", body["stream_format"])
-						}
-						w.Header().Set("Content-Type", "audio/wav")
-						io.WriteString(w, "audio-\x00bytes")
-					}))
-					defer srv.Close()
-					var apiConfig *APIConfig
-					if authenticated {
-						key := "test-key"
-						apiConfig = &APIConfig{ApiKey: &key}
-					}
-					driver := configuredGPUStackForTest(t, srv.URL+"/v1")
-					model, input := "tts-model", "你好"
-					var audio string
-					if stream {
-						err := driver.AudioSpeechWithSender(t.Context(), &model, &input, apiConfig, tc.config, nil, func(content, _ *string) error {
-							if content != nil {
-								audio += *content
-							}
-							return nil
-						})
-						if err != nil {
-							t.Fatal(err)
-						}
-					} else {
-						response, err := driver.AudioSpeech(t.Context(), &model, &input, apiConfig, tc.config, nil)
-						if err != nil {
-							t.Fatal(err)
-						}
-						audio = string(response.Audio)
-					}
-					if audio != "audio-\x00bytes" {
-						t.Fatalf("audio=%q", audio)
-					}
-					after, _ := json.Marshal(tc.config)
-					if string(before) != string(after) {
-						t.Fatalf("caller config mutated: %s -> %s", before, after)
-					}
-				})
-			}
-		}
-	}
-}
-
 func TestGPUStackInferenceErrors(t *testing.T) {
 	withSSRFBypass(t)
 	path := filepath.Join(t.TempDir(), "sample.wav")
@@ -325,7 +223,7 @@ func TestGPUStackInferenceErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 	driver := configuredGPUStackForTest(t, srv.URL)
-	model, text := "model", "text"
+	model := "model"
 	sender := func(*string, *string) error { t.Error("sender called for failed response"); return nil }
 	for name, call := range map[string]func() error{
 		"rerank": func() error {
@@ -336,8 +234,6 @@ func TestGPUStackInferenceErrors(t *testing.T) {
 		"asr stream": func() error {
 			return driver.TranscribeAudioWithSender(t.Context(), &model, &path, nil, nil, nil, sender)
 		},
-		"tts":        func() error { _, err := driver.AudioSpeech(t.Context(), &model, &text, nil, nil, nil); return err },
-		"tts stream": func() error { return driver.AudioSpeechWithSender(t.Context(), &model, &text, nil, nil, nil, sender) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := call(); err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "backend unavailable") {
@@ -363,12 +259,11 @@ func TestGPUStackAudioSenderErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 	driver := configuredGPUStackForTest(t, srv.URL)
-	model, text := "model", "text"
+	model := "model"
 	want := errors.New("receiver stopped")
 	sender := func(*string, *string) error { return want }
 	for _, err := range []error{
 		driver.TranscribeAudioWithSender(t.Context(), &model, &path, nil, nil, nil, sender),
-		driver.AudioSpeechWithSender(t.Context(), &model, &text, nil, nil, nil, sender),
 	} {
 		if !errors.Is(err, want) {
 			t.Errorf("error=%v, want %v", err, want)
@@ -376,111 +271,6 @@ func TestGPUStackAudioSenderErrors(t *testing.T) {
 	}
 }
 
-func TestGPUStackAudioSpeechSurfacesVoiceValidation(t *testing.T) {
-	withSSRFBypass(t)
-	for _, stream := range []bool{false, true} {
-		t.Run(fmt.Sprintf("stream=%t", stream), func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var body map[string]interface{}
-				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-					t.Error(err)
-					return
-				}
-				if body["voice"] != "unsupported-speaker" {
-					t.Errorf("voice=%v", body["voice"])
-				}
-				http.Error(w, "voice is not supported by this model", http.StatusBadRequest)
-			}))
-			defer srv.Close()
-			driver := configuredGPUStackForTest(t, srv.URL)
-			model, text := "tts-model", "hello"
-			config := &TTSConfig{Params: map[string]interface{}{"voice": "unsupported-speaker"}}
-			var err error
-			if stream {
-				err = driver.AudioSpeechWithSender(t.Context(), &model, &text, nil, config, nil, func(*string, *string) error {
-					t.Error("sender called for rejected voice")
-					return nil
-				})
-			} else {
-				_, err = driver.AudioSpeech(t.Context(), &model, &text, nil, config, nil)
-			}
-			if err == nil || !strings.Contains(err.Error(), "400") || !strings.Contains(err.Error(), "voice is not supported by this model") {
-				t.Fatalf("error=%v", err)
-			}
-		})
-	}
-}
-
-// gpustackVoiceServer serves a TTS model that declares voices, and reports a
-// missing voice the way VoxBox does.
-func gpustackVoiceServer(t *testing.T, gotVoice *any) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1/models":
-			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{
-				{"id": "other", "meta": map[string]any{"voices": []string{"wrong"}}},
-				{"id": "voice-out", "meta": map[string]any{"voices": []string{"Chinese Female", "English Male"}}},
-			}})
-		case "/v1/audio/speech":
-			var body map[string]any
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			*gotVoice = body["voice"]
-			w.Header().Set("Content-Type", "audio/mpeg")
-			_, _ = w.Write([]byte("audio"))
-		default:
-			t.Errorf("unexpected path %s", r.URL.Path)
-		}
-	}))
-}
-
-func TestGPUStackAudioSpeechDefaultsToDeclaredVoice(t *testing.T) {
-	withSSRFBypass(t)
-	model, text := "voice-out", "hello"
-	apiKey := "test-key"
-	for name, tc := range map[string]struct {
-		config *TTSConfig
-		want   string
-	}{
-		"nil config":     {nil, "Chinese Female"},
-		"read aloud":     {&TTSConfig{Format: "mp3"}, "Chinese Female"},
-		"blank voice":    {&TTSConfig{Params: map[string]interface{}{"voice": " "}}, "Chinese Female"},
-		"explicit voice": {&TTSConfig{Params: map[string]interface{}{"voice": "English Male"}}, "English Male"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			var got any
-			srv := gpustackVoiceServer(t, &got)
-			defer srv.Close()
-
-			_, err := configuredGPUStackForTest(t, srv.URL).AudioSpeech(t.Context(), &model, &text, &APIConfig{ApiKey: &apiKey}, tc.config, nil)
-			if err != nil {
-				t.Fatalf("AudioSpeech: %v", err)
-			}
-			if got != tc.want {
-				t.Errorf("voice=%v, want %s", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestGPUStackAudioSpeechDoesNotMutateCallerConfig(t *testing.T) {
-	withSSRFBypass(t)
-	var got any
-	srv := gpustackVoiceServer(t, &got)
-	defer srv.Close()
-
-	model, text, apiKey := "voice-out", "hello", "test-key"
-	config := &TTSConfig{Format: "mp3", Params: map[string]interface{}{"speed": 1.5}}
-	if _, err := configuredGPUStackForTest(t, srv.URL).AudioSpeech(t.Context(), &model, &text, &APIConfig{ApiKey: &apiKey}, config, nil); err != nil {
-		t.Fatalf("AudioSpeech: %v", err)
-	}
-	if _, polluted := config.Params["voice"]; polluted {
-		t.Errorf("caller config mutated: %v", config.Params)
-	}
-}
-
-// VoxBox returns HTTPException objects instead of raising them, so failures
-// arrive as HTTP 200 with the status in the body.
 func TestGPUStackAudioSurfacesEmbeddedErrors(t *testing.T) {
 	withSSRFBypass(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -489,7 +279,7 @@ func TestGPUStackAudioSurfacesEmbeddedErrors(t *testing.T) {
 			_, _ = w.Write([]byte(`{"data":[]}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"status_code":500,"detail":"Failed to generate speech","headers":null}`))
+		_, _ = w.Write([]byte(`{"status_code":500,"detail":"Transcription failed","headers":null}`))
 	}))
 	defer srv.Close()
 
@@ -498,7 +288,7 @@ func TestGPUStackAudioSurfacesEmbeddedErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	driver := configuredGPUStackForTest(t, srv.URL)
-	model, text, apiKey := "m", "hello", "test-key"
+	model, apiKey := "m", "test-key"
 	config := &APIConfig{ApiKey: &apiKey}
 	sender := func(*string, *string) error { return nil }
 	for name, call := range map[string]func() error{
@@ -509,13 +299,9 @@ func TestGPUStackAudioSurfacesEmbeddedErrors(t *testing.T) {
 		"asr stream": func() error {
 			return driver.TranscribeAudioWithSender(t.Context(), &model, &path, config, nil, nil, sender)
 		},
-		"tts": func() error { _, err := driver.AudioSpeech(t.Context(), &model, &text, config, nil, nil); return err },
-		"tts stream": func() error {
-			return driver.AudioSpeechWithSender(t.Context(), &model, &text, config, nil, nil, sender)
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := call(); err == nil || !strings.Contains(err.Error(), "Failed to generate speech") {
+			if err := call(); err == nil || !strings.Contains(err.Error(), "Transcription failed") {
 				t.Errorf("err=%v, want the embedded failure", err)
 			}
 		})

@@ -1949,19 +1949,13 @@ func (c *CLI) getSearchIDByName(searchName string) (string, error) {
 	return c.getResourceIDByName("search", searchName, "search_apps")
 }
 
-func (c *CLI) getMemoryIDByName(memoryName string) (string, error) {
-	return c.getResourceIDByName("memory", memoryName, "memory_list")
-}
-
 func (c *CLI) getResourceIDByName(resource, name, listKey string) (string, error) {
 	httpClient, err := c.apiModeClient()
 	if err != nil {
 		return "", err
 	}
 	path, nameKey, totalKey := "/"+resource+"s", "name", "total"
-	if resource == "memory" {
-		path, totalKey = "/memories", "total_count"
-	} else if resource == "search" {
+	if resource == "search" {
 		path = "/searches"
 	}
 	if resource == "agent" {

@@ -373,7 +373,7 @@ func TestSearchAfterPaginateLimitLargerThanBatchSize(t *testing.T) {
 }
 
 func TestBuildBoolQueryFromConditionUsesLegacyGraphFallback(t *testing.T) {
-	got := buildBoolQueryFromCondition(map[string]interface{}{"knowledge_graph_kwd": "entity"}, nil, false, false)
+	got := buildBoolQueryFromCondition(map[string]interface{}{"knowledge_graph_kwd": "entity"}, nil)
 	outer, ok := got["bool"].(map[string]interface{})
 	if !ok {
 		t.Fatalf("missing bool wrapper: %v", got)
@@ -412,7 +412,7 @@ func TestBuildBoolQueryFromConditionUsesLegacyGraphFallback(t *testing.T) {
 func TestBuildBoolQueryFromConditionIDFilter(t *testing.T) {
 	check := func(name string, cond map[string]interface{}, wantFields []string, wantOp string) {
 		t.Helper()
-		got := buildBoolQueryFromCondition(cond, nil, false, false)
+		got := buildBoolQueryFromCondition(cond, nil)
 		outer, ok := got["bool"].(map[string]interface{})
 		if !ok {
 			t.Fatalf("%s: missing bool wrapper: %v", name, got)
@@ -637,7 +637,7 @@ func TestBuildQueryStringQueryMinimumShouldMatchHalfUp(t *testing.T) {
 		query := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{
 			MatchingText: "hello",
 			ExtraOptions: map[string]interface{}{"minimum_should_match": tc.fraction},
-		}, false, false)
+		})
 		got := query["query_string"].(map[string]interface{})["minimum_should_match"].(string)
 		if got != tc.want {
 			t.Errorf("buildQueryStringQuery minimum_should_match for %g = %q, want %q", tc.fraction, got, tc.want)

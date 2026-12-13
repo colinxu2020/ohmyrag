@@ -139,8 +139,6 @@ func (p *Parser) parseAPIListCommands() (*Command, error) {
 		return p.parseAPIListDatasetCommands()
 	case TokenSearches:
 		return p.parseAPIListSearches()
-	case TokenMemories:
-		return p.parseAPIListMemories()
 	case TokenKeys:
 		return p.parseAPIListAPIKeys()
 	case TokenProviders:
@@ -373,17 +371,6 @@ func (p *Parser) parseAPIListSearches() (*Command, error) {
 	}
 
 	return NewCommand("api_list_searches"), nil
-}
-
-func (p *Parser) parseAPIListMemories() (*Command, error) {
-	p.nextToken() // consume MEMORIES
-
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	return NewCommand("api_list_memories"), nil
 }
 
 func (p *Parser) parseAPIListAPIKeys() (*Command, error) {
@@ -1302,8 +1289,6 @@ func (p *Parser) parseAPICreateCommands() (*Command, error) {
 		return p.parseAPICreateDataset()
 	case TokenSearch:
 		return p.parseAPICreateSearch()
-	case TokenMemory:
-		return p.parseAPICreateMemory()
 	case TokenKey:
 		return p.parseAPICreateKey()
 	case TokenChunkStore:
@@ -1373,25 +1358,6 @@ func (p *Parser) parseAPICreateSearch() (*Command, error) {
 
 	cmd := NewCommand("api_create_search")
 	cmd.Params["search_name"] = searchName
-
-	return cmd, nil
-}
-
-// CREATE MEMORY 'memory_name'
-func (p *Parser) parseAPICreateMemory() (*Command, error) {
-	p.nextToken() // consume MEMORY
-	memoryName, err := p.parseQuotedString()
-	if err != nil {
-		return nil, err
-	}
-	p.nextToken()
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	cmd := NewCommand("api_create_memory")
-	cmd.Params["memory_name"] = memoryName
 
 	return cmd, nil
 }
@@ -1496,8 +1462,6 @@ func (p *Parser) parseAPIDropCommands() (*Command, error) {
 		return p.parseAPIDropDataset()
 	case TokenSearch:
 		return p.parseAPIDropSearch()
-	case TokenMemory:
-		return p.parseAPIDropMemory()
 	case TokenKey:
 		return p.parseAPIDropAPIKey()
 	case TokenChunkStore:
@@ -1538,24 +1502,6 @@ func (p *Parser) parseAPIDropSearch() (*Command, error) {
 	cmd := NewCommand("api_drop_search")
 	cmd.Params["search_name"] = searchName
 
-	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-	return cmd, nil
-}
-
-func (p *Parser) parseAPIDropMemory() (*Command, error) {
-	p.nextToken() // consume MEMORY
-	memoryName, err := p.parseQuotedString()
-	if err != nil {
-		return nil, err
-	}
-
-	cmd := NewCommand("api_drop_memory")
-	cmd.Params["memory_name"] = memoryName
-
-	p.nextToken()
 	// Semicolon is optional
 	if p.curToken.Type == TokenSemicolon {
 		p.nextToken()
@@ -1835,8 +1781,6 @@ optionsLoop:
 			modelTypes = append(modelTypes, "doc_parse")
 			p.nextToken()
 
-		case TokenTTS:
-			modelTypes = append(modelTypes, "tts")
 			p.nextToken()
 
 		case TokenASR:
@@ -2304,8 +2248,6 @@ func (p *Parser) parseAPISetDefault() (*Command, error) {
 		modelType = "rerank"
 	case TokenASR:
 		modelType = "asr"
-	case TokenTTS:
-		modelType = "tts"
 	case TokenOCR:
 		modelType = "ocr"
 	default:
@@ -2502,8 +2444,6 @@ func (p *Parser) parseAPIResetDefaultModel() (*Command, error) {
 		modelType = "rerank"
 	case TokenASR:
 		modelType = "asr"
-	case TokenTTS:
-		modelType = "tts"
 	case TokenOCR:
 		modelType = "ocr"
 	default:
@@ -3324,13 +3264,11 @@ func (p *Parser) parseAPIStream() (*Command, error) {
 		if err != nil {
 			return nil, err
 		}
-	case TokenTTS:
-		command, err = p.parseAPITTS()
 		if err != nil {
 			return nil, err
 		}
 	default:
-		return nil, fmt.Errorf("expected CHAT, THINK, ASR, or TTS after STREAM")
+		return nil, fmt.Errorf("expected CHAT, THINK, or ASR after STREAM")
 	}
 
 	command.Params["stream"] = true
@@ -3533,83 +3471,6 @@ func (p *Parser) parseAPIASR() (*Command, error) {
 	}
 
 	// Semicolon is optional
-	if p.curToken.Type == TokenSemicolon {
-		p.nextToken()
-	}
-
-	return cmd, nil
-}
-
-func (p *Parser) parseAPITTS() (*Command, error) {
-	p.nextToken()
-
-	cmd := NewCommand("tts_user_command")
-
-	if p.curToken.Type != TokenWith {
-		return nil, fmt.Errorf("expect 'with' after tts")
-	}
-	p.nextToken()
-
-	if p.curToken.Type != TokenQuotedString && p.curToken.Type != TokenIdentifier {
-		return nil, fmt.Errorf("expect model name after 'with'")
-	}
-
-	modelNameOrID := strings.Trim(p.curToken.Value, "\"'")
-	p.nextToken()
-
-	if common.IsCompositeModelName(modelNameOrID) {
-		cmd.Params["composite_model_name"] = modelNameOrID
-	} else if common.IsUUID(modelNameOrID) {
-		cmd.Params["model_id"] = modelNameOrID
-	} else {
-		return nil, fmt.Errorf("invalid format of model name or ID: %s", modelNameOrID)
-	}
-
-	if p.curToken.Type != TokenText {
-		return nil, fmt.Errorf("expect 'text' parameter")
-	}
-	p.nextToken()
-
-	if p.curToken.Type != TokenQuotedString {
-		return nil, fmt.Errorf("expect quoted string after 'text'")
-	}
-	cmd.Params["text"] = strings.Trim(p.curToken.Value, "\"'")
-	p.nextToken()
-
-	for p.curToken.Type != TokenEOF && p.curToken.Type != TokenSemicolon {
-		switch p.curToken.Type {
-		case TokenPlay:
-			p.nextToken()
-			cmd.Params["play"] = true
-		case TokenParam:
-			p.nextToken()
-			if p.curToken.Type != TokenQuotedString {
-				return nil, fmt.Errorf("expect quoted string after 'param'")
-			}
-			cmd.Params["param_str"] = strings.Trim(p.curToken.Value, "\"'")
-			p.nextToken()
-		case TokenSave:
-			p.nextToken()
-
-			if p.curToken.Type != TokenQuotedString && p.curToken.Type != TokenIdentifier {
-				return nil, fmt.Errorf("expect directory path after 'save'")
-			}
-
-			cmd.Params["save"] = true
-			cmd.Params["save_path"] = strings.Trim(p.curToken.Value, "\"'")
-			p.nextToken()
-		case TokenFormat:
-			p.nextToken()
-			if p.curToken.Type != TokenQuotedString && p.curToken.Type != TokenIdentifier {
-				return nil, fmt.Errorf("expect format string (e.g. 'wav') after 'format'")
-			}
-			cmd.Params["format"] = strings.Trim(p.curToken.Value, "\"'")
-			p.nextToken()
-		default:
-			return nil, fmt.Errorf("unexpected token: %s", p.curToken.Value)
-		}
-	}
-
 	if p.curToken.Type == TokenSemicolon {
 		p.nextToken()
 	}
@@ -3909,7 +3770,7 @@ func (p *Parser) parseAPIUseCommands() (*Command, error) {
 	case TokenAdmin:
 		return p.parseAPIUseAdminServer()
 	default:
-		return nil, fmt.Errorf("expected MODEL or SKILL after USE")
+		return nil, fmt.Errorf("expected MODEL after USE")
 	}
 }
 

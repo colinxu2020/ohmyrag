@@ -211,7 +211,6 @@ func (e *Engine) Close() error {
 // maxWeight] while applying delta, scoped to the dataset's rows in the shared
 // chunk table.
 func (e *Engine) AdjustChunkPagerank(ctx context.Context, indexName, chunkID, kbID string, delta, minWeight, maxWeight float64) error {
-	indexName = physicalTableName(indexName)
 	if err := validateIdentifier(indexName); err != nil {
 		return err
 	}

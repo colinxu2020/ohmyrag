@@ -482,13 +482,6 @@ func TestXinferenceUnsupportedMethodsReturnNoSuchMethod(t *testing.T) {
 	if err := x.TranscribeAudioWithSender(ctx, &model, nil, &APIConfig{}, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "no such method") {
 		t.Errorf("TranscribeAudioWithSender: expected no such method, got %v", err)
 	}
-	// AudioSpeech IS implemented; it validates inputs after APIConfigCheck.
-	if _, err := x.AudioSpeech(ctx, &model, nil, &APIConfig{}, nil, nil); err == nil || strings.Contains(err.Error(), "api key is required") {
-		t.Errorf("AudioSpeech: expected input validation error (text missing), got %v", err)
-	}
-	if err := x.AudioSpeechWithSender(ctx, &model, nil, &APIConfig{}, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "no such method") {
-		t.Errorf("AudioSpeechWithSender: expected no such method, got %v", err)
-	}
 	if _, err := x.OCRFile(ctx, &model, nil, nil, &APIConfig{}, nil, nil); err == nil || !strings.Contains(err.Error(), "no such method") {
 		t.Errorf("OCRFile: expected no such method, got %v", err)
 	}

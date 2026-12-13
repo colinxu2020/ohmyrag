@@ -75,7 +75,6 @@ const (
 	ResourceKindDataset       ResourceKind = "dataset"
 	ResourceKindDocument      ResourceKind = "document"
 	ResourceKindCanvas        ResourceKind = "canvas"
-	ResourceKindMemory        ResourceKind = "memory"
 	ResourceKindFile          ResourceKind = "file"
 	ResourceKindFolder        ResourceKind = "folder"
 	ResourceKindSearchApp     ResourceKind = "search_app"
@@ -84,7 +83,6 @@ const (
 	ResourceKindModelProvider ResourceKind = "model_provider"
 	ResourceKindModelInstance ResourceKind = "model_instance"
 	ResourceKindModel         ResourceKind = "model"
-	ResourceKindSkillSpace    ResourceKind = "skill_space"
 )
 
 // ResourceRef identifies a persisted resource.

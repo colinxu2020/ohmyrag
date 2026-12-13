@@ -128,29 +128,6 @@ func TestLegacyStorageRoundTrip(t *testing.T) {
 	assertStoredJSON(ctx, t, engine, tableName, "extra", "chunk-1", map[string]interface{}{"custom_field": "kept-in-extra"})
 	assertStoredJSON(ctx, t, engine, tableName, "q_2_vec", "chunk-1", []interface{}{0.25, 0.5})
 
-	memoryTable := "memory_go_compat_" + suffix
-	memoryA := "memory-a-" + suffix
-	memoryB := "memory-b-" + suffix
-	defer cleanupChunkStore(t, engine, memoryTable, "")
-	if err := engine.CreateChunkStore(ctx, memoryTable, memoryA, 2, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := engine.InsertChunks(ctx, []map[string]interface{}{
-		{"id": memoryA + "_1", "message_id": "1", "memory_id": memoryA, "content": "first", "content_embed": []float64{0.1, 0.2}},
-		{"id": memoryB + "_1", "message_id": "1", "memory_id": memoryB, "content": "second", "content_embed": []float64{0.3, 0.4}},
-	}, memoryTable, memoryA, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := engine.DropChunkStore(ctx, memoryTable, memoryA); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := engine.GetChunk(ctx, memoryTable, memoryA+"_1", []string{memoryA}); err == nil {
-		t.Fatal("deleted memory rows are still readable")
-	}
-	if _, err := engine.GetChunk(ctx, memoryTable, memoryB+"_1", []string{memoryB}); err != nil {
-		t.Fatalf("another memory's rows were removed: %v", err)
-	}
-
 	tenantID := "go_compat_" + suffix
 	metadataTable := metadataTableName(tenantID)
 	defer cleanupMetadataStore(t, engine, tenantID)

@@ -18,7 +18,6 @@ import {
 
 enum BaseViewMode {
   LlmWiki = 'llm-wiki',
-  Skills = 'skills',
   Tree = 'tree',
   Graph = 'graph',
   MindMap = 'mindmap',
@@ -27,9 +26,7 @@ enum BaseViewMode {
 export const ViewMode = { ...BaseViewMode, ...PrivateViewMode };
 export type ViewMode = (typeof ViewMode)[keyof typeof ViewMode];
 
-export const VisibleViewModes = Object.values(ViewMode).filter(
-  (mode) => mode !== ViewMode.Skills,
-);
+export const VisibleViewModes = Object.values(ViewMode);
 
 export enum LeftPanelTab {
   Contents = 'contents',
@@ -46,7 +43,6 @@ export type StructureKind = (typeof StructureKinds)[number];
 
 export const ViewModeLabelKeyMap: Record<ViewMode, string> = {
   [ViewMode.LlmWiki]: 'knowledgeCompilation.llmWiki',
-  [ViewMode.Skills]: 'knowledgeCompilation.skills',
   [ViewMode.Tree]: 'knowledgeCompilation.navTree',
   [ViewMode.Graph]: 'knowledgeCompilation.graph',
   [ViewMode.MindMap]: 'knowledgeCompilation.structureMindmap',
@@ -81,15 +77,14 @@ export const ProcessingTypeViewModeMap: Record<string, ViewMode> = {
 export const ViewModeGenerateTypeMap: Record<GenerableViewMode, GenerateType> =
   {
     [ViewMode.LlmWiki]: GenerateType.Artifact,
-    [ViewMode.Skills]: GenerateType.ToSkills,
     [ViewMode.Graph]: GenerateType.KnowledgeGraph,
     [ViewMode.MindMap]: GenerateType.MindMap,
     ...PrivateViewModeGenerateTypeMap,
   };
 
 // ViewModePresenceKindMap names the compiled kind each view probes through
-// /datasets/:id/compilation/presence. Skills has no dot (the menu hides it) and
-// enterprise view modes contribute their own entry.
+// /datasets/:id/compilation/presence.
+// Enterprise view modes contribute their own entry.
 export const ViewModePresenceKindMap: Partial<Record<ViewMode, string>> = {
   [ViewMode.LlmWiki]: 'wiki',
   [ViewMode.Tree]: 'tree',

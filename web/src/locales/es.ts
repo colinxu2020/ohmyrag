@@ -294,9 +294,6 @@ export default {
       uploadFailed: 'Error al subir',
       regenerate: 'Regenerar',
       read: 'Leer contenido',
-      tts: 'Texto a voz',
-      ttsTip:
-        'Para reproducir la voz utilizando conversión de voz, selecciona primero el modelo TTS (conversión de texto a voz) en la configuración.',
       relatedQuestion: 'Pregunta relacionada',
       answerTitle: 'R',
       multiTurn: 'Optimización de múltiples turnos',
@@ -396,9 +393,6 @@ export default {
       rerankModel: 'Modelo de reordenamiento',
       rerankModelTip:
         'El modelo de rerank predeterminado para reranking de fragmentos. Si no encuentra un modelo en el menú desplegable, consulte la página Proveedores de modelos para comprobar si su proveedor de modelos es compatible con este modelo.',
-      ttsModel: 'Modelo TTS',
-      ttsModelTip:
-        'El modelo de text-to-speech predeterminado. Si no encuentra un modelo en el menú desplegable, consulte la página Proveedores de modelos para comprobar si su proveedor de modelos es compatible con este modelo.',
       workspace: 'Espacio de trabajo',
       upgrade: 'Actualizar',
       addLlmTitle: 'Agregar LLM',
@@ -463,11 +457,7 @@ export default {
       yiyanAKMessage: '¡Por favor ingresa tu Clave API',
       addyiyanSK: 'CLAVE SECRETA de yiyan',
       yiyanSKMessage: '¡Por favor ingresa tu CLAVE SECRETA',
-      FishAudioModelNameMessage:
-        'Por favor, da un nombre a tu modelo de síntesis de voz',
-      addFishAudioAK: 'Clave API de Fish Audio',
       addFishAudioAKMessage: '¡Por favor ingresa tu Clave API',
-      addFishAudioRefID: 'ID de Referencia de FishAudio',
       addFishAudioRefIDMessage:
         '¡Por favor ingresa el ID de Referencia (deja en blanco para usar el modelo predeterminado)',
       GoogleModelIDMessage: '¡Por favor ingresa el ID de tu modelo',

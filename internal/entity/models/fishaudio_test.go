@@ -24,7 +24,7 @@ import (
 )
 
 func newFishAudioForListModelsTest(baseURL string) *FishAudioModel {
-	return NewFishAudioModel(map[string]string{"default": baseURL}, URLSuffix{Models: "model"})
+	return NewFishAudioModel(map[string]string{"default": baseURL}, URLSuffix{})
 }
 
 func TestFishAudioListModels(t *testing.T) {
@@ -34,14 +34,13 @@ func TestFishAudioListModels(t *testing.T) {
 		if r.Method != http.MethodGet {
 			t.Errorf("method=%s, want GET", r.Method)
 		}
-		if r.URL.Path != "/model" {
-			t.Errorf("path=%s, want /model", r.URL.Path)
+		if r.URL.Path != "/wallet/self/api-credit" {
+			t.Errorf("path=%s, want /wallet/self/api-credit", r.URL.Path)
 		}
 		if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
 			t.Errorf("Authorization=%q, want Bearer test-key", got)
 		}
-		// Fish Audio voice catalog: each item has _id and a human-readable title.
-		_, _ = io.WriteString(w, `{"items":[{"_id":"abc123","title":"Energetic Male"},{"_id":"def456","title":"Calm Female"},{"_id":"ghi789","title":""}]}`)
+		_, _ = io.WriteString(w, "{}")
 	}))
 	defer srv.Close()
 
@@ -50,15 +49,8 @@ func TestFishAudioListModels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListModels: %v", err)
 	}
-	// Blank title falls back to _id; all three are returned.
-	if len(models) != 3 {
-		t.Fatalf("len(models)=%d, want 3", len(models))
-	}
-	if models[0].Name != "Energetic Male" || models[1].Name != "Calm Female" {
-		t.Fatalf("titles=%v, want [Energetic Male, Calm Female]", []string{models[0].Name, models[1].Name})
-	}
-	if models[2].Name != "ghi789" {
-		t.Fatalf("models[2].Name=%q, want fallback to _id ghi789", models[2].Name)
+	if len(models) != 1 || models[0].Name != "transcribe-1" || len(models[0].ModelTypes) != 1 || models[0].ModelTypes[0] != modelTypeASR {
+		t.Fatalf("unexpected transcription models: %v", models)
 	}
 }
 

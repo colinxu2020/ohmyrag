@@ -46,13 +46,6 @@ func TestXunFeiUnsupportedMethodsReturnNoSuchMethod(t *testing.T) {
 		{"TranscribeAudioWithSender", func() error {
 			return driver.TranscribeAudioWithSender(ctx, &modelName, &text, &APIConfig{}, nil, nil, nil)
 		}},
-		{"AudioSpeech", func() error {
-			_, err := driver.AudioSpeech(ctx, &modelName, &text, &APIConfig{}, nil, nil)
-			return err
-		}},
-		{"AudioSpeechWithSender", func() error {
-			return driver.AudioSpeechWithSender(ctx, &modelName, &text, &APIConfig{}, nil, nil, nil)
-		}},
 		{"OCRFile", func() error {
 			_, err := driver.OCRFile(ctx, &modelName, nil, &text, &APIConfig{}, nil, nil)
 			return err

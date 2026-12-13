@@ -88,12 +88,6 @@ func (s *FileService) listFiles(ctx context.Context, tenantID, accessUserID, pfI
 
 		// Dataset document entries are attributed to their dataset owner, then
 		// filtered below by accessUserID.
-		if tenantID == accessUserID {
-			// Initialize skills folder (matching Python init_skills_folder logic)
-			if err = s.initSkillsFolder(ctx, pfID, tenantID); err != nil {
-				return nil, fmt.Errorf("failed to initialize skills folder: %w", err)
-			}
-		}
 		if err = s.initDatasetDocs(ctx, pfID, tenantID); err != nil {
 			return nil, fmt.Errorf("failed to initialize dataset docs: %w", err)
 		}
@@ -115,8 +109,7 @@ func (s *FileService) listFiles(ctx context.Context, tenantID, accessUserID, pfI
 	}
 
 	// Filter by file owner in SQL before counting and paginating.
-	excludeSkills := folder.ID == folder.ParentID
-	files, total, err := s.fileDAO.GetByPfIDForOwner(ctx, dao.DB, tenantID, accessUserID, pfID, page, pageSize, terms, keywords, excludeSkills)
+	files, total, err := s.fileDAO.GetByPfIDForOwner(ctx, dao.DB, tenantID, accessUserID, pfID, page, pageSize, terms, keywords)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +124,7 @@ func (s *FileService) listFiles(ctx context.Context, tenantID, accessUserID, pfI
 	}
 
 	// Process files to add additional info, deduplicating by ID as a safety net
-	// against any leftover duplicate rows (e.g. duplicate 'skills' or '.knowledgebase' folders).
+	// against any leftover duplicate rows (e.g. duplicate '.knowledgebase' folders).
 	fileResponses := make([]map[string]interface{}, 0, len(files))
 	seenIDs := make(map[string]struct{})
 	for _, file := range files {
@@ -175,50 +168,6 @@ func (s *FileService) listFiles(ctx context.Context, tenantID, accessUserID, pfI
 // This matches Python's FileService.init_dataset_docs method
 func (s *FileService) initDatasetDocs(ctx context.Context, rootID, tenantID string) error {
 	return s.fileDAO.InitDatasetDocs(ctx, dao.DB, rootID, tenantID, s.file2DocumentDAO)
-}
-
-// initSkillsFolder initializes the skills folder under the root folder.
-// Deduplicates duplicate entries that may have been created by
-// concurrent race conditions (TOCTOU).
-func (s *FileService) initSkillsFolder(ctx context.Context, rootID, tenantID string) error {
-	existing, err := s.fileDAO.Query(ctx, dao.DB, SkillsFolderName, rootID, tenantID)
-	if err != nil {
-		return err
-	}
-	if len(existing) > 0 {
-		if len(existing) > 1 {
-			common.Logger.Warn(fmt.Sprintf(
-				"Found %d duplicate '%s' folders under root %s, keeping only the first",
-				len(existing), SkillsFolderName, rootID,
-			))
-			keepID := existing[0].ID
-			for _, dup := range existing[1:] {
-				children, _ := s.fileDAO.ListAllFilesByParentID(ctx, dao.DB, dup.ID)
-				for _, child := range children {
-					if err := s.fileDAO.UpdateByID(ctx, dao.DB, child.ID, map[string]interface{}{"parent_id": keepID}); err != nil {
-						common.Logger.Warn(fmt.Sprintf("Failed to update child folder %s: %v", child.ID, err))
-					}
-				}
-				if err := s.fileDAO.Delete(ctx, dao.DB, dup.ID); err != nil {
-					common.Logger.Warn(fmt.Sprintf("Failed to delete duplicate skills folder %s: %v", dup.ID, err))
-				}
-			}
-		}
-		return nil
-	}
-
-	folder := &entity.File{
-		ID:         common.GenerateToken(),
-		ParentID:   rootID,
-		UserID:     tenantID,
-		TenantID:   tenantID,
-		CreatedBy:  tenantID,
-		Name:       SkillsFolderName,
-		Type:       FileTypeFolder,
-		Size:       0,
-		SourceType: "",
-	}
-	return s.fileDAO.Insert(ctx, dao.DB, folder)
 }
 
 // toFileResponse converts file model to response format

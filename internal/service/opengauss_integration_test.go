@@ -34,7 +34,6 @@ import (
 	"ragflow/internal/engine/opengauss"
 	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
-	"ragflow/internal/permission"
 	"ragflow/internal/server/config"
 	"ragflow/internal/service/datasetartifact"
 	"ragflow/internal/service/nlp"
@@ -65,91 +64,6 @@ func openGaussTestEngine(t *testing.T) *opengauss.Engine {
 	}
 	t.Cleanup(func() { _ = engine.Close() })
 	return engine
-}
-
-func TestOpenGaussSkillSearch(t *testing.T) {
-	engine := openGaussTestEngine(t)
-	ctx := t.Context()
-	tenant := strings.Repeat("a", 32)
-	space := fmt.Sprintf("%032x", time.Now().UnixNano())
-	table := SkillIndexName(tenant, space)
-	defer engine.DropChunkStore(ctx, table, "")
-	doc := map[string]interface{}{"skill_id": "s1", "name": "quartz", "tags": "mineral", "description": "sample", "content": "unrelated", "version": "1.2", "q_2_vec": []float64{1, 0}}
-	if err := engine.IndexDocument(ctx, table, "s1", doc); err != nil {
-		t.Fatal(err)
-	}
-	// Both logical names exceed the database identifier limit and share its first 63 bytes.
-	sibling := SkillIndexName(tenant, space[:len(space)-1]+"z")
-	if exists, err := engine.ChunkStoreExists(ctx, sibling, "skill"); err != nil || exists {
-		t.Fatalf("sibling skill store exists = %t, err = %v", exists, err)
-	}
-	svc := &SkillSearchService{}
-	hits, err := svc.keywordSearch(ctx, engine, table, "quartz", nil, 0, "", "")
-	if err != nil || len(hits) != 1 {
-		t.Fatalf("name-only match: %v, %v", hits, err)
-	}
-	if hits[0].Name != "quartz" || hits[0].Description != "sample" || hits[0].Version != "1.2" || len(hits[0].Tags) != 1 || hits[0].Tags[0] != "mineral" {
-		t.Fatalf("display fields: %+v", hits[0])
-	}
-	for _, enabled := range []bool{false, true} {
-		cfg := &entity.SkillSearchConfig{FieldConfig: entity.JSONMap{"content": map[string]any{"enabled": enabled}}}
-		hits, err := svc.keywordSearch(ctx, engine, table, "unrelated", cfg, 0, "", "")
-		if err != nil || (len(hits) == 1) != enabled {
-			t.Fatalf("content enabled=%v: %v, %v", enabled, hits, err)
-		}
-	}
-	dense := &types.MatchDenseExpr{VectorColumnName: "q_2_vec", EmbeddingData: []float64{1, 0}, TopN: 1}
-	r, err := engine.Search(ctx, &types.SearchRequest{IndexNames: []string{table}, MatchExprs: []interface{}{dense}})
-	if err != nil || len(r.Chunks) != 1 || r.Chunks[0]["name"] != "quartz" {
-		t.Fatalf("vector search: %v, %v", r, err)
-	}
-	scored := svc.convertChunksToResults(r.Chunks, 0)
-	if len(scored) != 1 || scored[0].VectorScore != 1 || scored[0].BM25Score != 0 {
-		t.Fatalf("pure vector scores: %+v", scored)
-	}
-	r, err = engine.Search(ctx, &types.SearchRequest{IndexNames: []string{table}, MatchExprs: []interface{}{&types.MatchTextExpr{MatchingText: "quartz", Fields: []string{"name"}}, dense}})
-	if err != nil || len(r.Chunks) != 1 {
-		t.Fatalf("text and vector without explicit fusion: %v, %v", r, err)
-	}
-}
-
-func TestOpenGaussSkillSearchPages(t *testing.T) {
-	store := openGaussTestEngine(t)
-	setupSkillSearchTenant(t)
-	tenant := strconv.FormatInt(time.Now().UnixNano(), 10)
-	ctx := permission.WithIdentity(t.Context(), "owner", tenant)
-	if err := dao.DB.Create(&entity.Tenant{ID: tenant, Name: &tenant}).Error; err != nil {
-		t.Fatal(err)
-	}
-	active := string(entity.StatusValid)
-	if err := dao.DB.Create(&entity.UserTenant{ID: tenant, UserID: "owner", TenantID: tenant, Role: "owner", Status: &active}).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := dao.DB.Create(&entity.SkillSearchConfig{ID: tenant, TenantID: tenant, SpaceID: "default", Status: "1", SimilarityThreshold: 0.001}).Error; err != nil {
-		t.Fatal(err)
-	}
-	table := SkillIndexName(tenant, "default")
-	defer store.DropChunkStore(ctx, table, "")
-	var docs []any
-	for i := range 102 {
-		docs = append(docs, map[string]any{"skill_id": fmt.Sprint(i), "name": fmt.Sprintf("s%03d", i), "tags": "amber", "update_time": int64(i)})
-	}
-	if _, err := store.BulkIndex(ctx, table, docs); err != nil {
-		t.Fatal(err)
-	}
-	for _, order := range []string{"name", "update_time"} {
-		for page := 1; page <= 2; page++ {
-			result, _, err := NewSkillSearchService().Search(ctx, &SearchRequest{Query: "amber", SortBy: order, SortOrder: "desc", Page: page, PageSize: 50}, store)
-			if err != nil || result.Total != 100 || len(result.Skills) != 50 {
-				t.Fatalf("ordered %s page %d: %+v, %v", order, page, result, err)
-			}
-			for i, hit := range result.Skills {
-				if hit.Name != fmt.Sprintf("s%03d", 101-(page-1)*50-i) {
-					t.Fatalf("ordered %s hit %d on page %d: %+v", order, i, page, hit)
-				}
-			}
-		}
-	}
 }
 
 func TestOpenGaussParentChunkAndWikiPages(t *testing.T) {
@@ -205,39 +119,6 @@ func TestOpenGaussParentChunkAndWikiPages(t *testing.T) {
 	}
 	if _, n, err := svc.ListWikiPages(ctx, tenant, "kb", "stale", "", "", 1, 10); err != nil || n != 0 {
 		t.Fatalf("superseded wiki category: %d, %v", n, err)
-	}
-}
-
-func TestOpenGaussSkillNameMatchingAnotherID(t *testing.T) {
-	store := openGaussTestEngine(t)
-	ctx := t.Context()
-	tenant, space := "skills", strconv.FormatInt(time.Now().UnixNano(), 10)
-	table := SkillIndexName(tenant, space)
-	defer store.DropChunkStore(ctx, table, "")
-	indexer := new(SkillIndexerService)
-	for _, skill := range []SkillInfo{
-		{ID: "guide", Name: "Original", Version: "1"},
-		{ID: "second", Name: "guide", Version: "1"},
-		{ID: "second", Name: "guide", Version: "2"},
-	} {
-		if err := indexer.deleteSkillByName(ctx, tenant, space, skill.Name, store); err != nil {
-			t.Fatal(err)
-		}
-		row := map[string]any{"skill_id": skill.ID, "name": skill.Name, "version": skill.Version}
-		if err := store.IndexDocument(ctx, table, skill.ID, row); err != nil {
-			t.Fatal(err)
-		}
-	}
-	result, err := store.Search(ctx, &types.SearchRequest{IndexNames: []string{table}, SelectFields: []string{"skill_id", "version"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	versions := map[string]any{}
-	for _, row := range result.Chunks {
-		versions[row["skill_id"].(string)] = row["version"]
-	}
-	if result.Total != 2 || versions["guide"] != "1" || versions["second"] != "2" {
-		t.Fatalf("skill versions after replacement: %v", versions)
 	}
 }
 

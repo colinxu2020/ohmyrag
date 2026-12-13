@@ -107,7 +107,6 @@ const (
 	TokenFind
 	TokenWS
 	TokenNew
-	TokenMemories
 	TokenMemory
 	TokenCores
 	TokenConcurrency
@@ -120,7 +119,6 @@ const (
 	TokenEmbedding
 	TokenRerank
 	TokenASR
-	TokenTTS
 	TokenOCR
 	TokenDocParse
 	TokenEmbed

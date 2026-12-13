@@ -56,8 +56,6 @@
 	"input_hash_kwd": {"type": "varchar", "default": "", "analyzer": "whitespace-#"},
 	"wiki_slug_kwd": {"type": "varchar", "default": "", "analyzer": "whitespace-#"},
 	"summary_with_weight": {"type": "varchar", "default": ""},
-	"skill_with_weight": {"type": "varchar", "default": ""},
-	"skill_kwd": {"type": "varchar", "default": "", "analyzer": "whitespace-#"},
 	"children_kwd": {"type": "varchar", "default": "", "analyzer": "whitespace-#"},
 	"doc_ids_kwd": {"type": "json", "default": "[]", "index_type": {"type": "secondary", "cardinality": "low"}},
 	"slug_kwd": {"type": "varchar", "default": "", "analyzer": "whitespace-#"},

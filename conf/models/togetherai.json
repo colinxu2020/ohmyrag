@@ -8,8 +8,7 @@
     "models": "models",
     "embedding": "embeddings",
     "rerank": "rerank",
-    "asr": "audio/transcriptions",
-    "tts": "audio/speech"
+    "asr": "audio/transcriptions"
   },
   "class": "together",
   "models": [
@@ -81,12 +80,6 @@
       "name": "openai/whisper-large-v3",
       "model_types": [
         "asr"
-      ]
-    },
-    {
-      "name": "canopylabs/orpheus-3b-0.1-ft",
-      "model_types": [
-        "tts"
       ]
     }
   ]

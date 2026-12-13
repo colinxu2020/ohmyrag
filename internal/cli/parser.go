@@ -198,8 +198,6 @@ func (p *Parser) parseUserCommand() (*Command, error) {
 		return p.parseAPIRerank()
 	case TokenASR:
 		return p.parseAPIASR()
-	case TokenTTS:
-		return p.parseAPITTS()
 	case TokenOCR:
 		return p.parseAPIOCR()
 	case TokenCheck:

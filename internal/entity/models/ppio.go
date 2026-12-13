@@ -388,14 +388,6 @@ func (p *PPIOModel) TranscribeAudioWithSender(ctx context.Context, modelName *st
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", p.Name())
 }
 
-func (p *PPIOModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", p.Name())
-}
-
-func (p *PPIOModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", p.Name())
-}
-
 func (p *PPIOModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: OCRFile", p.Name())
 }

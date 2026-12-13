@@ -7,8 +7,7 @@
   },
   "url_suffix": {
     "chat": "chat/completions",
-    "models": "models",
-    "tts": "audio/speech"
+    "models": "models"
   },
   "class": "step",
   "models": [
@@ -135,27 +134,6 @@
       "tools": {
         "support": true
       }
-    },
-    {
-      "name": "step-tts-2",
-      "max_tokens": 8192,
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "stepaudio-2.5-tts",
-      "max_tokens": 8192,
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "step-tts-mini",
-      "max_tokens": 8192,
-      "model_types": [
-        "tts"
-      ]
     }
   ]
 }

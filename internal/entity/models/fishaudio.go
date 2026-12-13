@@ -19,7 +19,6 @@ package models
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -180,151 +179,6 @@ func (f *FishAudioModel) TranscribeAudioWithSender(ctx context.Context, modelNam
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", f.Name())
 }
 
-// AudioSpeech convert text to audio
-func (f *FishAudioModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	if err := f.baseModel.APIConfigCheck(apiConfig); err != nil {
-		return nil, err
-	}
-
-	if audioContent == nil || *audioContent == "" {
-		return nil, fmt.Errorf("text content is missing")
-	}
-
-	url, err := f.baseModel.EndpointURL(apiConfig, f.baseModel.URLSuffix.TTS)
-	if err != nil {
-		return nil, err
-	}
-
-	reqBody := map[string]interface{}{
-		"text": *audioContent,
-	}
-
-	if ttsConfig != nil && ttsConfig.Params != nil {
-		for key, value := range ttsConfig.Params {
-			reqBody[key] = value
-		}
-	}
-	if ttsConfig != nil && ttsConfig.Format != "" {
-		reqBody["format"] = ttsConfig.Format
-	}
-
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, longOpCallTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", *apiConfig.ApiKey))
-	req.Header.Set("model", *modelName)
-
-	resp, err := f.baseModel.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s - %s", resp.Status, string(body))
-	}
-
-	return &TTSResponse{Audio: body}, nil
-}
-
-func (f *FishAudioModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	if err := f.baseModel.APIConfigCheck(apiConfig); err != nil {
-		return err
-	}
-
-	if audioContent == nil || *audioContent == "" {
-		return fmt.Errorf("text content is missing")
-	}
-
-	ttsURL, err := f.baseModel.EndpointURL(apiConfig, f.baseModel.URLSuffix.TTS)
-	if err != nil {
-		return err
-	}
-	url := ttsURL + "/stream/with-timestamp"
-
-	reqBody := map[string]interface{}{
-		"text": *audioContent,
-	}
-
-	if ttsConfig != nil && ttsConfig.Params != nil {
-		for key, value := range ttsConfig.Params {
-			reqBody[key] = value
-		}
-	}
-	if ttsConfig != nil && ttsConfig.Format != "" {
-		reqBody["format"] = ttsConfig.Format
-	}
-
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		return fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	// Build Request
-	ctx, cancel := context.WithTimeout(ctx, streamCallTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", *apiConfig.ApiKey))
-	req.Header.Set("model", *modelName)
-
-	resp, err := f.baseModel.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, err := readStreamTTSErrorBody(resp.Body)
-		if err != nil {
-			return fmt.Errorf("FishAudio stream API error: %d - %s: %w", resp.StatusCode, string(body), err)
-		}
-		return fmt.Errorf("FishAudio stream API error: %d - %s", resp.StatusCode, string(body))
-	}
-
-	if _, err := ParseSSEStream[struct {
-		AudioBase64 string `json:"audio_base64"`
-	}](resp.Body, func(event struct {
-		AudioBase64 string `json:"audio_base64"`
-	}) error {
-		if event.AudioBase64 != "" {
-			audioBytes, err := base64.StdEncoding.DecodeString(event.AudioBase64)
-			if err == nil && len(audioBytes) > 0 {
-				chunk := string(audioBytes)
-				if errSend := sender(&chunk, nil); errSend != nil {
-					return errSend
-				}
-			}
-		}
-		return nil
-	}); err != nil {
-		return fmt.Errorf("failed to scan response body: %w", err)
-	}
-
-	return nil
-}
-
 // OCRFile OCR file
 func (f *FishAudioModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: OCRFile", f.Name())
@@ -336,64 +190,10 @@ func (f *FishAudioModel) ParseFile(ctx context.Context, modelName *string, conte
 }
 
 func (f *FishAudioModel) ListModels(ctx context.Context, apiConfig *APIConfig) ([]ListModelResponse, error) {
-	if err := f.baseModel.APIConfigCheck(apiConfig); err != nil {
+	if err := f.CheckConnection(ctx, apiConfig); err != nil {
 		return nil, err
 	}
-
-	url, err := f.baseModel.EndpointURL(apiConfig, f.baseModel.URLSuffix.Models)
-	if err != nil {
-		return nil, err
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, nonStreamCallTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", *apiConfig.ApiKey))
-
-	resp, err := f.baseModel.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Fish Audio API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	var result struct {
-		Items []struct {
-			ID    string `json:"_id"`
-			Title string `json:"title"`
-		} `json:"items"`
-	}
-
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w", err)
-	}
-
-	modelList := ModelList{Object: "list"}
-	for _, item := range result.Items {
-		name := strings.TrimSpace(item.Title)
-		if name == "" {
-			name = strings.TrimSpace(item.ID)
-		}
-		if name == "" {
-			continue
-		}
-		modelList.Models = append(modelList.Models, ModelListItem{ID: name})
-	}
-
-	return ParseListModel(modelList), nil
+	return []ListModelResponse{{Name: "transcribe-1", ModelTypes: []string{modelTypeASR}}}, nil
 }
 
 func (f *FishAudioModel) Balance(ctx context.Context, apiConfig *APIConfig) (map[string]interface{}, error) {
@@ -442,7 +242,7 @@ func (f *FishAudioModel) Balance(ctx context.Context, apiConfig *APIConfig) (map
 }
 
 func (f *FishAudioModel) CheckConnection(ctx context.Context, apiConfig *APIConfig) error {
-	_, err := f.ListModels(ctx, apiConfig)
+	_, err := f.Balance(ctx, apiConfig)
 	return err
 }
 

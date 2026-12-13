@@ -16,25 +16,11 @@ import (
 	"ragflow/internal/engine/types"
 )
 
-func TestBuildQueryStringQueryMapsSkillFieldsToTokenFields(t *testing.T) {
-	query := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{
-		MatchingText: "test",
-		Fields:       []string{"name^10", "tags^5", "description^3", "content^1"},
-	}, true, false)
-
-	queryString, ok := query["query_string"].(map[string]interface{})
-	if !ok {
-		t.Fatalf("query_string missing from %#v", query)
-	}
-	assertEqual(t, queryString["fields"], []string{"name_tks^10", "tags_tks^5", "description_tks^3", "content_tks^1"})
-	assertEqual(t, queryString["query"], "test")
-}
-
 func TestBuildQueryStringQueryKeepsDocumentFieldsUnchanged(t *testing.T) {
 	query := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{
 		MatchingText: "test",
 		Fields:       []string{"name^10"},
-	}, false, false)
+	})
 
 	queryString, ok := query["query_string"].(map[string]interface{})
 	if !ok {
@@ -48,7 +34,7 @@ func TestBuildQueryStringQueryLowercasesMatchingText(t *testing.T) {
 	// tokens; a capitalized query term must not silently match nothing.
 	query := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{
 		MatchingText: "Isabel Wood co-lead Ross Feldner Bob Musil Bird Watch Wonder Program",
-	}, false, false)
+	})
 
 	queryString, ok := query["query_string"].(map[string]interface{})
 	if !ok {
@@ -64,7 +50,7 @@ func TestBuildQueryStringQueryKeepsBooleanOperators(t *testing.T) {
 	// into a 32-hit one (see lowerCaseQueryText).
 	query := esoscommon.BuildQueryStringQuery(&types.MatchTextExpr{
 		MatchingText: `(病毒 OR 勒索)^0.3 (系统)^0.2 ("系统 因为 勒索"~2)^1.5 OR ("MES"^0.7)`,
-	}, false, false)
+	})
 
 	queryString, ok := query["query_string"].(map[string]interface{})
 	if !ok {
@@ -172,37 +158,6 @@ func TestKNNScoresSearchesAllCandidateIndices(t *testing.T) {
 	result, err = eng.KNNScores(t.Context(), []map[string]interface{}{{"_id": "unscoped"}}, []float64{0.1, 0.2}, 1)
 	if err == nil || result != nil || searches != 1 {
 		t.Fatalf("missing index: result = %v, err = %v, searches = %d, want fallback without a cluster-wide query", result, err, searches)
-	}
-}
-
-func TestUpdateSingleMemoryMessageWaitsForRefresh(t *testing.T) {
-	var gotRefresh string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/memory_tenant/_update/memory-1_42" {
-			t.Errorf("path=%s, want /memory_tenant/_update/memory-1_42", r.URL.Path)
-			http.Error(w, "unexpected request path", http.StatusNotFound)
-			return
-		}
-		gotRefresh = r.URL.Query().Get("refresh")
-		w.Header().Set("X-Elastic-Product", "Elasticsearch")
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"result":"updated"}`))
-	}))
-	defer server.Close()
-
-	client, err := elasticsearch.NewClient(elasticsearch.Config{
-		Addresses: []string{server.URL},
-	})
-	if err != nil {
-		t.Fatalf("new elasticsearch client: %v", err)
-	}
-	ctx := t.Context()
-	engine := &Engine{client: client}
-	if err = engine.updateSingleMemoryMessage(ctx, "memory_tenant", "memory-1_42", map[string]interface{}{"forget_at": "2026-07-27 10:00:00"}); err != nil {
-		t.Fatalf("updateSingleMemoryMessage: %v", err)
-	}
-	if gotRefresh != "wait_for" {
-		t.Fatalf("refresh=%q, want wait_for", gotRefresh)
 	}
 }
 
@@ -831,53 +786,6 @@ func assertEqual(t *testing.T, got, want interface{}) {
 	}
 }
 
-// TestMapMemoryMessageToESDoc: logical message fields are mapped to the
-// storage document at insert time — message_type/status collapse to
-// their storage counterparts and content is tokenized before write,
-// mirroring Python memory/utils/es_conn.py:map_message_to_es_fields.
-func TestMapMemoryMessageToESDoc(t *testing.T) {
-	doc := esoscommon.MapMemoryMessageToESDoc(map[string]interface{}{
-		"id":           "mem-1_42",
-		"doc_id":       "mem-1",
-		"message_id":   int64(42),
-		"message_type": "raw",
-		"source_id":    0,
-		"memory_id":    "mem-1",
-		"agent_id":     "a1",
-		"content":      "User Input: hello world\nAgent Response: hi there",
-		"status":       true,
-		"forget_at":    nil,
-	})
-
-	assertEqual(t, doc["message_type_kwd"], "raw")
-	if _, ok := doc["message_type"]; ok {
-		t.Fatalf("message_type must collapse into message_type_kwd, got %#v", doc)
-	}
-	assertEqual(t, doc["status_int"], 1)
-	if _, ok := doc["status"]; ok {
-		t.Fatalf("status must collapse into status_int, got %#v", doc)
-	}
-
-	raw := "User Input: hello world\nAgent Response: hi there"
-	assertEqual(t, doc["content_ltks"], raw)
-	tokenized, ok := doc["tokenized_content_ltks"].(string)
-	if !ok || tokenized == "" {
-		t.Fatalf("tokenized_content_ltks = %#v, want non-empty tokenized string", doc["tokenized_content_ltks"])
-	}
-	if _, ok := doc["content"]; ok {
-		t.Fatalf("content must not be stored verbatim, got %#v", doc)
-	}
-
-	// Untouched fields pass through.
-	assertEqual(t, doc["id"], "mem-1_42")
-	assertEqual(t, doc["doc_id"], "mem-1")
-	assertEqual(t, doc["message_id"], int64(42))
-	assertEqual(t, doc["agent_id"], "a1")
-	if v, ok := doc["forget_at"]; !ok || v != nil {
-		t.Fatalf("forget_at = %#v, want explicit nil", v)
-	}
-}
-
 // TestSearchKeepsRankFeatureOutOfKNNFilter pins the body-level split: the
 // rank_feature clauses belong to the scored query, while knn.filter is a snapshot
 // of the bool taken when the kNN clause is built and must keep only the scope and
@@ -1051,23 +959,6 @@ func TestSearchDoesNotAddPageRankToHitScore(t *testing.T) {
 	if got, ok := res.Chunks[0]["pagerank_fea"].(float64); !ok || got != 69 {
 		t.Fatalf("pagerank_fea = %#v, want 69 preserved for the reranker", res.Chunks[0]["pagerank_fea"])
 	}
-}
-
-// TestMapMemoryMessageESUpdateFieldsRefreshesTokens: writing content via
-// the update path recomputes tokenized_content_ltks before write, same
-// as the Python update path.
-func TestMapMemoryMessageESUpdateFieldsRefreshesTokens(t *testing.T) {
-	doc := esoscommon.MapMemoryMessageESUpdateFields(map[string]interface{}{
-		"content": "fresh content",
-		"status":  0,
-	})
-
-	assertEqual(t, doc["content_ltks"], "fresh content")
-	tokenized, ok := doc["tokenized_content_ltks"].(string)
-	if !ok || tokenized == "" {
-		t.Fatalf("tokenized_content_ltks = %#v, want refreshed tokenized string", doc["tokenized_content_ltks"])
-	}
-	assertEqual(t, doc["status_int"], 0)
 }
 
 // TestDeleteChunksSurfacesPartialFailures guards against delete_by_query
@@ -1271,7 +1162,7 @@ func TestDeleteChunksRejectsEmptyIDs(t *testing.T) {
 func TestChunkIDPrefixBecomesPrefixQueryOnID(t *testing.T) {
 	got := buildBoolQueryFromConditionRaw(map[string]interface{}{
 		"id_prefix": []string{"6877", "ABCD"},
-	}, nil, false, false)
+	}, nil)
 
 	want := map[string]interface{}{"bool": map[string]interface{}{"filter": []interface{}{
 		map[string]interface{}{"bool": map[string]interface{}{

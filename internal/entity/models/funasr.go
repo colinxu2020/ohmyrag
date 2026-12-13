@@ -196,14 +196,6 @@ func (f *FunASR) TranscribeAudioWithSender(ctx context.Context, modelName *strin
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", f.Name())
 }
 
-func (f *FunASR) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", f.Name())
-}
-
-func (f *FunASR) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", f.Name())
-}
-
 func (f *FunASR) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: OCRFile", f.Name())
 }

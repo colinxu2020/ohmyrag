@@ -35,7 +35,6 @@ export type ShouldRenderToken =
   | 'hideWhenInstanceExists'
   | 'modelTypeIncludesChat'
   | 'modelTypeSupportsToolCall'
-  | 'modelTypeIncludesTtsAndNotExists'
   | 'showBaseUrl'
   | 'showGroupId';
 

@@ -34,7 +34,6 @@ export const mapModelKey = {
   embedding: 'Embedding',
   asr: 'ASR',
   rerank: 'Rerank',
-  tts: 'TTS',
   ocr: 'OCR',
   decision: 'Decision',
   scoring: 'Scoring',
@@ -44,7 +43,6 @@ const orderMap: Record<ModelType, number> = {
   chat: 1,
   embedding: 2,
   rerank: 3,
-  tts: 4,
   asr: 5,
   speech2text: 5,
   image2text: 6,
@@ -59,7 +57,6 @@ type ModelType =
   | 'chat'
   | 'embedding'
   | 'rerank'
-  | 'tts'
   | 'asr'
   | 'speech2text'
   | 'image2text'

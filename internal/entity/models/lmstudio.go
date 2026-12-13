@@ -236,15 +236,6 @@ func (l *LmStudioModel) TranscribeAudioWithSender(ctx context.Context, modelName
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", l.Name())
 }
 
-// AudioSpeech convert text to audio
-func (l *LmStudioModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", l.Name())
-}
-
-func (l *LmStudioModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", l.Name())
-}
-
 // OCRFile OCR file
 func (l *LmStudioModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: OCRFile", l.Name())

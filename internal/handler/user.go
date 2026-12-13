@@ -488,9 +488,6 @@ func (h *UserHandler) SetTenantInfo(c *gin.Context) {
 	if value, ok := payload["rerank_id"].(string); ok {
 		req.RerankID = &value
 	}
-	if value, ok := payload["tts_id"].(string); ok {
-		req.TTSID = &value
-	}
 
 	code, err := h.userTenantService.SetModelSettings(ctx, &req)
 	if err != nil {

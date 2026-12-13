@@ -57,61 +57,6 @@ func TestDecodeColumnValueBranches(t *testing.T) {
 	}
 }
 
-// TestDecodeLogicalRowMemoryRenames checks memory column-to-field renaming
-// on decoded rows.
-func TestDecodeLogicalRowMemoryRenames(t *testing.T) {
-	decoded := decodeLogicalRow(map[string]interface{}{
-		"id": "m1_1", "message_type_kwd": "raw", "status_int": int64(1),
-		"content_ltks": "hi", "q_2_vec": "[0.5,0.25]", "forget_at": "",
-	}, "memory")
-	if decoded["message_type"] != "raw" || decoded["content"] != "hi" {
-		t.Fatalf("memory column renaming = %#v", decoded)
-	}
-	// Memory keyword-named columns are scalars: no ### split on read.
-	scalar := decodeLogicalRow(map[string]interface{}{"source_id": "sess-1"}, "memory")
-	if scalar["source_id"] != "sess-1" {
-		t.Fatalf("memory source_id must stay scalar: %#v", scalar["source_id"])
-	}
-	if decoded["status"] != true {
-		t.Fatalf("status_int must decode to bool, got %#v", decoded["status"])
-	}
-	if !reflect.DeepEqual(decoded["content_embed"], []float64{0.5, 0.25}) {
-		t.Fatalf("vector column must decode to content_embed: %#v", decoded["content_embed"])
-	}
-	chunk := decodeLogicalRow(map[string]interface{}{"important_kwd": "a###b"}, "chunk")
-	if !reflect.DeepEqual(chunk["important_kwd"], []string{"a", "b"}) {
-		t.Fatalf("chunk keyword decode = %#v", chunk)
-	}
-}
-
-// A memory table can carry several q_N_vec columns after an embedding-model
-// change; backfillVectorColumns zero-fills the stale ones and GetChunk's
-// SELECT * reads them all. Whichever way the map iterates, content_embed must
-// be the real embedding, never the zero placeholder.
-func TestDecodeLogicalRowMemorySkipsZeroVectorPlaceholders(t *testing.T) {
-	row := map[string]interface{}{
-		"id":      "m1_1",
-		"q_2_vec": "[0.5,0.25]",
-		"q_4_vec": "[0,0,0,0]",
-	}
-	for i := 0; i < 50; i++ { // exercise both map iteration orders
-		decoded := decodeLogicalRow(row, "memory")
-		if !reflect.DeepEqual(decoded["content_embed"], []float64{0.5, 0.25}) {
-			t.Fatalf("content_embed = %#v", decoded["content_embed"])
-		}
-	}
-
-	// All-zero row: a placeholder is retained when no real vector exists
-	// (its dimension depends on iteration order; only zero-ness is stable).
-	decoded := decodeLogicalRow(map[string]interface{}{
-		"q_2_vec": "[0,0]", "q_4_vec": "[0,0,0,0]",
-	}, "memory")
-	placeholder, _ := decoded["content_embed"].([]float64)
-	if !isZeroVector(placeholder) || len(placeholder) == 0 {
-		t.Fatalf("all-zero content_embed = %#v", decoded["content_embed"])
-	}
-}
-
 // TestRegroupPositionsHandlesRemainders checks regrouping tolerates
 // non-multiple-of-five array lengths.
 func TestRegroupPositionsHandlesRemainders(t *testing.T) {

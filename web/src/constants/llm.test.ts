@@ -48,7 +48,6 @@ describe('default model field/type mappings', () => {
       img2txt_id: 'vlm',
       asr_id: 'asr',
       rerank_id: 'rerank',
-      tts_id: 'tts',
     });
     expect(ModelTypeToField).toMatchObject({
       chat: 'llm_id',
@@ -58,7 +57,6 @@ describe('default model field/type mappings', () => {
       vlm: 'img2txt_id',
       asr: 'asr_id',
       rerank: 'rerank_id',
-      tts: 'tts_id',
     });
   });
 });

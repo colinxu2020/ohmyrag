@@ -2,7 +2,6 @@ import { Routes } from '@/routes';
 import {
   getActiveIntegrationKey,
   getActiveNavItemKey,
-  getActivePageTab,
   matchesPath,
   NavItemKey,
 } from './navigation';
@@ -31,14 +30,11 @@ describe('getActiveNavItemKey', () => {
     ['/datasets', NavItemKey.Context],
     ['/dataset/files/1', NavItemKey.Context],
     ['/dataset/retrieval/1', NavItemKey.Context],
-    ['/memories', NavItemKey.Context],
-    ['/memory/memory-message/1', NavItemKey.Context],
     ['/searches', NavItemKey.Application],
     ['/search/1', NavItemKey.Application],
     ['/compilation-templates/edit-next', NavItemKey.Studio],
     ['/compilation-templates/edit-next/1', NavItemKey.Studio],
     ['/files', NavItemKey.Library],
-    ['/files/skills', NavItemKey.Library],
     ['/team', NavItemKey.Team],
   ])('maps %s to %s', (pathname, expected) => {
     expect(getActiveNavItemKey(pathname)).toBe(expected);
@@ -70,22 +66,5 @@ describe('getActiveIntegrationKey', () => {
   it('does not match non-integration routes', () => {
     expect(getActiveIntegrationKey('/team')).toBeUndefined();
     expect(getActiveIntegrationKey('/user-setting/profile')).toBeUndefined();
-  });
-});
-
-describe('getActivePageTab', () => {
-  it('returns the context group with the active tab', () => {
-    expect(getActivePageTab('/datasets')).toEqual({
-      group: expect.objectContaining({ key: NavItemKey.Context }),
-      activePath: '/datasets',
-    });
-    expect(getActivePageTab('/memories')?.activePath).toBe('/memories');
-  });
-
-  it('returns no group for pages outside tab groups', () => {
-    expect(getActivePageTab('/compilation-templates')).toBeUndefined();
-    expect(getActivePageTab('/dataset/files/1')).toBeUndefined();
-    expect(getActivePageTab('/search/1')).toBeUndefined();
-    expect(getActivePageTab('/')).toBeUndefined();
   });
 });

@@ -78,8 +78,7 @@ func scanRows(rows *sql.Rows) ([]map[string]interface{}, error) {
 	return result, rows.Err()
 }
 
-// decodeLogicalRow converts a physical row into domain values: memory columns
-// are renamed to their logical fields, keyword columns are split on ###,
+// decodeLogicalRow converts a physical row into domain values. Keyword columns are split on ###,
 // position_int is regrouped into 5-tuples, integer arrays and JSON text are
 // parsed, and floatvector text becomes a float slice (lib/pq returns unknown
 // OIDs as text, so decoding rides on the q_(\d+)_vec column-name pattern).
@@ -87,36 +86,6 @@ func decodeLogicalRow(row map[string]interface{}, kind string) map[string]interf
 	result := make(map[string]interface{}, len(row))
 	for rawColumn, value := range row {
 		column := rawColumn
-		if kind == "memory" {
-			if vectorColumnPattern.MatchString(column) {
-				// Multiple q_N_vec columns coexist after an embedding-model
-				// change; backfillVectorColumns zero-fills the stale ones, and
-				// GetChunk's SELECT * reads them all. A zero placeholder must
-				// not overwrite a real embedding: keep the first non-zero
-				// vector and skip zeros once content_embed is set.
-				if text, ok := value.(string); ok {
-					if vector := parseFloatVectorText(text); !isZeroVector(vector) {
-						result["content_embed"] = vector
-						continue
-					} else if _, set := result["content_embed"]; set {
-						continue
-					}
-				}
-				column = "content_embed"
-			} else if mapped, ok := memoryColumnToField[column]; ok {
-				column = mapped
-			}
-		}
-		if kind == "memory" && column == "status" {
-			switch status := value.(type) {
-			case int64:
-				value = status != 0
-			case int:
-				value = status != 0
-			case string:
-				value = status != "" && status != "0"
-			}
-		}
 		value = decodeColumnValue(kind, rawColumn, value)
 		result[column] = value
 	}
@@ -136,10 +105,7 @@ func decodeColumnValue(kind, column string, value interface{}) interface{} {
 		if isText {
 			return parseFloatVectorText(text)
 		}
-	// Memory keyword-named columns (message_type_kwd, source_id) store plain
-	// scalars — the Python memory connector read them back without the ###
-	// split reserved for chunk keyword lists.
-	case fieldKeyword(column) && kind != "memory":
+	case fieldKeyword(column):
 		if isText {
 			parts := strings.Split(text, keywordSeparator)
 			keywords := make([]string, 0, len(parts))

@@ -143,13 +143,6 @@ describe('useNavigatePage', () => {
         navigation.navigateToSearch('search-1')(),
     },
     {
-      name: 'memory',
-      initialPath: '/memories',
-      expectedPath: '/memory/memory-message/memory-1',
-      navigate: (navigation: ReturnType<typeof useNavigatePage>) =>
-        navigation.navigateToMemory('memory-1')(),
-    },
-    {
       name: 'compilation template',
       initialPath: '/compilation-templates',
       expectedPath: '/compilation-templates/edit-next/group-1',
@@ -174,22 +167,7 @@ describe('useNavigatePage', () => {
     },
   );
 
-  it('navigates to memory sections', () => {
-    const { result } = renderNavigatePage('/memories');
-
-    act(() => {
-      result.current.navigation.navigateToMemorySection(
-        'memory-1',
-        AppRoutes.MemorySetting,
-      )();
-    });
-
-    expect(result.current.location.pathname).toBe(
-      '/memory/memory-setting/memory-1',
-    );
-  });
-
-  it('navigates to file roots, folders, and skills', () => {
+  it('navigates to file roots and folders', () => {
     const { result } = renderNavigatePage('/datasets');
 
     act(() => {
@@ -204,12 +182,6 @@ describe('useNavigatePage', () => {
     });
 
     expect(result.current.location.search).toBe('?folderId=folder+%26+1');
-
-    act(() => {
-      result.current.navigation.navigateToSkills();
-    });
-
-    expect(result.current.location.pathname).toBe('/files/skills');
   });
 
   it('navigates to application lists with the creation parameter', () => {

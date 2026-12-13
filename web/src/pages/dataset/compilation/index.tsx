@@ -5,7 +5,6 @@ import { StructureKinds, ViewMode } from './constants';
 import { DatasetStructureView } from './dataset-structure-view';
 import { LlmWikiView } from './llm-wiki-view';
 import { NavTreeView } from './nav-tree-view';
-import { SkillsView } from './skills-view';
 
 export default function Compilation() {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.LlmWiki);
@@ -30,7 +29,6 @@ export default function Compilation() {
       contentPanelClassName="pb-0 !pr-0 pt-0"
     >
       {viewMode === ViewMode.LlmWiki && <LlmWikiView {...viewProps} />}
-      {viewMode === ViewMode.Skills && <SkillsView />}
       {viewMode === ViewMode.Tree && <NavTreeView {...viewProps} />}
       {structureKind && (
         <DatasetStructureView kind={structureKind} {...viewProps} />

@@ -92,17 +92,6 @@ export const useNavigatePage = () => {
     [navigate],
   );
 
-  const navigateToMemoryList = useCallback(
-    ({ isCreate = false }: { isCreate?: boolean }) => {
-      if (isCreate) {
-        navigate(Routes.Memories + '?isCreate=true');
-      } else {
-        navigate(Routes.Memories);
-      }
-    },
-    [navigate],
-  );
-
   const navigateToApplicationList = useCallback(
     (route: Routes, { isCreate = false }: { isCreate?: boolean } = {}) =>
       () => {
@@ -225,22 +214,6 @@ export const useNavigatePage = () => {
     },
     [createDetailState, navigate],
   );
-  const navigateToMemory = useCallback(
-    (id: string) => () => {
-      navigate(`${Routes.Memory}${Routes.MemoryMessage}/${id}`, {
-        state: createDetailState(Routes.Memories, Routes.Memory),
-      });
-    },
-    [createDetailState, navigate],
-  );
-
-  const navigateToMemorySection = useCallback(
-    (id: string | undefined, section: Routes) => () => {
-      navigate(`${Routes.Memory}${section}/${id}`);
-    },
-    [navigate],
-  );
-
   const navigateToChunkParsedResult = useCallback(
     (id: string, knowledgeId?: string) => () => {
       navigate(`${Routes.ParsedResult}/chunks?id=${knowledgeId}&doc_id=${id}`, {
@@ -284,10 +257,6 @@ export const useNavigatePage = () => {
     },
     [navigateToFiles],
   );
-
-  const navigateToSkills = useCallback(() => {
-    navigate(Routes.Skills);
-  }, [navigate]);
 
   const navigateToDataSourceDetail = useCallback(
     (id?: string) => {
@@ -337,7 +306,6 @@ export const useNavigatePage = () => {
     navigateToSearch,
     navigateToFiles,
     navigateToFolder,
-    navigateToSkills,
     navigateToUserSetting,
     navigateToUserSettingProfile,
     navigateToUserSettingApi,
@@ -347,9 +315,6 @@ export const useNavigatePage = () => {
     navigateToDatasetSetting,
     navigateToCompilation,
     navigateToDataSourceDetail,
-    navigateToMemory,
-    navigateToMemorySection,
-    navigateToMemoryList,
     navigateToApplicationList,
     navigateToModelSetting,
   };

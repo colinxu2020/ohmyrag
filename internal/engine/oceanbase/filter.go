@@ -85,21 +85,12 @@ func buildFilter(condition map[string]interface{}, kind string, schema chunkTabl
 	args := make([]interface{}, 0, len(condition))
 	for rawKey, value := range condition {
 		key := rawKey
-		if kind == "memory" {
-			key = mapMemoryField(key)
-		} else if kind == "chunk" {
+		if kind == "chunk" {
 			key = mapChunkField(key)
-		} else if kind == "skill" && key == "id" {
-			key = "skill_id"
 		} else if kind == "metadata" && key == "doc_id" {
 			key = "id"
 		}
 		if isEmptyFilterValue(value) {
-			continue
-		}
-		if kind == "memory" && key == "session_id_contains" {
-			parts = append(parts, "INSTR(`session_id`, ?) > 0")
-			args = append(args, value)
 			continue
 		}
 		switch key {
@@ -108,9 +99,7 @@ func buildFilter(condition map[string]interface{}, kind string, schema chunkTabl
 			if !ok {
 				continue
 			}
-			if kind == "memory" {
-				column = mapMemoryField(column)
-			} else if kind == "chunk" {
+			if kind == "chunk" {
 				column = mapChunkField(column)
 			}
 			if valid[column] {
@@ -125,9 +114,7 @@ func buildFilter(condition map[string]interface{}, kind string, schema chunkTabl
 			if !ok {
 				continue
 			}
-			if kind == "memory" {
-				column = mapMemoryField(column)
-			} else if kind == "chunk" {
+			if kind == "chunk" {
 				column = mapChunkField(column)
 			}
 			if valid[column] {
@@ -305,12 +292,8 @@ func validColumns(kind string) map[string]bool {
 	result := map[string]bool{"_score": true}
 	var columns []columnDefinition
 	switch kind {
-	case "memory":
-		columns = memoryColumns
 	case "metadata":
 		columns = metadataColumns
-	case "skill":
-		columns = skillColumns
 	default:
 		columns = chunkColumns
 	}

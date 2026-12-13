@@ -115,7 +115,7 @@ func (w engineWriter) artifactRecorders() (ArtifactVersionRecorder, ArtifactRemo
 // page edit, a regeneration and a page delete all append to - and recording them
 // here as well would give one row two timelines that a restore could disagree
 // about. Everything else a merge writes outside a document (entities,
-// relations, skill and nav rows, structure buckets, graph projections, build
+// relations, nav rows, structure buckets, graph projections, build
 // markers) has no other history, so it is recorded here.
 func datasetArtifactHistoryRows(rows []map[string]any) []map[string]any {
 	kept := make([]map[string]any, 0, len(rows))

@@ -116,87 +116,6 @@ export default {
       search: 'Поиск',
       welcome: 'Добро пожаловать в',
       dataset: 'Датасет',
-      memories: 'Память',
-    },
-    memories: {
-      llmTooltip:
-        'Анализирует содержание диалога, извлекает ключевую информацию и формирует структурированные сводки памяти.',
-      embeddingModelTooltip:
-        'Преобразует текст в числовые векторы для семантического поиска и извлечения памяти.',
-      embeddingModelError: 'Тип памяти обязателен; тип «raw» нельзя удалить.',
-      memoryTypeTooltip: `Raw: исходный диалог пользователя и агента (обязателен по умолчанию).
-Семантическая память: обобщённые знания и факты о пользователе и мире.
-Эпизодическая память: события с привязкой ко времени.
-Процедурная память: навыки, привычки и автоматизированные процедуры.`,
-      raw: 'raw',
-      semantic: 'semantic',
-      episodic: 'episodic',
-      procedural: 'procedural',
-      editName: 'Изменить название',
-      memory: 'Память',
-      createMemory: 'Создать память',
-      name: 'Название',
-      memoryNamePlaceholder: 'название памяти',
-      memoryType: 'Тип памяти',
-      embeddingModel: 'Модель эмбеддингов',
-      selectModel: 'Выберите модель',
-      llm: 'LLM',
-      delMemoryWarn: `После удаления все сообщения в этой памяти будут удалены и агенты не смогут их получить.`,
-    },
-    memory: {
-      taskLogDialog: {
-        title: 'Память',
-        startTime: 'Время начала',
-        status: 'Статус',
-        details: 'Подробности',
-
-        success: 'Успешно',
-        running: 'Выполняется',
-        failed: 'Ошибка',
-      },
-
-      messages: {
-        forget: 'Забыть',
-        forgetMessageTip: 'Вы уверены, что хотите забыть?',
-        messageDescription:
-          'Извлечение памяти настраивается промптами и температурой в расширенных настройках.',
-        copied: 'Скопировано!',
-        contentEmbed: 'Встраивание содержимого',
-        content: 'Содержимое',
-        delMessageWarn: `После «забывания» это сообщение не будет извлекаться агентами.`,
-        forgetMessage: 'Забыть сообщение',
-        sessionId: 'ID сессии',
-        agent: 'Агент',
-        type: 'Тип',
-        validDate: 'Действительно до',
-        forgetAt: 'Забыть в',
-        source: 'Источник',
-        enable: 'Включить',
-        action: 'Действие',
-      },
-      config: {
-        descriptionPlaceholder: 'Опишите вашу память',
-        memorySizeTooltip: `Учитывается содержимое каждого сообщения и его вектор эмбеддинга (≈ содержимое + размерность × 8 байт).
-Пример: сообщение 1 КБ с эмбеддингом 1024 измерений — около 9 КБ. Лимит по умолчанию 5 МБ — примерно 500 таких сообщений.`,
-        avatar: 'Аватар',
-        description: 'Описание',
-        memorySize: 'Размер памяти',
-        advancedSettings: 'Расширенные настройки',
-        permission: 'Доступ',
-        onlyMe: 'Только мне',
-        team: 'Команда',
-        storageType: 'Тип хранения',
-        storageTypePlaceholder: 'Выберите тип хранения',
-        forgetPolicy: 'Политика забывания',
-        temperature: 'Температура',
-        systemPrompt: 'Системный промпт',
-        systemPromptPlaceholder: 'Введите системный промпт',
-        userPrompt: 'Пользовательский промпт',
-        userPromptPlaceholder: 'Введите пользовательский промпт',
-      },
-      sideBar: {
-        messages: 'Сообщения',
-      },
     },
     knowledgeList: {
       welcome: 'С возвращением',
@@ -916,9 +835,6 @@ export default {
       uploadFailed: 'Ошибка загрузки',
       regenerate: 'Перегенерировать',
       read: 'Прочитать содержимое',
-      tts: 'Текст в речь',
-      ttsTip:
-        'Убедитесь, что вы выбрали модель TTS на странице Настройки, прежде чем включать этот переключатель для воспроизведения текста в виде аудио.',
       relatedQuestion: 'Связанный вопрос',
       answerTitle: 'R',
       multiTurn: 'Многошаговая оптимизация',
@@ -1287,9 +1203,6 @@ export default {
         'Модель ASR по умолчанию для каждой новой созданной базы знаний. Используйте эту модель для преобразования голоса в соответствующий текст.',
       rerankModel: 'Rerank',
       rerankModelTip: `Модель rerank по умолчанию для переранжирования чанков. Если вы не можете найти модель в выпадающем списке, проверьте страницу «Поставщики моделей», чтобы узнать, поддерживает ли ваш провайдер моделей эту модель.`,
-      ttsModel: 'TTS',
-      ttsModelTip:
-        'Модель преобразования текста в речь по умолчанию. Если вы не можете найти модель в выпадающем списке, проверьте страницу «Поставщики моделей», чтобы узнать, поддерживает ли ваш провайдер моделей эту модель.',
       workspace: 'рабочее пространство',
       upgrade: 'Обновить',
       addLlmTitle: 'Добавить LLM',
@@ -1390,11 +1303,7 @@ export default {
       yiyanAKMessage: 'Пожалуйста, введите ваш API Key',
       addyiyanSK: 'yiyan SECRET KEY',
       yiyanSKMessage: 'Пожалуйста, введите ваш SECRET KEY',
-      FishAudioModelNameMessage:
-        'Пожалуйста, дайте вашей модели синтеза речи название',
-      addFishAudioAK: 'Fish Audio API Key',
       addFishAudioAKMessage: 'Пожалуйста, введите ваш API Key',
-      addFishAudioRefID: 'FishAudio Reference ID',
       addFishAudioRefIDMessage:
         'Пожалуйста, введите Reference ID (оставьте пустым для использования модели по умолчанию).',
       GoogleModelIDMessage: 'Пожалуйста, введите ваш ID модели!',
@@ -1462,7 +1371,6 @@ export default {
         embedding: 'Эмбеддинг',
         rerank: 'Rerank',
         sequence2text: 'ASR',
-        tts: 'TTS',
         image2text: 'VLM',
         speech2text: 'ASR',
         decision: 'Decision',
@@ -2466,7 +2374,6 @@ export default {
         logs: 'Журналы',
         agentStatus: 'Статус агента:',
       },
-      saveToMemory: 'Сохранить в память',
       retrievalFrom: 'Извлечение из',
       id: 'ID',
       state: 'Состояние',
@@ -2617,7 +2524,6 @@ export default {
       delFilesContent: 'Выбрано файлов: {{count}}',
       delChat: 'Удалить чат',
       delMember: 'Удалить участника',
-      delMemory: 'Удалить память',
     },
 
     empty: {
@@ -2630,8 +2536,6 @@ export default {
       notFoundChat: 'Чат-приложение не найдено',
       searchTitle: 'Поисковое приложение ещё не создано',
       notFoundSearch: 'Поисковое приложение не найдено',
-      memoryTitle: 'Память ещё не создана',
-      notFoundMemory: 'Память не найдена',
       addNow: 'Добавить сейчас',
     },
 
@@ -2657,7 +2561,6 @@ export default {
         search: 'Поиск',
         file: 'Файл',
         team: 'Команда',
-        memory: 'Память',
       },
 
       permissionType: {
@@ -2669,40 +2572,9 @@ export default {
 
       serviceStatus: 'Сервисы',
       userManagement: 'Пользователи',
-      sandboxSettings: 'Песочница',
       registrationWhitelist: 'Белый список',
       roles: 'Роли',
       monitoring: 'Мониторинг',
-
-      sandboxSettingsPage: {
-        description:
-          'Настройте провайдера песочницы для выполнения кода. Песочница используется компонентом Code в агентах.',
-        providerSelection: 'Выбор провайдера',
-        providerSelectionDescription:
-          'Выберите провайдера песочницы для выполнения кода',
-
-        namedProviderConfiguration: 'Конфигурация {{name}}',
-        namedProviderConfigurationDescription:
-          'Настройте подключение для {{name}}.',
-
-        saveConfiguration: 'Сохранить конфигурацию',
-        saving: 'Сохранение...',
-
-        testConnectionResultModal: {
-          title: 'Результат проверки соединения',
-          testing: 'Проверка соединения с провайдером песочницы...',
-          success: 'Успешно подключено к провайдеру песочницы',
-          failed: 'Не удалось подключиться к провайдеру песочницы',
-
-          exitCode: 'Код выхода',
-          executionTime: 'Время выполнения',
-          stdout: 'Стандартный вывод',
-          stderr: 'Ошибка / трассировка стека',
-        },
-
-        testConnection: 'Проверить соединение',
-        testing: 'Проверка...',
-      },
 
       selectFile: 'Выберите файл',
       noFileSelected: 'Файл не выбран',

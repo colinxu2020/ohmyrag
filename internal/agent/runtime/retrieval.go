@@ -66,7 +66,6 @@ type RetrievalChunk struct {
 type RetrievalRequest struct {
 	Query      string
 	DatasetIDs []string
-	MemoryIDs  []string
 	TopN       int
 	// RerankCandidatesCount caps the candidate set pulled for reranking. Zero
 	// means "use the backend default".
@@ -90,11 +89,6 @@ type RetrievalRequest struct {
 	// engine so retrieval is biased toward the query's predicted topic class.
 	// Mirrors engine nlp.RetrievalRequest.RankFeature.
 	RankFeature *map[string]float64
-	// UserID optionally filters memory messages by the user_id they were
-	// recorded with (the Retrieval node's "User ID" field, e.g. resolved
-	// from sys.user_id). Empty = no user filter. Only meaningful for
-	// retrieval_from=memory.
-	UserID string
 	// ExcludeCompiled excludes compiled-product rows from plain retrieval.
 	ExcludeCompiled bool
 	// OnlyOriginalText, when true, restricts retrieval to ordinary document
@@ -120,12 +114,6 @@ type RetrievalRequest struct {
 // RetrievalService is the knowledge-base search interface. The server installs
 // an adapter during boot.
 type RetrievalService interface {
-	Search(ctx context.Context, db *gorm.DB, req RetrievalRequest) ([]RetrievalChunk, error)
-}
-
-// MemoryRetrievalService is the memory-message retrieval surface used when
-// retrieval_from=memory.
-type MemoryRetrievalService interface {
 	Search(ctx context.Context, db *gorm.DB, req RetrievalRequest) ([]RetrievalChunk, error)
 }
 
@@ -182,9 +170,6 @@ var ErrRetrievalServiceMissing = errors.New(
 		"use Python Canvas or implement internal/service/nlp/retrieval.go",
 )
 
-// ErrMemoryRetrievalServiceMissing is returned when no MemoryRetrievalService is registered.
-var ErrMemoryRetrievalServiceMissing = errors.New("memory retrieval service not registered")
-
 // ErrKGRetrievalServiceMissing is returned when no KGRetrievalService is registered.
 var ErrKGRetrievalServiceMissing = errors.New(
 	"GraphRAG (kg) retrieval service not yet wired",
@@ -235,27 +220,6 @@ func GetRetrievalService() RetrievalService {
 	retrievalServiceMu.RLock()
 	defer retrievalServiceMu.RUnlock()
 	return retrievalServiceImpl
-}
-
-var (
-	memoryRetrievalServiceMu   sync.RWMutex
-	memoryRetrievalServiceImpl MemoryRetrievalService = stubMemoryRetrievalService{}
-)
-
-func SetMemoryRetrievalService(svc MemoryRetrievalService) {
-	memoryRetrievalServiceMu.Lock()
-	defer memoryRetrievalServiceMu.Unlock()
-	if svc == nil {
-		memoryRetrievalServiceImpl = stubMemoryRetrievalService{}
-		return
-	}
-	memoryRetrievalServiceImpl = svc
-}
-
-func GetMemoryRetrievalService() MemoryRetrievalService {
-	memoryRetrievalServiceMu.RLock()
-	defer memoryRetrievalServiceMu.RUnlock()
-	return memoryRetrievalServiceImpl
 }
 
 var (
@@ -325,12 +289,6 @@ type stubRetrievalService struct{}
 
 func (stubRetrievalService) Search(_ context.Context, _ *gorm.DB, _ RetrievalRequest) ([]RetrievalChunk, error) {
 	return nil, ErrRetrievalServiceMissing
-}
-
-type stubMemoryRetrievalService struct{}
-
-func (stubMemoryRetrievalService) Search(_ context.Context, _ *gorm.DB, _ RetrievalRequest) ([]RetrievalChunk, error) {
-	return nil, ErrMemoryRetrievalServiceMissing
 }
 
 type stubKGRetrievalService struct{}

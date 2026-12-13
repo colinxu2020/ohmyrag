@@ -17,7 +17,7 @@
 // aux_chat_failover.go — group failover for auxiliary chat calls.
 //
 // Auxiliary LLM calls — metadata filtering, keyword extraction, question
-// translation, related-question generation, memory extraction — resolve one
+// translation — resolve one
 // chat model up front and issue a single ChatWithMessages call. When the
 // resolved reference is a gp- model group, a member failure must flip that
 // member inactive and retry on the next member instead of surfacing the

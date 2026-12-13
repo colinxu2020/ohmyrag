@@ -87,10 +87,9 @@ func (e *Engine) walk(ctx context.Context, req *types.SearchRequest, visit func(
 		return fmt.Errorf("elasticsearch Walk: no index names")
 	}
 
-	isSkillIndex, isMemoryIndex := classifyIndexRoles(req.IndexNames)
 	body := map[string]interface{}{
 		"size":  allRowsBatch,
-		"query": buildBoolQueryFromCondition(req.Filter, req.KbIDs, isSkillIndex, isMemoryIndex),
+		"query": buildBoolQueryFromCondition(req.Filter, req.KbIDs),
 	}
 	if len(req.SelectFields) > 0 {
 		body["_source"] = req.SelectFields
@@ -238,17 +237,3 @@ func decodeScrollPage(body io.Reader) (scrollPage, error) {
 // The engine advertises the capability so a caller can type-assert for it
 // instead of paging and hoping the set stays small.
 var _ types.RowWalker = (*Engine)(nil)
-
-// classifyIndexRoles mirrors the prefix check the paged search does, so a
-// memory or skill index is queried against the fields it actually stores.
-func classifyIndexRoles(indices []string) (isSkillIndex, isMemoryIndex bool) {
-	for _, index := range indices {
-		if strings.HasPrefix(index, "skill_") {
-			isSkillIndex = true
-		}
-		if strings.HasPrefix(index, "memory_") {
-			isMemoryIndex = true
-		}
-	}
-	return isSkillIndex, isMemoryIndex
-}

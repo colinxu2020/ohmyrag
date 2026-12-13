@@ -21,17 +21,6 @@ import (
 	"testing"
 )
 
-func TestPhysicalTableName(t *testing.T) {
-	prefix := "skill_" + strings.Repeat("a", 57)
-	if physicalTableName(prefix) != prefix {
-		t.Fatal("a 63-byte skill name must retain its physical name")
-	}
-	left, right := physicalTableName(prefix+"x"), physicalTableName(prefix+"y")
-	if left == right || len(left) > 63 || physicalTableName(left) != left {
-		t.Fatalf("long skill names mapped to %q and %q", left, right)
-	}
-}
-
 func TestOversizedIdentifiersFailBeforeDDL(t *testing.T) {
 	field := strings.Repeat("a", 64)
 	if err := validateIdentifier(field[:63]); err != nil {

@@ -95,7 +95,7 @@ func TestCompilationQueryMatchesNewAndOldRows(t *testing.T) {
 		{"mind map type remains scoped", map[string]interface{}{"entity_type_kwd": "mind_map"}, map[string]interface{}{"kb_id": "kb2", "entity_type_kwd": "mindmap"}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			query := buildBoolQueryFromCondition(test.filter, []string{"kb1"}, false, false)
+			query := buildBoolQueryFromCondition(test.filter, []string{"kb1"})
 			if got := matchesCompilationQuery(query, test.row); got != test.want {
 				t.Fatalf("query %v matched = %v, want %v", query, got, test.want)
 			}

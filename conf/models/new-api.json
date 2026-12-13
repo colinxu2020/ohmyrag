@@ -5,7 +5,6 @@
     "models": "models",
     "embedding": "embeddings",
     "rerank": "rerank",
-    "tts": "audio/speech",
     "asr": "audio/transcriptions"
   },
   "url_hint": "http://host.docker.internal:3000/v1",

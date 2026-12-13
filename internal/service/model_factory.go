@@ -263,24 +263,6 @@ func (f *ModelFactory) NewDefaultASRModel(ctx context.Context) (*modelModule.ASR
 	return modelModule.NewASRModelWithInfo(target.Driver, &target.ModelName, target.APIConfig, modelInfoFromTarget(target), target.ModelID), nil
 }
 
-// NewTTSModel resolves and constructs a text-to-speech model.
-func (f *ModelFactory) NewTTSModel(ctx context.Context, modelRef string) (*modelModule.TTSModel, error) {
-	target, err := f.resolveConfig(ctx, entity.ModelTypeTTS, modelRef)
-	if err != nil {
-		return nil, err
-	}
-	return modelModule.NewTTSModelWithInfo(target.Driver, &target.ModelName, target.APIConfig, modelInfoFromTarget(target), target.ModelID), nil
-}
-
-// NewDefaultTTSModel constructs the tenant's configured default text-to-speech model.
-func (f *ModelFactory) NewDefaultTTSModel(ctx context.Context) (*modelModule.TTSModel, error) {
-	target, err := f.resolveDefaultConfig(ctx, entity.ModelTypeTTS)
-	if err != nil {
-		return nil, err
-	}
-	return modelModule.NewTTSModelWithInfo(target.Driver, &target.ModelName, target.APIConfig, modelInfoFromTarget(target), target.ModelID), nil
-}
-
 // ResolveInfo returns model metadata without exposing API credentials or a driver.
 func (f *ModelFactory) ResolveInfo(ctx context.Context, modelType entity.ModelType, modelRef string) (*modelModule.ModelInfo, error) {
 	if modelType == entity.ModelTypeOCR {
@@ -723,8 +705,6 @@ func defaultModelRefs(membership *entity.UserTenant, modelType entity.ModelType)
 		return membership.ASRID, ptrStringValue(membership.TenantASRID)
 	case entity.ModelTypeImage2Text:
 		return membership.Img2TxtID, ptrStringValue(membership.TenantImg2TxtID)
-	case entity.ModelTypeTTS:
-		return ptrStringValue(membership.TTSID), ptrStringValue(membership.TenantTTSID)
 	case entity.ModelTypeOCR:
 		return ptrStringValue(membership.OCRID), ptrStringValue(membership.TenantOCRID)
 	case entity.ModelTypeDecision:
@@ -1122,7 +1102,6 @@ func modelTypesFromBitmask(modelType entity.ModelType) []entity.ModelType {
 		entity.ModelTypeSpeech2Text,
 		entity.ModelTypeImage2Text,
 		entity.ModelTypeRerank,
-		entity.ModelTypeTTS,
 		entity.ModelTypeOCR,
 		entity.ModelTypeDecision,
 		entity.ModelTypeScoring,

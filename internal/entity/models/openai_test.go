@@ -1,7 +1,6 @@
 package models
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -19,7 +18,6 @@ func newOpenAIForTest(baseURL string) *OpenAIModel {
 			Models:    "models",
 			Embedding: "embeddings",
 			ASR:       "audio/transcriptions",
-			TTS:       "audio/speech",
 		},
 	)
 }
@@ -44,26 +42,17 @@ func TestOpenAIConfigAdvertisedAudioModelsHaveSuffixes(t *testing.T) {
 	if cfg.URLSuffix.ASR != "audio/transcriptions" {
 		t.Fatalf("ASR suffix=%q, want audio/transcriptions", cfg.URLSuffix.ASR)
 	}
-	if cfg.URLSuffix.TTS != "audio/speech" {
-		t.Fatalf("TTS suffix=%q, want audio/speech", cfg.URLSuffix.TTS)
-	}
 
-	var hasASR, hasTTS bool
+	var hasASR bool
 	for _, model := range cfg.Models {
 		for _, modelType := range model.ModelTypes {
 			if model.Name == "whisper-1" && modelType == "asr" {
 				hasASR = true
 			}
-			if model.Name == "tts-1" && modelType == "tts" {
-				hasTTS = true
-			}
 		}
 	}
 	if !hasASR {
 		t.Fatal("openai config should advertise whisper-1 as ASR")
-	}
-	if !hasTTS {
-		t.Fatal("openai config should advertise tts-1 as TTS")
 	}
 }
 
@@ -215,114 +204,6 @@ func TestOpenAITranscribeAudioWithSenderStreamsDeltas(t *testing.T) {
 	}
 }
 
-func TestOpenAIAudioSpeechPostsJSONToAudioEndpoint(t *testing.T) {
-	withSSRFBypass(t)
-	ctx := t.Context()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method=%s, want POST", r.Method)
-		}
-		if r.URL.Path != "/audio/speech" {
-			t.Errorf("path=%s, want /audio/speech", r.URL.Path)
-		}
-		if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
-			t.Errorf("Authorization=%q, want Bearer test-key", got)
-		}
-		if got := r.Header.Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
-			t.Errorf("Content-Type=%q, want application/json", got)
-		}
-
-		var body map[string]interface{}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode body: %v", err)
-			http.Error(w, "invalid json", http.StatusBadRequest)
-			return
-		}
-		if body["model"] != "tts-1" {
-			t.Errorf("model=%v, want tts-1", body["model"])
-		}
-		if body["input"] != "hello" {
-			t.Errorf("input=%v, want hello", body["input"])
-		}
-		if body["voice"] != "alloy" {
-			t.Errorf("voice=%v, want alloy", body["voice"])
-		}
-		if body["response_format"] != "wav" {
-			t.Errorf("response_format=%v, want wav", body["response_format"])
-		}
-		if body["speed"] != 1.25 {
-			t.Errorf("speed=%v, want 1.25", body["speed"])
-		}
-
-		_, _ = w.Write([]byte("audio-bytes"))
-	}))
-	defer srv.Close()
-
-	apiKey := "test-key"
-	model := "tts-1"
-	input := "hello"
-	resp, err := newOpenAIForTest(srv.URL).AudioSpeech(
-		ctx,
-		&model,
-		&input,
-		&APIConfig{ApiKey: &apiKey},
-		&TTSConfig{
-			Format: "wav",
-			Params: map[string]interface{}{
-				"voice": "alloy",
-				"speed": 1.25,
-			},
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("AudioSpeech: %v", err)
-	}
-	if string(resp.Audio) != "audio-bytes" {
-		t.Fatalf("Audio=%q, want audio-bytes", string(resp.Audio))
-	}
-}
-
-func TestOpenAIAudioSpeechRequiresVoice(t *testing.T) {
-	withSSRFBypass(t)
-	apiKey := "test-key"
-	model := "tts-1"
-	input := "hello"
-	ctx := t.Context()
-
-	_, err := newOpenAIForTest("http://unused").AudioSpeech(
-		ctx,
-		&model,
-		&input,
-		&APIConfig{ApiKey: &apiKey},
-		nil,
-		nil,
-	)
-	if err == nil || !strings.Contains(err.Error(), "voice is required") {
-		t.Fatalf("err=%v, want voice is required", err)
-	}
-}
-
-func TestOpenAIAudioSpeechRejectsNonStringVoice(t *testing.T) {
-	withSSRFBypass(t)
-	ctx := t.Context()
-	apiKey := "test-key"
-	model := "tts-1"
-	input := "hello"
-
-	_, err := newOpenAIForTest("http://unused").AudioSpeech(
-		ctx,
-		&model,
-		&input,
-		&APIConfig{ApiKey: &apiKey},
-		&TTSConfig{Params: map[string]interface{}{"voice": 123}},
-		nil,
-	)
-	if err == nil || !strings.Contains(err.Error(), "voice is required") {
-		t.Fatalf("err=%v, want voice is required", err)
-	}
-}
-
 func TestOpenAIChatWithMessagesBoundsErrorResponseBody(t *testing.T) {
 	withSSRFBypass(t)
 	ctx := t.Context()
@@ -377,155 +258,5 @@ func TestOpenAIListModelsBoundsErrorResponseBody(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "response body exceeds") {
 		t.Fatalf("err=%v, want response body exceeds", err)
-	}
-}
-
-func TestOpenAIAudioSpeechBoundsErrorResponseBody(t *testing.T) {
-	withSSRFBypass(t)
-	ctx := t.Context()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = io.WriteString(w, strings.Repeat("x", int(maxModelErrorBodyBytes)+1))
-	}))
-	defer srv.Close()
-
-	apiKey := "test-key"
-	model := "tts-1"
-	input := "hello"
-
-	_, err := newOpenAIForTest(srv.URL).AudioSpeech(
-		ctx,
-		&model,
-		&input,
-		&APIConfig{ApiKey: &apiKey},
-		&TTSConfig{Params: map[string]interface{}{"voice": "alloy"}},
-		nil,
-	)
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if !strings.Contains(err.Error(), "failed to read error response body") {
-		t.Fatalf("err=%v, want failed to read error response body", err)
-	}
-	if !strings.Contains(err.Error(), "response body exceeds") {
-		t.Fatalf("err=%v, want response body exceeds", err)
-	}
-}
-
-func TestOpenAIAudioSpeechWithSenderStreamsRawAudio(t *testing.T) {
-	withSSRFBypass(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method=%s, want POST", r.Method)
-		}
-		if r.URL.Path != "/audio/speech" {
-			t.Errorf("path=%s, want /audio/speech", r.URL.Path)
-		}
-		var body map[string]interface{}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode body: %v", err)
-			http.Error(w, "invalid json", http.StatusBadRequest)
-			return
-		}
-		if body["model"] != "tts-1" {
-			t.Errorf("model=%v, want tts-1", body["model"])
-		}
-		if body["input"] != "hello" {
-			t.Errorf("input=%v, want hello", body["input"])
-		}
-		if body["voice"] != "alloy" {
-			t.Errorf("voice=%v, want alloy", body["voice"])
-		}
-		if body["stream_format"] != "audio" {
-			t.Errorf("stream_format=%v, want audio", body["stream_format"])
-		}
-
-		flusher, _ := w.(http.Flusher)
-		_, _ = w.Write([]byte("audio-"))
-		if flusher != nil {
-			flusher.Flush()
-		}
-		_, _ = w.Write([]byte("bytes"))
-	}))
-	defer srv.Close()
-
-	apiKey := "test-key"
-	model := "tts-1"
-	input := "hello"
-	ctx := t.Context()
-
-	var chunks []string
-	err := newOpenAIForTest(srv.URL).AudioSpeechWithSender(
-		ctx,
-		&model,
-		&input,
-		&APIConfig{ApiKey: &apiKey},
-		&TTSConfig{Params: map[string]interface{}{"voice": "alloy"}},
-		nil,
-		func(content, _ *string) error {
-			if content != nil {
-				chunks = append(chunks, *content)
-			}
-			return nil
-		},
-	)
-	if err != nil {
-		t.Fatalf("AudioSpeechWithSender: %v", err)
-	}
-	if got := strings.Join(chunks, ""); got != "audio-bytes" {
-		t.Fatalf("streamed audio=%q, want audio-bytes", got)
-	}
-}
-
-func TestOpenAIAudioSpeechWithSenderStreamsSSEAudioDeltas(t *testing.T) {
-	withSSRFBypass(t)
-	ctx := t.Context()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("Accept"); got != "text/event-stream" {
-			t.Errorf("Accept=%q, want text/event-stream", got)
-		}
-		var body map[string]interface{}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode body: %v", err)
-			http.Error(w, "invalid json", http.StatusBadRequest)
-			return
-		}
-		if body["stream_format"] != "sse" {
-			t.Errorf("stream_format=%v, want sse", body["stream_format"])
-		}
-
-		w.Header().Set("Content-Type", "text/event-stream")
-		chunk := base64.StdEncoding.EncodeToString([]byte("audio-bytes"))
-		_, _ = w.Write([]byte("data: {\"type\":\"speech.audio.delta\",\"audio\":\"" + chunk + "\"}\n\n"))
-		_, _ = w.Write([]byte("data: {\"type\":\"speech.audio.done\"}\n\n"))
-	}))
-	defer srv.Close()
-
-	apiKey := "test-key"
-	model := "gpt-4o-mini-tts"
-	input := "hello"
-	var chunks []string
-	err := newOpenAIForTest(srv.URL).AudioSpeechWithSender(
-		ctx,
-		&model,
-		&input,
-		&APIConfig{ApiKey: &apiKey},
-		&TTSConfig{Params: map[string]interface{}{
-			"voice":         "alloy",
-			"stream_format": "sse",
-		}},
-		nil,
-		func(content, _ *string) error {
-			if content != nil {
-				chunks = append(chunks, *content)
-			}
-			return nil
-		},
-	)
-	if err != nil {
-		t.Fatalf("AudioSpeechWithSender: %v", err)
-	}
-	if got := strings.Join(chunks, ""); got != "audio-bytes" {
-		t.Fatalf("streamed audio=%q, want audio-bytes", got)
 	}
 }

@@ -8,8 +8,7 @@
     "chat": "chat/completions",
     "models": "models",
     "embedding": "embeddings",
-    "rerank": "rerank",
-    "tts": "audio/speech"
+    "rerank": "rerank"
   },
   "class": "astraflow",
   "models": [
@@ -26,12 +25,6 @@
       "max_tokens": 8192,
       "model_types": [
         "rerank"
-      ]
-    },
-    {
-      "name": "IndexTeam/IndexTTS-2",
-      "model_types": [
-        "tts"
       ]
     },
     {

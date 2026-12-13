@@ -20,7 +20,7 @@ import "strings"
 
 // ModelType represents the type of model as a bitmask, matching Python's
 // ModelTypeBinary enum (common/constants.py).
-// Bit flags (LSB->MSB): 1=chat, 2=embedding, 4=asr, 8=vision, 16=rerank, 32=tts, 64=ocr,
+// Bit flags (LSB->MSB): 1=chat, 2=embedding, 4=asr, 8=vision, 16=rerank, 64=ocr,
 // 128=decision, 256=scoring. The first seven mirror Python's ModelTypeBinary.
 // decision and scoring exist only in this Go implementation.
 // A model can belong to multiple types simultaneously.
@@ -37,8 +37,7 @@ const (
 	ModelTypeImage2Text
 	// ModelTypeRerank rerank model (1 << 4)
 	ModelTypeRerank
-	// ModelTypeTTS text to speech model (1 << 5)
-	ModelTypeTTS
+	_
 	// ModelTypeOCR optical character recognition model (1 << 6)
 	ModelTypeOCR
 	// ModelTypeDecision decision model (1 << 7): the model that judges whether a
@@ -81,9 +80,6 @@ func (mt ModelType) String() string {
 	if mt.Has(ModelTypeRerank) {
 		parts = append(parts, "rerank")
 	}
-	if mt.Has(ModelTypeTTS) {
-		parts = append(parts, "tts")
-	}
 	if mt.Has(ModelTypeOCR) {
 		parts = append(parts, "ocr")
 	}
@@ -117,9 +113,6 @@ func (mt ModelType) HumanReadable() []string {
 	if mt.Has(ModelTypeRerank) {
 		parts = append(parts, "rerank")
 	}
-	if mt.Has(ModelTypeTTS) {
-		parts = append(parts, "tts")
-	}
 	if mt.Has(ModelTypeOCR) {
 		parts = append(parts, "ocr")
 	}
@@ -145,8 +138,6 @@ func ModelTypeFromString(s string) ModelType {
 		return ModelTypeImage2Text
 	case "rerank":
 		return ModelTypeRerank
-	case "tts":
-		return ModelTypeTTS
 	case "ocr":
 		return ModelTypeOCR
 	case "decision":

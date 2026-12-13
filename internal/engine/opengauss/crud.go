@@ -30,38 +30,23 @@ import (
 
 // InsertChunks upserts document rows atomically using their primary keys.
 func (e *Engine) InsertChunks(ctx context.Context, chunks []map[string]interface{}, baseName, datasetID, language string) ([]string, error) {
-	baseName = physicalTableName(baseName)
 	if len(chunks) == 0 {
 		return []string{}, nil
 	}
 	if err := validateIdentifier(baseName); err != nil {
 		return nil, err
 	}
-	kind := tableKind(baseName, datasetID)
+	kind := tableKind(baseName)
 	var err error
 	fieldNames := map[string]bool{}
 	normalized := make([]map[string]interface{}, 0, len(chunks))
 	for _, chunk := range chunks {
 		var document map[string]interface{}
-		switch kind {
-		case "memory":
-			document, err = normalizeMemory(chunk, datasetID)
-		case "skill":
-			documentID := stringValue(chunk["skill_id"])
-			if documentID == "" {
-				documentID = stringValue(chunk["id"])
-			}
-			if documentID == "" {
-				return nil, fmt.Errorf("skill identifier cannot be empty")
-			}
-			document, err = normalizeSkill(chunk, documentID)
-		default:
-			document, err = e.normalizeChunk(chunk)
-			// normalizeChunk returns a nil map on encode errors; checking
-			// err first keeps the kb_id backfill from panicking on it.
-			if err == nil && stringValue(document["kb_id"]) == "" {
-				document["kb_id"] = datasetID
-			}
+		document, err = e.normalizeChunk(chunk)
+		// normalizeChunk returns a nil map on encode errors; checking
+		// err first keeps the kb_id backfill from panicking on it.
+		if err == nil && stringValue(document["kb_id"]) == "" {
+			document["kb_id"] = datasetID
 		}
 		if err != nil {
 			return nil, err
@@ -137,7 +122,7 @@ func (e *Engine) insertGroups(ctx context.Context, tx *sql.Tx, table, kind strin
 		var sets []string
 		for _, row := range rows {
 			name := stringValue(row["column_name"])
-			if name == identifierColumn(kind) || (kind == "chunk" && name == "kb_id") {
+			if name == "id" || (kind == "chunk" && name == "kb_id") {
 				continue
 			}
 			col := quoteIdent(name)
@@ -185,29 +170,23 @@ func insertGroup(ctx context.Context, tx *sql.Tx, tableName, onDuplicate string,
 
 // GetChunk loads one row, scoped by the requested datasets.
 func (e *Engine) GetChunk(ctx context.Context, baseName, chunkID string, datasetIDs []string) (interface{}, error) {
-	baseName = physicalTableName(baseName)
 	if err := validateIdentifier(baseName); err != nil {
 		return nil, err
 	}
-	kind := tableKind(baseName, datasetIDs...)
+	kind := tableKind(baseName)
 	exists, err := e.tableExists(ctx, baseName)
 	if err != nil {
 		return nil, err
 	}
 	if !exists {
-		if kind == "memory" {
-			return nil, fmt.Errorf("%w: %s", types.ErrDocumentNotFound, chunkID)
-		}
 		return nil, nil
 	}
 	columns, err := e.listTableColumns(ctx, baseName)
 	if err != nil {
 		return nil, err
 	}
-	condition := map[string]interface{}{identifierColumn(kind): chunkID}
-	if kind == "memory" && len(datasetIDs) > 0 {
-		condition["memory_id"] = datasetIDs
-	} else if kind == "chunk" && len(datasetIDs) > 0 {
+	condition := map[string]interface{}{"id": chunkID}
+	if kind == "chunk" && len(datasetIDs) > 0 {
 		condition["kb_id"] = datasetIDs
 	}
 	whereSQL, args, err := e.buildFilter(condition, kind, columns)
@@ -219,9 +198,6 @@ func (e *Engine) GetChunk(ctx context.Context, baseName, chunkID string, dataset
 		return nil, err
 	}
 	if len(rows) == 0 {
-		if kind == "memory" {
-			return nil, fmt.Errorf("%w: %s", types.ErrDocumentNotFound, chunkID)
-		}
 		return nil, nil
 	}
 	return e.decodeLogicalRow(rows[0], kind, ""), nil
@@ -231,18 +207,15 @@ func (e *Engine) GetChunk(ctx context.Context, baseName, chunkID string, dataset
 // table needs. remove as a field name resets the column to its DEFAULT; remove
 // as an object edits chunk keyword lists within the scoped UPDATE.
 func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[string]interface{}, baseName, datasetID string) error {
-	baseName = physicalTableName(baseName)
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
-	kind := tableKind(baseName, datasetID)
-	if kind != "skill" && datasetID == "" {
+	kind := tableKind(baseName)
+	if datasetID == "" {
 		return fmt.Errorf("opengauss: dataset is required for scoped updates")
 	}
 	condition = copyMap(condition)
-	if kind == "memory" {
-		condition["memory_id"] = datasetID
-	} else if kind == "chunk" {
+	if kind == "chunk" {
 		condition["kb_id"] = datasetID
 	}
 	exists, err := e.tableExists(ctx, baseName)
@@ -270,18 +243,13 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 	}
 	for _, rawKey := range slices.Sorted(maps.Keys(newValue)) {
 		key := rawKey
-		if kind == "memory" {
-			key = mapMemoryField(rawKey)
-		} else if kind == "skill" && key == "id" {
-			key = "skill_id"
-		}
 		value := newValue[rawKey]
 		if kind == "chunk" && (key == "add" || key == "remove") {
 			if _, ok := value.(map[string]interface{}); ok {
 				continue
 			}
 		}
-		if (kind == "chunk" && key == "kb_id") || (kind == "memory" && key == "memory_id") {
+		if kind == "chunk" && key == "kb_id" {
 			return fmt.Errorf("opengauss: cannot update dataset field %q", key)
 		}
 		switch key {
@@ -290,14 +258,8 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 		case "remove":
 			switch remove := value.(type) {
 			case string:
-				if kind == "memory" {
-					remove = mapMemoryField(remove)
-				}
-				if (kind == "chunk" && remove == "kb_id") || (kind == "memory" && remove == "memory_id") {
+				if kind == "chunk" && remove == "kb_id" {
 					return fmt.Errorf("opengauss: cannot reset dataset field %q", remove)
-				}
-				if kind == "memory" && remove == "content_ltks" {
-					setParts = append(setParts, "tokenized_content_ltks = DEFAULT")
 				}
 				if _, known := columns[remove]; !known {
 					return fmt.Errorf("opengauss: cannot remove unknown column %q", remove)
@@ -316,10 +278,6 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 			}
 			setArgs = append(setArgs, encoded)
 			setParts = append(setParts, fmt.Sprintf("%s = $%d", quoteIdent(key), len(setArgs)))
-			if kind == "memory" && key == "content_ltks" {
-				setArgs = append(setArgs, tokenizeMemoryContent(stringValue(value)))
-				setParts = append(setParts, fmt.Sprintf("%s = $%d", quoteIdent("tokenized_content_ltks"), len(setArgs)))
-			}
 		}
 	}
 	if len(setParts) == 0 {
@@ -337,18 +295,15 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 
 // DeleteChunks deletes rows under the requested dataset scope.
 func (e *Engine) DeleteChunks(ctx context.Context, condition map[string]interface{}, baseName, datasetID string) (int64, error) {
-	baseName = physicalTableName(baseName)
 	if err := validateIdentifier(baseName); err != nil {
 		return 0, err
 	}
-	kind := tableKind(baseName, datasetID)
-	if kind != "skill" && datasetID == "" {
+	kind := tableKind(baseName)
+	if datasetID == "" {
 		return 0, fmt.Errorf("opengauss: dataset is required for scoped deletes")
 	}
 	condition = copyMap(condition)
-	if kind == "memory" {
-		condition["memory_id"] = datasetID
-	} else if kind == "chunk" {
+	if kind == "chunk" {
 		condition["kb_id"] = datasetID
 	}
 	exists, err := e.tableExists(ctx, baseName)
@@ -383,41 +338,11 @@ func placeholderList(count, offset int) string {
 	return strings.Join(placeholders, ", ")
 }
 
-// tableKind classifies a table row set: skill tables carry skill_id, memory_
-// tables hold memory rows, everything else is a chunk table.
-func tableKind(tableName string, datasetIDs ...string) string {
-	for _, datasetID := range datasetIDs {
-		if datasetID == "skill" {
-			return "skill"
-		}
-	}
-	switch {
-	case strings.HasPrefix(tableName, "memory_"):
-		return "memory"
-	case strings.HasPrefix(tableName, "skill_"):
-		return "skill"
-	case strings.HasPrefix(tableName, "ragflow_doc_meta_"):
+func tableKind(tableName string) string {
+	if strings.HasPrefix(tableName, "ragflow_doc_meta_") {
 		return "metadata"
-	default:
-		return "chunk"
 	}
-}
-
-// identifierColumn is the primary-key column name for a row kind.
-func identifierColumn(kind string) string {
-	if kind == "skill" {
-		return "skill_id"
-	}
-	return "id"
-}
-
-// mapMemoryField translates a logical memory field to its column name,
-// passing unknown fields through.
-func mapMemoryField(field string) string {
-	if mapped, ok := memoryFieldToColumn[field]; ok {
-		return mapped
-	}
-	return field
+	return "chunk"
 }
 
 // copyMap shallow-copies a filter map so per-table discriminators can be

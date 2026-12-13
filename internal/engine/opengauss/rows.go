@@ -23,8 +23,6 @@ import (
 	"strconv"
 	"strings"
 
-	"ragflow/internal/common"
-
 	pq "gitcode.com/opengauss/openGauss-connector-go-pq"
 )
 
@@ -82,31 +80,12 @@ func scanRows(rows *sql.Rows) ([]map[string]interface{}, error) {
 	return result, rows.Err()
 }
 
-// decodeLogicalRow maps database columns to chunk, skill or memory fields.
+// decodeLogicalRow maps database columns to chunk fields.
 func (e *Engine) decodeLogicalRow(row map[string]interface{}, kind, preferredVector string) map[string]interface{} {
 	result := make(map[string]interface{}, len(row))
 	// Without a requested dimension prefer a populated nonzero vector, then column name.
-	var selectedVector string
-	var selectedNonzero bool
 	for rawColumn, value := range row {
 		column := rawColumn
-		if kind == "memory" {
-			if vectorColumnPattern.MatchString(column) {
-				column = "content_embed"
-			} else if mapped, ok := memoryColumnToField[column]; ok {
-				column = mapped
-			}
-		}
-		if kind == "memory" && column == "status" {
-			switch status := value.(type) {
-			case int64:
-				value = status != 0
-			case int:
-				value = status != 0
-			case string:
-				value = status != "" && status != "0"
-			}
-		}
 		if text, ok := value.(string); ok && kind == "chunk" && chunkKeywordField(rawColumn) {
 			words := splitKeywords(text)
 			if strings.HasPrefix(text, keywordArrayPrefix+"{") {
@@ -125,15 +104,6 @@ func (e *Engine) decodeLogicalRow(row map[string]interface{}, kind, preferredVec
 			continue
 		}
 		value = decodeColumnValue(kind, rawColumn, value)
-		if kind == "memory" && column == "content_embed" {
-			vector, _ := value.([]float64)
-			nonzero := !common.IsZeroVector(vector)
-			if selectedVector != "" && rawColumn != preferredVector &&
-				(selectedVector == preferredVector || (selectedNonzero && !nonzero) || (nonzero == selectedNonzero && rawColumn > selectedVector)) {
-				continue
-			}
-			selectedVector, selectedNonzero = rawColumn, nonzero
-		}
 		result[column] = value
 	}
 	return result
@@ -152,9 +122,7 @@ func decodeColumnValue(kind, column string, value interface{}) interface{} {
 		if isText {
 			return parseFloatVectorText(text)
 		}
-	// Memory keyword-named columns (message_type_kwd, source_id) store plain
-	// scalars.
-	case fieldKeyword(column) && kind != "memory":
+	case fieldKeyword(column):
 		if isText {
 			return splitKeywords(text)
 		}

@@ -7,7 +7,6 @@
   "url_suffix": {
     "chat": "chat/completions",
     "models": "models",
-    "tts": "tts",
     "asr": "stt"
   },
   "class": "grok",
@@ -73,12 +72,6 @@
       "max_output": 8192,
       "model_types": [
         "vision"
-      ]
-    },
-    {
-      "name": "eve",
-      "model_types": [
-        "tts"
       ]
     }
   ]

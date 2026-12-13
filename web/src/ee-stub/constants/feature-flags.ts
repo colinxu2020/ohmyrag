@@ -6,7 +6,7 @@
  */
 
 /**
- * Whether resources (agents, datasets, memories) expose a `permission` field
+ * Whether resources (datasets) expose a `permission` field
  * for choosing between private and team ownership.
  */
 export const showPermissionField = true;

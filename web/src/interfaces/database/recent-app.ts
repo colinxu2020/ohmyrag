@@ -17,7 +17,6 @@
 
 export enum RecentAppType {
   Dataset = 'dataset',
-  Memory = 'memory',
   Search = 'search',
 }
 

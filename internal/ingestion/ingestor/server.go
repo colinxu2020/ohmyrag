@@ -38,7 +38,6 @@ import (
 	ingestion "ragflow/internal/ingestion/service"
 	"ragflow/internal/server"
 	"ragflow/internal/server/bootstrap"
-	"ragflow/internal/service"
 	"ragflow/internal/tokenizer"
 )
 
@@ -87,7 +86,7 @@ func shutdownIngestor(ctx context.Context, ingestor *ingestion.Ingestor, httpSer
 // Run starts the RAGFlow ingestion worker. It blocks until ctx is cancelled
 // (OS shutdown signal) or the ingestor receives a shutdown command from the
 // admin, then gracefully stops the ingestor.
-func Run(ctx context.Context, serverType common.ServerType, serverName string, cancel context.CancelFunc, arguments *bootstrap.ServerArgs, services *bootstrap.Services) error {
+func Run(ctx context.Context, serverType common.ServerType, serverName string, cancel context.CancelFunc, arguments *bootstrap.ServerArgs) error {
 	globalConfig := server.GetConfig()
 	logTokenizerCounters()
 
@@ -133,7 +132,6 @@ func Run(ctx context.Context, serverType common.ServerType, serverName string, c
 		globalConfig.GetDefaultChatModel().Name,
 		globalConfig.GetDefaultEmbeddingModel().Name,
 	)
-	ingestor.SetMemoryMessageService(service.NewMemoryMessageService(services.MemoryService))
 
 	// Start returns immediately (it launches the owned consume/compile
 	// goroutines and joins them via Stop); a provisioning failure here must

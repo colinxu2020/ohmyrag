@@ -71,9 +71,6 @@ type ListFilesResponse struct {
 // DatasetFolderName is the folder name for dataset
 const DatasetFolderName = ".knowledgebase"
 
-// SkillsFolderName is the folder name for skills
-const SkillsFolderName = "skills"
-
 // FileSourceDataset represents dataset as file source
 const FileSourceDataset = "knowledgebase"
 

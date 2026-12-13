@@ -26,30 +26,18 @@ import (
 // not dedupe) are deliberately out of scope.
 var helperConvergenceCPatterns = map[string]string{
 	"../service/datasetartifact/structure_graph.go":                "out := make(map[string]interface{}, len(in))\n\tfor k, v := range in {",
-	"../service/memory_message_service.go":                         "out := make(map[string]interface{}, len(in))\n\tfor k, v := range in {",
 	"../agent/workflowx/loop.go":                                   "buf := make([]byte, len(v))\n\t\tcopy(buf, v)",
 	"../dao/model_migration.go":                                    "sort.Strings(names)\n\treturn names",
 	"../agent/runtime/template.go":                                 "seen := make(map[string]struct{}, len(matches))",
 	"../tokenizer/embedlimit.go":                                   "func containsAnyMarker(msg string, markers []string) bool {\n\tfor _, marker := range markers {",
 	"../ingestion/component/knowledge_compiler/structure/merge.go": "seen := map[string]bool{}\n\tvar out []string",
 	"../ingestion/component/knowledge_compiler/mindmap/mindmap.go": "seen := make(map[string]struct{}, len(left)+len(right))",
-	"../harness/graph/store/memory.go":                             "for k, v := range value {\n\t\tcopied[k] = v",
-	"../harness/graph/types/scratchpad.go":                         "copied := make(map[string]interface{}, len(p.data))\n\tfor k, v := range p.data {\n\t\tcopied[k] = v",
-	"../harness/graph/managed/managed.go":                          "result := make(map[string]interface{}, len(base))\n\tfor k, v := range base {",
-	"../harness/graph/graph/state.go":                              "for k, v := range currentMap {\n\t\t\t\t\tresult[k] = v",
-	"../harness/graph/channels/reducer.go":                         "for k, v := range aMap {\n\t\t\t\t\t\tresult[k] = v",
 }
 
 // extraCPatterns are additional legacy forms in files already covered above.
 var helperConvergenceCExtraPatterns = map[string][]string{
 	"../service/datasetartifact/structure_graph.go": {
 		"dedup := out[:0]",
-	},
-	"../harness/graph/types/scratchpad.go": {
-		"copied := make(map[string]interface{}, len(p.metadata))\n\tfor k, v := range p.metadata {\n\t\tcopied[k] = v",
-	},
-	"../harness/graph/channels/reducer.go": {
-		"for k, v := range currentMap {\n\t\t\t\t\tresult[k] = v",
 	},
 	"../tokenizer/embedlimit.go": {
 		"func containsAnyCode(msg string, codes []string) bool {\n\tfor _, code := range codes {",

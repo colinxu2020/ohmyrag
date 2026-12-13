@@ -458,18 +458,6 @@ func TestDeepPaginationSortContract(t *testing.T) {
 			wantOrder: [][2]string{{"id", "desc"}},
 		},
 		{
-			name: "skill index uses mapped skill_id tiebreaker",
-			req: &types.SearchRequest{
-				IndexNames: []string{"skill_space1"},
-				MatchExprs: []interface{}{
-					&types.MatchTextExpr{MatchingText: "tool", Fields: []string{"name_tks"}, TopN: 10},
-				},
-				Offset: 10000,
-				Limit:  10,
-			},
-			wantOrder: [][2]string{{"_score", "desc"}, {"skill_id", "asc"}},
-		},
-		{
 			name: "multi-index query appends _index disambiguator",
 			req: &types.SearchRequest{
 				IndexNames: []string{"ragflow_a", "ragflow_b"},

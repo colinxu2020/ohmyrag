@@ -85,14 +85,6 @@ func (m *MinerULocalModel) TranscribeAudioWithSender(ctx context.Context, modelN
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", m.Name())
 }
 
-func (m *MinerULocalModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", m.Name())
-}
-
-func (m *MinerULocalModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", m.Name())
-}
-
 // OCRFile is exercised during model verification (verifyOCRModel). Local MinerU
 // is a document-parsing API and has no image-OCR endpoint, so delegate to
 // CheckConnection — same pattern as the hosted mineru.net driver (mineru.go).

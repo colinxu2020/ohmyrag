@@ -113,24 +113,6 @@ var chunkColumns = []columnDefinition{
 	{"mom_with_weight", "text", "''"},
 }
 
-var memoryColumns = []columnDefinition{
-	{"id", "varchar(256)", "''"},
-	{"message_id", "varchar(256)", "''"},
-	{"message_type_kwd", "varchar(64)", "''"},
-	{"source_id", "text", "''"},
-	{"memory_id", "varchar(256)", "''"},
-	{"user_id", "varchar(256)", "''"},
-	{"agent_id", "varchar(256)", "''"},
-	{"session_id", "varchar(256)", "''"},
-	{"zone_id", "integer", "0"},
-	{"valid_at", "varchar(64)", "''"},
-	{"invalid_at", "varchar(64)", "''"},
-	{"forget_at", "varchar(64)", "''"},
-	{"status_int", "integer", "1"},
-	{"content_ltks", "text", "''"},
-	{"tokenized_content_ltks", "text", "''"},
-}
-
 // metadataColumns mirrors conf/doc_meta_vastbase_mapping.json. Tables are
 // per-tenant (ragflow_doc_meta_{tenantID}), so kb_id is not a discriminator
 // here; it is a plain attribute column.
@@ -143,29 +125,9 @@ var metadataColumns = []columnDefinition{
 	{"meta_fields", "text", "'{}'"},
 }
 
-var skillColumns = []columnDefinition{
-	{"skill_id", "varchar(256)", "''"},
-	{"space_id", "varchar(256)", "''"},
-	{"folder_id", "varchar(256)", "''"},
-	{"name", "text", "''"},
-	{"name_tks", "text", "''"},
-	{"tags", "text", "''"},
-	{"tags_tks", "text", "''"},
-	{"description", "text", "''"},
-	{"description_tks", "text", "''"},
-	{"content", "text", "''"},
-	{"content_tks", "text", "''"},
-	{"version", "varchar(64)", "''"},
-	{"status", "varchar(64)", "''"},
-	{"create_time", "bigint", "0"},
-	{"update_time", "bigint", "0"},
-}
-
 var chunkIndexColumns = []string{
 	"kb_id", "doc_id", "available_int", "knowledge_graph_kwd", "entity_type_kwd", "removed_kwd",
 }
-
-var memoryIndexColumns = []string{"message_id", "memory_id", "status_int"}
 
 // fullTextFields are the chunk columns covered by the full-text index in both
 // compatibility modes.
@@ -174,44 +136,23 @@ var fullTextFields = []string{
 	"question_tks", "content_ltks", "content_sm_ltks",
 }
 
-var skillFullTextFields = []string{"name_tks", "tags_tks", "description_tks", "content_tks"}
-
 // CreateChunkStore creates or upgrades the shared baseName table. The dataset
-// ID is a row-level discriminator for chunk and memory tables.
+// ID is a row-level discriminator for chunk tables.
 func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID string, vectorSize int, parserID, language string) error {
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
 
-	switch {
-	case strings.HasPrefix(baseName, "skill_") || datasetID == "skill":
-		if err := e.ensureTable(ctx, baseName, skillColumns); err != nil {
+	if err := e.ensureTable(ctx, baseName, chunkColumns); err != nil {
+		return err
+	}
+	for _, field := range chunkIndexColumns {
+		if err := e.ensureRegularIndex(ctx, baseName, field); err != nil {
 			return err
 		}
-		if err := e.ensureFullTextIndexes(ctx, baseName, skillFullTextFields); err != nil {
-			return err
-		}
-	case strings.HasPrefix(baseName, "memory_"):
-		if err := e.ensureTable(ctx, baseName, memoryColumns); err != nil {
-			return err
-		}
-		for _, field := range memoryIndexColumns {
-			if err := e.ensureRegularIndex(ctx, baseName, field); err != nil {
-				return err
-			}
-		}
-	default:
-		if err := e.ensureTable(ctx, baseName, chunkColumns); err != nil {
-			return err
-		}
-		for _, field := range chunkIndexColumns {
-			if err := e.ensureRegularIndex(ctx, baseName, field); err != nil {
-				return err
-			}
-		}
-		if err := e.ensureFullTextIndexes(ctx, baseName, fullTextFields); err != nil {
-			return err
-		}
+	}
+	if err := e.ensureFullTextIndexes(ctx, baseName, fullTextFields); err != nil {
+		return err
 	}
 	return e.ensureVectorColumnAndIndex(ctx, baseName, vectorSize)
 }
@@ -240,12 +181,9 @@ func (e *Engine) ensureTable(ctx context.Context, tableName string, columns []co
 	})
 }
 
-// primaryKeyColumn picks the primary key column for a column set: id, or
-// skill_id for skill tables.
 func primaryKeyColumn(columns []columnDefinition) string {
 	for _, column := range columns {
-		switch column.name {
-		case "id", "skill_id":
+		if column.name == "id" {
 			return column.name
 		}
 	}
@@ -276,14 +214,8 @@ func (e *Engine) ensureColumn(ctx context.Context, tableName string, column colu
 // anything else becomes text with ” default. Known static columns are
 // skipped so their declared types win.
 func (e *Engine) ensureDynamicColumns(ctx context.Context, tableName string, fieldNames []string) error {
-	static := make(map[string]bool, len(chunkColumns)+len(memoryColumns)+len(skillColumns))
+	static := make(map[string]bool, len(chunkColumns))
 	for _, column := range chunkColumns {
-		static[column.name] = true
-	}
-	for _, column := range memoryColumns {
-		static[column.name] = true
-	}
-	for _, column := range skillColumns {
 		static[column.name] = true
 	}
 	for _, field := range fieldNames {
@@ -560,56 +492,35 @@ func (e *Engine) ChunkStoreExists(ctx context.Context, baseName, datasetID strin
 	if err != nil || !exists {
 		return exists, err
 	}
-	kind := tableKind(baseName, datasetID)
-	var indexColumns []string
-	fullText := false
-	switch kind {
-	case "memory":
-		indexColumns = memoryIndexColumns
-	case "skill":
-		fullText = true
-	default:
-		indexColumns = chunkIndexColumns
-		fullText = true
-	}
-	for _, column := range indexColumns {
+	for _, column := range chunkIndexColumns {
 		exists, err = e.indexExists(ctx, baseName, regularIndexName(baseName, column))
 		if err != nil || !exists {
 			return exists, err
 		}
 	}
-	if fullText {
-		if e.dbCompatibility == compatB {
-			// Skill tables carry full-text indexes over skillFullTextFields,
-			// not the chunk fields; probing the chunk set would always miss
-			// and re-run the whole CreateChunkStore path on every write.
-			fields := fullTextFields
-			if kind == "skill" {
-				fields = skillFullTextFields
-			}
-			for _, field := range fields {
-				exists, err = e.indexExists(ctx, baseName, regularIndexName(baseName, field+"_fulltext"))
-				if err != nil || !exists {
-					return exists, err
-				}
-			}
-		} else {
-			exists, err = e.indexExists(ctx, baseName, "text_gin_idx_"+baseName)
+	if e.dbCompatibility == compatB {
+		for _, field := range fullTextFields {
+			exists, err = e.indexExists(ctx, baseName, regularIndexName(baseName, field+"_fulltext"))
 			if err != nil || !exists {
 				return exists, err
 			}
+		}
+	} else {
+		exists, err = e.indexExists(ctx, baseName, "text_gin_idx_"+baseName)
+		if err != nil || !exists {
+			return exists, err
 		}
 	}
 	return true, nil
 }
 
-// DropChunkStore keeps shared chunk and memory tables alive when only one
-// dataset is removed. Skill tables and explicitly unscoped calls are dropped.
+// DropChunkStore keeps shared chunk tables alive when only one
+// dataset is removed. An unscoped call drops the table.
 func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string) error {
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
-	if datasetID != "" && datasetID != "skill" {
+	if datasetID != "" {
 		exists, err := e.tableExists(ctx, baseName)
 		if err != nil {
 			return err
@@ -618,9 +529,6 @@ func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string)
 			return nil
 		}
 		field := "kb_id"
-		if strings.HasPrefix(baseName, "memory_") {
-			field = "memory_id"
-		}
 		result, err := e.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s = $1",
 			quoteIdent(baseName), quoteIdent(field)), datasetID)
 		if err != nil {

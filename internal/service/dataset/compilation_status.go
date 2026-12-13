@@ -150,7 +150,7 @@ func normalizeCompilationKind(kind string) string {
 		return "Graph"
 	case "mindmap", "mind_map":
 		return "Mindmap"
-	case "pageindex", "page_index", "skill":
+	case "pageindex", "page_index":
 		return "PageIndex"
 	default:
 		return additionalStructureCompilationKinds[strings.ToLower(strings.TrimSpace(kind))]

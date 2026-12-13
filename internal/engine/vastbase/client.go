@@ -16,7 +16,7 @@
 
 // Package vastbase implements the Vastbase G100 document engine over its
 // PostgreSQL-compatible wire protocol (database/sql + lib/pq). Chunks live in
-// shared per-baseName tables with kb_id/memory_id as row-level discriminators;
+// shared per-baseName tables with kb_id as the row-level discriminator;
 // vector columns use the floatvector type with graph_index (HNSW) indexes.
 package vastbase
 

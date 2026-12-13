@@ -19,7 +19,6 @@ package models
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -484,91 +483,6 @@ func writeMistralFormField(writer *multipart.Writer, key string, value interface
 
 func (m *MistralModel) TranscribeAudioWithSender(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", m.Name())
-}
-
-// AudioSpeech convert text to audio
-func (m *MistralModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	if err := m.baseModel.APIConfigCheck(apiConfig); err != nil {
-		return nil, err
-	}
-	if modelName == nil || strings.TrimSpace(*modelName) == "" {
-		return nil, fmt.Errorf("model name is required")
-	}
-	if audioContent == nil || *audioContent == "" {
-		return nil, fmt.Errorf("text content is empty")
-	}
-
-	url, err := m.baseModel.EndpointURL(apiConfig, m.baseModel.URLSuffix.TTS)
-	if err != nil {
-		return nil, err
-	}
-
-	reqBody := map[string]interface{}{
-		"model": strings.TrimSpace(*modelName),
-		"input": *audioContent,
-	}
-	if ttsConfig != nil && ttsConfig.Params != nil {
-		for key, value := range ttsConfig.Params {
-			reqBody[key] = value
-		}
-	}
-	if ttsConfig != nil && ttsConfig.Format != "" {
-		reqBody["response_format"] = ttsConfig.Format
-	}
-	reqBody["stream"] = false
-
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, longOpCallTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", strings.TrimSpace(*apiConfig.ApiKey)))
-
-	resp, err := m.baseModel.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Mistral TTS API error: status %d, body: %s", resp.StatusCode, string(body))
-	}
-
-	var result struct {
-		AudioData string `json:"audio_data"`
-	}
-
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w", err)
-	}
-
-	// format HEX
-	audioBytes, err := base64.StdEncoding.DecodeString(result.AudioData)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode Mistral base64 audio: %w", err)
-	}
-
-	return &TTSResponse{
-		Audio: audioBytes,
-	}, nil
-}
-
-func (m *MistralModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", m.Name())
 }
 
 func (m *MistralModel) ParseFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, parseFileConfig *ParseFileConfig, modelUsage *common.ModelUsage) (*ParseFileResponse, error) {

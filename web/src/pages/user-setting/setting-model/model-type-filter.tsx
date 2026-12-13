@@ -22,7 +22,6 @@ const MODEL_TYPE_ORDER = [
   'rerank',
   'vision',
   'asr',
-  'tts',
   'ocr',
   'decision',
   'scoring',

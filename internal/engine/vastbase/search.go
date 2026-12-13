@@ -69,14 +69,12 @@ func (s *sqlArgs) embedFilter(filterSQL string, filterArgs []interface{}) string
 	return shifted
 }
 
-// Search executes filter, full-text, vector, or hybrid search. Chunk and skill
-// tables pick the full-text dialect by compatibility mode: B mode uses the
+// Search executes filter, full-text, vector, or hybrid search. Chunk tables pick the full-text dialect by compatibility mode: B mode uses the
 // ParadeDB-style bm25 operator @~@ with one scan per column (UNION ALL, never
 // OR — OR plans pick a BitmapOr node that nulls bm25_score), PG mode matches
 // the GIN index with to_tsvector/plainto_tsquery and ranks with ts_rank; both
 // fuse with a pure KNN scan whose ORDER BY stays bare so the graph_index
-// stays eligible. Memory tables use to_tsquery/ts_rank over the tokenized
-// content column instead, since they carry no full-text index.
+// stays eligible.
 func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.SearchResult, error) {
 	if req == nil || len(req.IndexNames) == 0 {
 		return nil, fmt.Errorf("index names cannot be empty")
@@ -126,28 +124,13 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		if len(columns) == 0 {
 			continue
 		}
-		kind := tableKind(tableName, req.KbIDs...)
+		kind := tableKind(tableName)
 		output := buildSearchOutput(req.SelectFields, kind, columns, scored, hiddenSortFields)
 		if len(output) == 0 {
 			continue
 		}
-		if kind == "memory" && effectivePlan.dense != nil {
-			// Memory fusion computes the vector score on the CTE rows, so the
-			// vector column must be selected even when not requested.
-			column := effectivePlan.dense.VectorColumnName
-			if _, exists := columns[column]; exists && !slices.Contains(output, column) {
-				output = append(output, column)
-			}
-		}
 		condition := copyMap(req.Filter)
-		if kind == "memory" {
-			if len(req.KbIDs) > 0 {
-				condition["memory_id"] = req.KbIDs
-			}
-			if _, present := condition["must_not"]; !present {
-				condition["must_not"] = map[string]interface{}{"exists": "forget_at"}
-			}
-		} else if kind == "chunk" && len(req.KbIDs) > 0 {
+		if kind == "chunk" && len(req.KbIDs) > 0 {
 			condition["kb_id"] = req.KbIDs
 		}
 		chunks, total, err := e.searchTable(ctx, tableName, kind, columns, output, condition, req, tableOffset, tableLimit, effectivePlan)
@@ -186,16 +169,10 @@ func (e *Engine) searchTable(ctx context.Context, tableName, kind string, column
 
 	switch {
 	case plan.text != nil && plan.dense != nil:
-		if kind == "memory" {
-			return e.searchMemoryFusion(ctx, tableName, kind, output, filterSQL, filterArgs, offset, limit, plan)
-		}
 		return e.searchFusion(ctx, tableName, kind, output, filterSQL, filterArgs, offset, limit, plan)
 	case plan.dense != nil:
 		return e.searchVector(ctx, tableName, kind, output, filterSQL, filterArgs, offset, limit, plan.dense)
 	case plan.text != nil:
-		if kind == "memory" {
-			return e.searchMemoryFullText(ctx, tableName, kind, output, filterSQL, filterArgs, offset, limit, plan.text)
-		}
 		return e.searchFullText(ctx, tableName, kind, output, filterSQL, filterArgs, offset, limit, plan)
 	default:
 		return e.searchFilterOnly(ctx, tableName, kind, output, filterSQL, filterArgs, req, offset, limit)
@@ -222,16 +199,7 @@ func buildSearchOutput(selectFields []string, kind string, columns map[string]co
 	if allColumns {
 		return []string{"*"}
 	}
-	if kind == "memory" {
-		for i, field := range fields {
-			if field == "content_embed" {
-				fields[i] = memoryVectorColumn(columns)
-				continue
-			}
-			fields[i] = mapMemoryField(field)
-		}
-	}
-	fields = append(fields, identifierColumn(kind))
+	fields = append(fields, "id")
 	if scored && kind == "chunk" {
 		fields = append(fields, "pagerank_fea")
 	}
@@ -294,7 +262,7 @@ func (e *Engine) searchFullText(ctx context.Context, tableName, kind string, out
 	return chunks, int64(len(chunks)), nil
 }
 
-// fullTextCTE builds the full-text candidate scan for chunk and skill tables,
+// fullTextCTE builds the full-text candidate scan for chunk tables,
 // in the dialect the compatibility mode provisions indexes for: B mode keeps
 // the per-column bm25 @~@ scans (single field as a plain WHERE predicate,
 // multiple fields UNION ALL'd and deduplicated with DISTINCT ON so a row
@@ -309,7 +277,7 @@ func (e *Engine) fullTextCTE(ctx context.Context, tableName, kind string, output
 	fieldsExpr := selectFieldsSQL(output)
 	query := fullTextQuery(text)
 	minimumShouldMatch := formatMinimumShouldMatch(text)
-	idColumn := identifierColumn(kind)
+	idColumn := "id"
 
 	if e.dbCompatibility != compatB {
 		return e.pgFullTextCTE(ctx, tableName, idColumn, fieldsExpr, fields, weights, filterSQL, filterArgs, query, minimumShouldMatch, fulltextLimit, args)
@@ -543,7 +511,7 @@ func (e *Engine) searchFusion(ctx context.Context, tableName, kind string, outpu
 		projection = append(projection, fmt.Sprintf("COALESCE(a.%s, b.%s) AS %s", quoteIdent(field), quoteIdent(field), quoteIdent(field)))
 	}
 	projection = append(projection, fused+" AS _score")
-	idColumn := quoteIdent(identifierColumn(kind))
+	idColumn := quoteIdent("id")
 	query := fmt.Sprintf("WITH filter_fulltext AS (%s), filter_vector AS (%s) SELECT %s FROM filter_fulltext a FULL OUTER JOIN filter_vector b ON a.%s = b.%s ORDER BY _score DESC LIMIT %d OFFSET %d",
 		fulltextSQL, vectorSQL, strings.Join(projection, ", "), idColumn, idColumn, common.MinPositive(limit, plan.fusion.TopN), offset)
 	rows, err := e.queryRows(ctx, query, args.values...)
@@ -554,75 +522,10 @@ func (e *Engine) searchFusion(ctx context.Context, tableName, kind string, outpu
 	return chunks, int64(len(chunks)), nil
 }
 
-// searchMemoryFullText matches memory content with the built-in tsvector
-// machinery ('simple' dictionary) over tokenized_content_ltks — the
-// fine-grained token column, the ES engine's memory search field — the path
-// memory tables use since they carry no full-text index; ts_rank is naturally
-// ~[0,1].
-func (e *Engine) searchMemoryFullText(ctx context.Context, tableName, kind string, output []string, filterSQL string, filterArgs []interface{}, offset, limit int, text *types.MatchTextExpr) ([]map[string]interface{}, int64, error) {
-	tsquery := memoryTSQuery(text)
-	if tsquery == "" {
-		return []map[string]interface{}{}, 0, nil
-	}
-	args := &sqlArgs{}
-	filterPart := args.embedFilter(filterSQL, filterArgs)
-	match := fmt.Sprintf("to_tsvector('simple', COALESCE(tokenized_content_ltks, '')) @@ to_tsquery('simple', $%d)", args.add(tsquery))
-	score := fmt.Sprintf("ts_rank(to_tsvector('simple', COALESCE(tokenized_content_ltks, '')), to_tsquery('simple', $%d))", args.add(tsquery))
-	query := fmt.Sprintf("SELECT %s, %s AS _score FROM %s WHERE %s AND %s ORDER BY _score DESC LIMIT %d OFFSET %d",
-		selectFieldsSQL(output), score, quoteIdent(tableName), filterPart, match, limit, offset)
-	rows, err := e.queryRows(ctx, query, args.values...)
-	if err != nil {
-		return nil, 0, fmt.Errorf("vastbase: memory fulltext search %s: %w", tableName, err)
-	}
-	chunks := decodeRows(rows, kind)
-	return chunks, int64(len(chunks)), nil
-}
-
-// searchMemoryFusion computes both signals on the same candidate rows (the
-// Python memory connector contract): text-matching rows are scored with
-// ts_rank * textWeight + similarity * vectorWeight, then filtered by the
-// vector threshold. No bm25 normalization — ts_rank is already ~[0,1].
-func (e *Engine) searchMemoryFusion(ctx context.Context, tableName, kind string, output []string, filterSQL string, filterArgs []interface{}, offset, limit int, plan searchPlan) ([]map[string]interface{}, int64, error) {
-	if err := validateVectorExpr(plan.dense); err != nil {
-		return nil, 0, err
-	}
-	tsquery := memoryTSQuery(plan.text)
-	if tsquery == "" {
-		return []map[string]interface{}{}, 0, nil
-	}
-	vector, err := encodeVector(plan.dense.EmbeddingData)
-	if err != nil {
-		return nil, 0, err
-	}
-	vectorWeight := fusionVectorWeight(plan.fusion)
-	textWeight := 1 - vectorWeight
-	threshold := denseSimilarity(plan.dense)
-	column := quoteIdent(plan.dense.VectorColumnName)
-	numCandidates := common.PositiveOr(plan.dense.TopN, limit) + common.PositiveOr(plan.text.TopN, limit)
-
-	args := &sqlArgs{}
-	filterPart := args.embedFilter(filterSQL, filterArgs)
-	match := fmt.Sprintf("to_tsvector('simple', COALESCE(tokenized_content_ltks, '')) @@ to_tsquery('simple', $%d)", args.add(tsquery))
-	score := fmt.Sprintf("(ts_rank(to_tsvector('simple', COALESCE(tokenized_content_ltks, '')), to_tsquery('simple', $%d)) * %s + (1 - (%s %s $%d)) * %s)",
-		args.add(tsquery), formatFloat(textWeight), column, e.distanceOp(), args.add(vector), formatFloat(vectorWeight))
-	inner := fmt.Sprintf("SELECT %s, %s AS _score FROM %s WHERE %s AND %s LIMIT %d",
-		selectFieldsSQL(output), score, quoteIdent(tableName), filterPart, match, numCandidates)
-	outerVector := fmt.Sprintf("(1 - (%s %s $%d))", column, e.distanceOp(), args.add(vector))
-	thresholdPlaceholder := args.add(threshold)
-	query := fmt.Sprintf("SELECT * FROM (%s) AS candidates WHERE %s >= $%d ORDER BY _score DESC LIMIT %d OFFSET %d",
-		inner, outerVector, thresholdPlaceholder, limit, offset)
-	rows, err := e.queryRows(ctx, query, args.values...)
-	if err != nil {
-		return nil, 0, fmt.Errorf("vastbase: memory fusion search %s: %w", tableName, err)
-	}
-	chunks := decodeRows(rows, kind)
-	return chunks, int64(len(chunks)), nil
-}
-
 // searchFilterOnly serves requests with no text or vector expression: one
 // COUNT for the total plus one filtered, ordered select for the page.
 func (e *Engine) searchFilterOnly(ctx context.Context, tableName, kind string, output []string, filterSQL string, filterArgs []interface{}, req *types.SearchRequest, offset, limit int) ([]map[string]interface{}, int64, error) {
-	identifier := quoteIdent(identifierColumn(kind))
+	identifier := quoteIdent("id")
 	var count int64
 	if err := e.db.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT COUNT(%s) FROM %s WHERE %s", identifier, quoteIdent(tableName), filterSQL),
@@ -649,20 +552,6 @@ func (e *Engine) searchFilterOnly(ctx context.Context, tableName, kind string, o
 	return decodeRows(rows, kind), count, nil
 }
 
-// buildSearchOutput helper: memory content_embed maps to whatever vector
-// column the table actually carries.
-func memoryVectorColumn(columns map[string]columnMeta) string {
-	best := ""
-	for column := range columns {
-		if vectorDimRegex.MatchString(column) && (best == "" || column < best) {
-			best = column
-		}
-	}
-	return best
-}
-
-// buildOrderBy renders the ORDER BY clause, mapping memory field names to
-// columns and rejecting sort fields the table does not carry.
 func buildOrderBy(orderBy *types.OrderByExpr, kind string, columns map[string]columnMeta) (string, error) {
 	if orderBy == nil || len(orderBy.Fields) == 0 {
 		return "", nil
@@ -670,9 +559,6 @@ func buildOrderBy(orderBy *types.OrderByExpr, kind string, columns map[string]co
 	parts := make([]string, 0, len(orderBy.Fields))
 	for _, order := range orderBy.Fields {
 		column := order.Field
-		if kind == "memory" {
-			column = mapMemoryField(column)
-		}
 		if _, exists := columns[column]; !exists {
 			return "", fmt.Errorf("vastbase: unknown order field: %s", order.Field)
 		}
@@ -737,38 +623,6 @@ func formatMinimumShouldMatch(text *types.MatchTextExpr) string {
 		}
 	}
 	return "0%"
-}
-
-// memoryTSQuery builds the 'simple' to_tsquery operand. The query runs
-// through the same tokenize/fine-grain pipeline as the
-// tokenized_content_ltks column it is matched against (gracefully degrading
-// to the raw text when the tokenizer is unavailable), so multi-word and CJK
-// queries split on the same boundaries the stored content did; tsquery
-// operator characters are then stripped per token and the tokens AND-joined.
-func memoryTSQuery(text *types.MatchTextExpr) string {
-	query := ""
-	if text.ExtraOptions != nil {
-		query = strings.TrimSpace(stringValue(text.ExtraOptions["original_query"]))
-	}
-	if query == "" {
-		query = boostSuffixRegex.ReplaceAllString(text.MatchingText, "")
-	}
-	tokenized := tokenizeMemoryContent(query)
-	words := strings.FieldsFunc(tokenized, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' })
-	operands := make([]string, 0, len(words))
-	for _, word := range words {
-		word = strings.Map(func(r rune) rune {
-			switch r {
-			case '&', '|', '!', '(', ')', ':', '*', '\\', '\'', '"':
-				return -1
-			}
-			return r
-		}, word)
-		if word != "" {
-			operands = append(operands, word)
-		}
-	}
-	return strings.Join(operands, " & ")
 }
 
 // parseSearchPlan flattens the match expression list into the text, dense,

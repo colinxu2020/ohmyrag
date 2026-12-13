@@ -42,10 +42,6 @@ func TestListResponsePrintOutHandlesMalformedData(t *testing.T) {
 			name: "searches", totalKey: "total", listKey: "search_apps",
 			new: func(data map[string]interface{}) ResponseIf { return &ListSearchesResponse{Data: data} },
 		},
-		{
-			name: "memories", totalKey: "total_count", listKey: "memory_list",
-			new: func(data map[string]interface{}) ResponseIf { return &ListMemoriesResponse{Data: data} },
-		},
 	}
 	malformedData := []struct {
 		name string
@@ -111,10 +107,6 @@ func TestListResponsePrintOutDisplaysValidData(t *testing.T) {
 		{
 			name: "searches", totalKey: "total", listKey: "search_apps",
 			new: func(data map[string]interface{}) ResponseIf { return &ListSearchesResponse{Data: data} },
-		},
-		{
-			name: "memories", totalKey: "total_count", listKey: "memory_list",
-			new: func(data map[string]interface{}) ResponseIf { return &ListMemoriesResponse{Data: data} },
 		},
 	}
 

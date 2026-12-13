@@ -100,14 +100,6 @@ func (m *MiniCPMOCRModel) TranscribeAudioWithSender(ctx context.Context, modelNa
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", m.Name())
 }
 
-func (m *MiniCPMOCRModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", m.Name())
-}
-
-func (m *MiniCPMOCRModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", m.Name())
-}
-
 // OCRFile parses content (a PDF or image) or, when content is empty, the
 // document at the http(s) URL. The response carries the page Markdown as
 // text and the located layout blocks of every page.

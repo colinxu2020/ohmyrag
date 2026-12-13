@@ -79,8 +79,6 @@ func TestOpenGaussHTTP(t *testing.T) {
 	}
 	t.Run("document_and_chunk_lifecycle", s.chunks)
 	t.Run("upload_parse_and_retrieve", s.ingest)
-	t.Run("skill_indexes_and_ranking", s.skills)
-	t.Run("raw_memory_lifecycle", s.memory)
 	t.Run("concurrent_chunk_writes", s.concurrentWrites)
 }
 

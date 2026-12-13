@@ -514,9 +514,6 @@ export default {
       uploadFailed: 'Tải lên thất bại',
       regenerate: 'Tạo lại',
       read: 'Đọc nội dung',
-      tts: 'Chuyển văn bản thành giọng nói',
-      ttsTip:
-        'Để phát giọng nói bằng cách chuyển đổi giọng nói, vui lòng chọn TTS (mô hình chuyển đổi giọng nói) trong cài đặt trước.',
       relatedQuestion: 'Câu hỏi liên quan',
       answerTitle: 'TL',
       multiTurn: 'Tối ưu hóa đa lượt',
@@ -615,9 +612,6 @@ export default {
         'Mô hình ASR mặc định mà tất cả các cơ sở kiến thức mới tạo sẽ sử dụng. Sử dụng mô hình này để chuyển đổi giọng nói thành văn bản tương ứng. Nếu bạn không thể tìm thấy mô hình từ danh sách thả xuống, hãy kiểm tra trang Nhà cung cấp mô hình để xem nhà cung cấp mô hình của bạn có hỗ trợ mô hình này không.',
       rerankModel: 'Mô hình xếp hạng lại',
       rerankModelTip: `Mô hình rerank mặc định để reranking các đoạn văn bản. Nếu bạn không tìm thấy mô hình nào từ danh sách thả xuống, hãy kiểm tra trang Nhà cung cấp mô hình để xem nhà cung cấp mô hình của bạn có hỗ trợ mô hình này không.`,
-      ttsModel: 'Mô hình TTS',
-      ttsModelTip:
-        'Mô hình text-to-speech mặc định. Nếu bạn không tìm thấy mô hình nào từ danh sách thả xuống, hãy kiểm tra trang Nhà cung cấp mô hình để xem nhà cung cấp mô hình của bạn có hỗ trợ mô hình này không.',
       workspace: 'Không gian làm việc',
       upgrade: 'Nâng cấp',
       addLlmTitle: 'Thêm LLM',
@@ -708,11 +702,7 @@ export default {
       yiyanAKMessage: 'Vui lòng nhập KHÓA API của bạn',
       addyiyanSK: 'Khóa bí mật yiyan',
       yiyanSKMessage: 'Vui lòng nhập KHÓA BÍ MẬT của bạn',
-      FishAudioModelNameMessage:
-        'Vui lòng đặt tên cho mô hình tổng hợp giọng nói của bạn',
-      addFishAudioAK: 'Khóa API Fish Audio',
       addFishAudioAKMessage: 'Vui lòng nhập KHÓA API của bạn',
-      addFishAudioRefID: 'ID Tham chiếu Fish Audio',
       addFishAudioRefIDMessage:
         'Vui lòng nhập ID Tham chiếu (để trống để sử dụng mô hình mặc định).',
       GoogleModelIDMessage: 'Vui lòng nhập ID mô hình của bạn!',
@@ -739,8 +729,6 @@ export default {
       sureDelete: `Bạn có chắc chắn muốn xóa thành viên này không?`,
       quit: `Rời khỏi`,
       sureQuit: `Bạn có chắc chắn muốn rời khỏi nhóm mà bạn đã tham gia không?`,
-      FishAudioAKMessage: `Vui lòng nhập KEY API`,
-      FishAudioRefIDMessage: `Vui lòng nhập ID của model tham chiếu (để trống để sử dụng model mặc định)`,
       modelsToBeAddedTooltip:
         'Nếu nhà cung cấp mô hình của bạn không có trong danh sách nhưng tuyên bố tương thích với "OpenAI", hãy chọn thẻ OpenAI-API-compatible để thêm mô hình liên quan.',
     },

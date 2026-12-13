@@ -23,7 +23,6 @@ import (
 	"strings"
 
 	"ragflow/internal/engine/types"
-	"ragflow/internal/tokenizer"
 )
 
 // Each score operator needs its own ordered index scan. Combine the weighted
@@ -31,31 +30,18 @@ import (
 func (e *Engine) bm25Scan(ctx context.Context, table, kind string, output []string, filter string, filterArgs []interface{}, text *types.MatchTextExpr, args *sqlArgs) (string, error) {
 	fields, weights := parseFullTextFields(text)
 	if len(fields) == 0 {
-		switch kind {
-		case "skill":
-			fields = slices.Clone(skillFullTextFields)
-		case "memory":
-			fields = bm25Fields(kind)
-		default:
-			fields = []string{"content_ltks"}
-		}
+		fields = []string{"content_ltks"}
 		weights = make([]string, len(fields))
 		for i := range weights {
 			weights[i] = "1"
 		}
 	}
-	keys := identifierColumn(kind)
+	keys := "id"
 	if kind == "chunk" {
 		keys = "kb_id, id"
 	}
 	for i, field := range fields {
-		if kind == "skill" && !strings.HasSuffix(field, "_tks") {
-			field += "_tks"
-		}
-		if kind == "memory" && field == "content" {
-			field = "tokenized_content_ltks"
-		}
-		if !slices.Contains(bm25Fields(kind), field) {
+		if !slices.Contains(chunkBM25Fields, field) {
 			return "", fmt.Errorf("opengauss: no BM25 index for %s field %q", kind, field)
 		}
 		fields[i] = field
@@ -64,12 +50,6 @@ func (e *Engine) bm25Scan(ctx context.Context, table, kind string, output []stri
 		return "", err
 	}
 	query := fullTextQuery(text)
-	if kind == "skill" {
-		// Skill APIs pass the original query; skill token columns store RAG tokens.
-		if tokens, err := tokenizer.Tokenize(query); err == nil {
-			query = tokens
-		}
-	}
 	var branches []string
 	predicate := args.embedFilter(filter, filterArgs)
 	queryParam := args.add(query)

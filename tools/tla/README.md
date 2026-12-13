@@ -20,7 +20,6 @@ java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC -workers auto -cleanup -confi
 java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC -workers auto -cleanup -config SyncTaskLifecycleFixed.cfg SyncTaskLifecycle.tla
 java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC -workers auto -cleanup -config AgentCancelContextFixed.cfg AgentCancelContext.tla
 # verified designs (expected: PASS)
-java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC -workers auto -cleanup MemoryTaskLease.tla
 java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC -workers auto -cleanup -config AgentSessionCancel.cfg AgentSessionCancel.tla
 # known gaps (expected: counterexamples, documented)
 java -XX:+UseParallelGC -cp tla2tools.jar tlc2.TLC -workers auto -cleanup -config KnowledgeCompileFence.cfg KnowledgeCompileFence.tla
@@ -52,7 +51,6 @@ inventory entries whose guards were inspected during the same review.
 | 5 | Connector status mirror | same enum as 4; doubles as enablement flag (CANCEL = disabled) and scheduler discovery gate (`connector.status = "5"`) | `internal/dao/sync_task.go`, `internal/dao/connector.go`, `internal/syncer/scheduler.go` | `SyncTaskLifecycle.tla` (`conn` variable) |
 | 6 | Connector/KB lock lease | local map + Redis distributed lock, 24h TTL; execution deadline = lease − 5s margin | `internal/syncer/connector_lock.go`, `internal/syncer/task_coordinator.go` | lease-bounded execution inspected; no renewal path exists, deadline clamp keeps runs inside the lease |
 | 7 | Sync checkpoint store | load / save / delete per task, mutex-guarded clones | `internal/syncer/checkpoint_store.go` | single-writer store, no transitions |
-| 8 | Memory extraction lease machine | Pending → Extracted → Stored → Completed / Failed, with `lease_owner`, `lease_expires_at`, `next_retry_at` | `internal/dao/memory_task.go`, `internal/service/memory_extractor.go` | `MemoryTaskLease.tla` |
 | 9 | Agent cancel context | stRunning / stCancelling / stDone / stCancelHandled + interruptSent + timeout escalation + recursive parent/child propagation | `internal/harness/core/cancel.go` | `AgentCancelContext.tla` |
 | 10 | Agent interrupt / resume | interrupt signal + checkpoint resume (loop/parallel) | `internal/harness/core/interrupt.go`, `internal/agent/workflowx/loop.go`, `internal/agent/workflowx/parallel.go` | resume guarded by `ErrLoopResumeStateInvalid`; inspected, not modelled |
 | 11 | Agent session cancel/wait | `{sessionID}-cancel` Redis key + active-run tracker | `internal/agent/canvas/run_tracker.go` (token-guarded register/cancel/release Lua), `internal/service/agent.go` | `AgentSessionCancel.tla` |
@@ -165,10 +163,6 @@ One gap is fixed here; the other is modelled and documented, not fixed:
 
 ## Verified designs (no counterexample)
 
-- `MemoryTaskLease.tla` — terminal absorption, monotonic checkpoints, and
-  leased-writes-only all hold for two workers with arbitrary lease expiry and
-  retry ticks. `MaxAttempt` bounds the explored claims; the DAO has no attempt
-  limit, so the result covers at most `MaxAttempt` claims per task.
 - `AgentSessionCancel.tla` — 33 distinct states: an abort always hits the run
   its cancel was published for. The check is recorded at observation time, so
   correctly targeted successive cancellations do not trip it. The detached-flag

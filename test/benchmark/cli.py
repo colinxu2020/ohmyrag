@@ -69,7 +69,6 @@ def _parse_args() -> argparse.Namespace:
     base_parser.add_argument("--tenant-embd-id", default=os.getenv("RAGFLOW_TENANT_EMBD_ID"), help="Tenant embedding model ID")
     base_parser.add_argument("--tenant-img2txt-id", default=os.getenv("RAGFLOW_TENANT_IMG2TXT_ID"), help="Tenant image2text model ID")
     base_parser.add_argument("--tenant-asr-id", default=os.getenv("RAGFLOW_TENANT_ASR_ID", ""), help="Tenant ASR model ID")
-    base_parser.add_argument("--tenant-tts-id", default=os.getenv("RAGFLOW_TENANT_TTS_ID"), help="Tenant TTS model ID")
 
     # Dataset/doc options
     base_parser.add_argument("--dataset-id", help="Existing dataset ID")
@@ -172,7 +171,6 @@ _MODEL_TYPE_MAP = {
     "embd_id": "embedding",
     "img2txt_id": "vision",
     "asr_id": "asr",
-    "tts_id": "tts",
 }
 
 
@@ -183,7 +181,6 @@ def _set_default_models_from_args(client: HttpClient, args: argparse.Namespace) 
         (args.tenant_embd_id, "embd_id"),
         (args.tenant_img2txt_id, "img2txt_id"),
         (args.tenant_asr_id, "asr_id"),
-        (args.tenant_tts_id, "tts_id"),
     ]
     for model_id, type_key in model_specs:
         if not model_id:

@@ -374,10 +374,6 @@ func TestXiaomiUnsupportedMethods(t *testing.T) {
 	if _, err := m.TranscribeAudio(ctx, &model, nil, cfg, nil, nil); err == nil || !strings.Contains(err.Error(), "file is missing") {
 		t.Errorf("TranscribeAudio: %v", err)
 	}
-	// AudioSpeech IS implemented; with nil content it returns input validation error.
-	if _, err := m.AudioSpeech(ctx, &model, nil, cfg, nil, nil); err == nil || !strings.Contains(err.Error(), "audio content is empty") {
-		t.Errorf("AudioSpeech: %v", err)
-	}
 	if _, err := m.OCRFile(ctx, &model, nil, nil, cfg, nil, nil); err == nil || !strings.Contains(err.Error(), "no such method") {
 		t.Errorf("OCRFile: %v", err)
 	}
@@ -433,9 +429,6 @@ func TestXiaomiListModelsHappyPath(t *testing.T) {
 	}
 }
 
-// The upstream payload only carries ids, and it advertises models the local
-// catalog does not list (the tts variants in Xiaomi's docs). Those entries
-// must still come back typed so the picker does not show them as chat-only.
 func TestXiaomiListModelsTypesModelsMissingFromCatalog(t *testing.T) {
 	withSSRFBypass(t)
 	ctx := t.Context()
@@ -456,17 +449,8 @@ func TestXiaomiListModelsTypesModelsMissingFromCatalog(t *testing.T) {
 	for _, model := range models {
 		byName[model.Name] = model.ModelTypes
 	}
-	if len(byName) != 6 {
-		t.Fatalf("models=%v, want 6 entries", byName)
-	}
-	for _, name := range []string{"mimo-v2.5-tts-voiceclone", "mimo-v2.5-tts-voicedesign"} {
-		types, ok := byName[name]
-		if !ok {
-			t.Fatalf("model %q missing from %v", name, byName)
-		}
-		if len(types) != 1 || types[0] != "tts" {
-			t.Errorf("%s model_types=%v, want [tts]", name, types)
-		}
+	if types := byName["mimo-v2.5-asr"]; len(byName) != 3 || len(types) != 1 || types[0] != modelTypeASR {
+		t.Fatalf("expected two chat models and one transcription model, got %v", byName)
 	}
 }
 

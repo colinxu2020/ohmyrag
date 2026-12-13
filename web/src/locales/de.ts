@@ -108,79 +108,6 @@ export default {
       search: 'Suche',
       welcome: 'Willkommen bei',
       dataset: 'Datensatz',
-      memories: 'Gedächtnis',
-      Memories: 'Gedächtnis',
-    },
-    memories: {
-      llmTooltip:
-        'Analysiert Gesprächsinhalte, extrahiert Schlüsselinformationen und generiert strukturierte Gedächtniszusammenfassungen.',
-      embeddingModelTooltip:
-        'Konvertiert Text in numerische Vektoren für die Suche nach Bedeutungsähnlichkeit und den Gedächtnisabruf.',
-      embeddingModelError:
-        'Speichertyp ist erforderlich und "raw" kann nicht gelöscht werden.',
-      memoryTypeTooltip: `Raw: Der rohe Dialoginhalt zwischen Benutzer und Agent (Standardmäßig erforderlich).
-Semantisches Gedächtnis: Allgemeines Wissen und Fakten über den Benutzer und die Welt.
-Episodisches Gedächtnis: Zeitgestempelte Aufzeichnungen spezifischer Ereignisse und Erfahrungen.
-Prozedurales Gedächtnis: Erlernte Fähigkeiten, Gewohnheiten und automatisierte Abläufe.`,
-      raw: 'raw',
-      semantic: 'semantisch',
-      episodic: 'episodisch',
-      procedural: 'prozedural',
-      editName: 'Namen bearbeiten',
-      memory: 'Gedächtnis',
-      createMemory: 'Gedächtnis erstellen',
-      name: 'Name',
-      memoryNamePlaceholder: 'Gedächtnisname',
-      memoryType: 'Gedächtnistyp',
-      embeddingModel: 'Embedding-Modell',
-      selectModel: 'Modell auswählen',
-      llm: 'LLM',
-      delMemoryWarn:
-        'Nach dem Löschen werden alle Nachrichten in diesem Gedächtnis gelöscht und können von Agenten nicht mehr abgerufen werden.',
-    },
-    memory: {
-      messages: {
-        forget: 'Vergessen',
-        forgetMessageTip: 'Sind Sie sicher, dass Sie vergessen möchten?',
-        messageDescription:
-          'Der Gedächtnisabruf wird mit Ähnlichkeitsschwellenwert, Schlüsselwortähnlichkeitsgewicht und Top N aus den erweiterten Einstellungen konfiguriert.',
-        copied: 'Kopiert!',
-        contentEmbed: 'Inhaltseinbettung',
-        content: 'Inhalt',
-        delMessageWarn:
-          'Nach dem Vergessen wird diese Nachricht nicht mehr von Agenten abgerufen.',
-        forgetMessage: 'Nachricht vergessen',
-        sessionId: 'Sitzungs-ID',
-        agent: 'Agent',
-        type: 'Typ',
-        validDate: 'Gültigkeitsdatum',
-        forgetAt: 'Vergessen am',
-        source: 'Quelle',
-        enable: 'Aktivieren',
-        action: 'Aktion',
-      },
-      config: {
-        memorySizeTooltip: `Berücksichtigt den Inhalt jeder Nachricht + deren Einbettungsvektor (≈ Inhalt + Dimensionen × 8 Bytes).
-Beispiel: Eine 1 KB Nachricht mit 1024-dim Einbettung verwendet ~9 KB. Das Standardlimit von 5 MB fasst ~500 solcher Nachrichten.`,
-        avatar: 'Avatar',
-        description: 'Beschreibung',
-        memorySize: 'Gedächtnisgröße',
-        advancedSettings: 'Erweiterte Einstellungen',
-        permission: 'Berechtigung',
-        onlyMe: 'Nur ich',
-        team: 'Team',
-        storageType: 'Speichertyp',
-        storageTypePlaceholder: 'Bitte Speichertyp auswählen',
-        forgetPolicy: 'Vergessensrichtlinie',
-        temperature: 'Temperatur',
-        systemPrompt: 'System-Prompt',
-        systemPromptPlaceholder: 'Bitte System-Prompt eingeben',
-        userPrompt: 'Benutzer-Prompt',
-        userPromptPlaceholder: 'Bitte Benutzer-Prompt eingeben',
-      },
-      sideBar: {
-        messages: 'Nachrichten',
-      },
     },
     knowledgeList: {
       welcome: 'Willkommen zurück',
@@ -865,9 +792,6 @@ Diese Auto-Tag-Funktion verbessert den Abruf, indem sie eine weitere Schicht dom
       uploadFailed: 'Hochladen fehlgeschlagen',
       regenerate: 'Neu generieren',
       read: 'Inhalt lesen',
-      tts: 'Text zu Sprache',
-      ttsTip:
-        'Stellen Sie sicher, dass Sie ein TTS-Modell auf der Einstellungsseite auswählen, bevor Sie diesen Schalter aktivieren, um Text als Audio abzuspielen.',
       relatedQuestion: 'Verwandte Frage',
       answerTitle: 'A',
       multiTurn: 'Mehrfach-Runden-Optimierung',
@@ -1215,9 +1139,6 @@ Beispiel: Virtual Hosted Style`,
       rerankModel: 'Rerank-Modell',
       rerankModelTip:
         'Das Standard-Rerank-Modell zum Reranking von Textabschnitten. Wenn Sie kein Modell im Dropdown-Menü finden, überprüfen Sie die Seite „Modellanbieter“, um zu sehen, ob Ihr Modellanbieter dieses Modell unterstützt.',
-      ttsModel: 'TTS-Modell',
-      ttsModelTip:
-        'Das Standard-Text-to-Speech-Modell. Wenn Sie kein Modell im Dropdown-Menü finden, überprüfen Sie die Seite „Modellanbieter“, um zu sehen, ob Ihr Modellanbieter dieses Modell unterstützt.',
       workspace: 'Arbeitsbereich',
       upgrade: 'Upgrade',
       addLlmTitle: 'LLM hinzufügen',
@@ -1312,11 +1233,7 @@ Beispiel: Virtual Hosted Style`,
       yiyanAKMessage: 'Bitte geben Sie Ihren API Key ein',
       addyiyanSK: 'yiyan SECRET KEY',
       yiyanSKMessage: 'Bitte geben Sie Ihren SECRET KEY ein',
-      FishAudioModelNameMessage:
-        'Bitte geben Sie Ihrem Sprachsynthesemodell einen Namen',
-      addFishAudioAK: 'Fish Audio API Key',
       addFishAudioAKMessage: 'Bitte geben Sie Ihren API Key ein',
-      addFishAudioRefID: 'FishAudio Referenz-ID',
       addFishAudioRefIDMessage:
         'Bitte geben Sie die Referenz-ID ein (lassen Sie das Feld leer, um das Standardmodell zu verwenden).',
       GoogleModelIDMessage: 'Bitte geben Sie Ihre Modell-ID ein!',
@@ -1386,7 +1303,6 @@ Beispiel: Virtual Hosted Style`,
         embedding: 'Embedding',
         rerank: 'Rerank',
         sequence2text: 'ASR',
-        tts: 'TTS',
         image2text: 'VLM',
         speech2text: 'ASR',
         decision: 'Decision',
@@ -2386,7 +2302,6 @@ Wichtige strukturierte Informationen können sein: Namen, Daten, Orte, Ereigniss
         logs: 'Logs',
         agentStatus: 'Agentenstatus:',
       },
-      saveToMemory: 'Im Gedächtnis speichern',
       retrievalFrom: 'Abruf von',
       tocDataSource: 'Datenquelle',
       tags: 'Tags',
@@ -2532,7 +2447,6 @@ Wichtige strukturierte Informationen können sein: Namen, Daten, Orte, Ereigniss
       delFilesContent: '{{count}} Dateien ausgewählt',
       delChat: 'Chat löschen',
       delMember: 'Mitglied löschen',
-      delMemory: 'Gedächtnis löschen',
     },
     empty: {
       noMCP: 'Keine MCP-Server verfügbar',
@@ -2544,8 +2458,6 @@ Wichtige strukturierte Informationen können sein: Namen, Daten, Orte, Ereigniss
       notFoundChat: 'Chat-App nicht gefunden',
       searchTitle: 'Noch keine Such-App erstellt',
       notFoundSearch: 'Such-App nicht gefunden',
-      memoryTitle: 'Noch kein Gedächtnis erstellt',
-      notFoundMemory: 'Gedächtnis nicht gefunden',
       addNow: 'Jetzt hinzufügen',
     },
     admin: {
@@ -2568,7 +2480,6 @@ Wichtige strukturierte Informationen können sein: Namen, Daten, Orte, Ereigniss
         search: 'Suche',
         file: 'Datei',
         team: 'Team',
-        memory: 'Gedächtnis',
       },
       permissionType: {
         enable: 'Aktivieren',

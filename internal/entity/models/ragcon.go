@@ -32,7 +32,7 @@ import (
 
 // RAGconModel implements ModelDriver for RAGcon (https://connect.ragcon.com),
 // a LiteLLM-proxy gateway exposing OpenAI-compatible endpoints for chat,
-// embedding, rerank, ASR and TTS. Model names are user-supplied (no fixed
+// embedding, rerank, ASR. Model names are user-supplied (no fixed
 // catalog), matching the Ollama/Xinference-style providers.
 type RAGconModel struct {
 	baseModel BaseModel
@@ -503,121 +503,6 @@ func (r *RAGconModel) TranscribeAudioWithSender(ctx context.Context, modelName *
 
 	done := "[DONE]"
 	return sender(&done, nil)
-}
-
-func (r *RAGconModel) newTTSRequest(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, stream bool) (*http.Request, string, error) {
-	if err := r.baseModel.APIConfigCheck(apiConfig); err != nil {
-		return nil, "", err
-	}
-	if modelName == nil || strings.TrimSpace(*modelName) == "" {
-		return nil, "", fmt.Errorf("model name is required")
-	}
-	if audioContent == nil || *audioContent == "" {
-		return nil, "", fmt.Errorf("audio content is empty")
-	}
-
-	url, err := r.baseModel.EndpointURL(apiConfig, r.baseModel.URLSuffix.TTS)
-	if err != nil {
-		return nil, "", err
-	}
-
-	reqBody := map[string]interface{}{
-		"model": *modelName,
-		"input": *audioContent,
-	}
-	if ttsConfig != nil && ttsConfig.Params != nil {
-		for key, value := range ttsConfig.Params {
-			reqBody[key] = value
-		}
-	}
-	if ttsConfig != nil && ttsConfig.Format != "" {
-		reqBody["response_format"] = ttsConfig.Format
-	}
-	if stream {
-		if _, ok := reqBody["stream_format"]; !ok {
-			reqBody["stream_format"] = "audio"
-		}
-	}
-
-	voice, ok := reqBody["voice"]
-	if !ok || voice == nil {
-		return nil, "", fmt.Errorf("voice is required")
-	}
-	voiceString, ok := voice.(string)
-	if !ok || strings.TrimSpace(voiceString) == "" {
-		return nil, "", fmt.Errorf("voice is required")
-	}
-
-	streamFormat, _ := reqBody["stream_format"].(string)
-
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", *apiConfig.ApiKey))
-	return req, streamFormat, nil
-}
-
-func (r *RAGconModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, nonStreamCallTimeout)
-	defer cancel()
-
-	req, _, err := r.newTTSRequest(ctx, modelName, audioContent, apiConfig, ttsConfig, false)
-	if err != nil {
-		return nil, err
-	}
-
-	resp, err := r.baseModel.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("RAGcon TTS API error: %s, body: %s", resp.Status, string(body))
-	}
-
-	return &TTSResponse{Audio: body}, nil
-}
-
-func (r *RAGconModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	if sender == nil {
-		return fmt.Errorf("sender is required")
-	}
-
-	req, streamFormat, err := r.newTTSRequest(ctx, modelName, audioContent, apiConfig, ttsConfig, true)
-	if err != nil {
-		return err
-	}
-	if streamFormat == "sse" {
-		req.Header.Set("Accept", "text/event-stream")
-	}
-
-	resp, err := r.baseModel.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("RAGcon TTS stream API error: %s, body: %s", resp.Status, string(body))
-	}
-
-	if streamFormat == "sse" || strings.Contains(resp.Header.Get("Content-Type"), "text/event-stream") {
-		return readOpenAITTSSSEStream(resp.Body, sender)
-	}
-	return readOpenAITTSRawStream(resp.Body, sender)
 }
 
 // OCRFile is not offered by RAGcon.

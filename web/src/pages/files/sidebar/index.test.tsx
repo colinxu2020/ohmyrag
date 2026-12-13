@@ -70,14 +70,6 @@ describe('FilesSidebar', () => {
     expect(onMenuSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('does not mark All files active on the Skills route', () => {
-    renderSidebar('/files/skills');
-
-    expect(
-      screen.getByRole('link', { name: 'fileManager.allFiles' }),
-    ).not.toHaveAttribute('aria-current');
-  });
-
   it('renders a working collapse control in the header', () => {
     const { onCollapse } = renderSidebar('/files');
 

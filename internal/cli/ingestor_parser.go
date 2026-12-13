@@ -379,7 +379,7 @@ func (p *Parser) parseIngestorUseCommands() (*Command, error) {
 	case TokenSyncer:
 		return p.parseIngestorUseSyncerServer()
 	default:
-		return nil, fmt.Errorf("expected MODEL or SKILL after USE")
+		return nil, fmt.Errorf("expected MODEL after USE")
 	}
 }
 

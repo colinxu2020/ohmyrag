@@ -100,14 +100,6 @@ func (s *SoMarkModel) TranscribeAudioWithSender(ctx context.Context, modelName *
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", s.Name())
 }
 
-func (s *SoMarkModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", s.Name())
-}
-
-func (s *SoMarkModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", s.Name())
-}
-
 type soMarkSubmitResponse struct {
 	Code    int             `json:"code"`
 	Message string          `json:"message"`

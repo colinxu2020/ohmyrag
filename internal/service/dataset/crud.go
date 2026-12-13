@@ -903,13 +903,13 @@ func (d *DatasetService) ListDatasets(ctx context.Context, id, name string, page
 		}
 		item := datasetListItemToMap(latestVersionByCanvas, kb)
 		item["operator_permission"] = operatorPermissions[kb.ID]
-		// Mirror the memory list: surface the concrete model display name
+		// Surface the concrete model display name
 		// (modelName@instance@provider) instead of a raw tenant_model ID.
 		tenantEmbdID := ptrStringValue(kb.TenantEmbdID)
 		if tenantEmbdID == "" && isHexID(kb.EmbdID) {
 			tenantEmbdID = kb.EmbdID
 		}
-		item["embedding_model"] = service.ResolveTenantModelDisplayName(ctx, dao.DB, tenantEmbdID, kb.EmbdID, modelNameCache)
+		item["embedding_model"] = resolveTenantModelDisplayName(ctx, dao.DB, tenantEmbdID, kb.EmbdID, modelNameCache)
 		data = append(data, item)
 	}
 	return data, total, common.CodeSuccess, nil
@@ -1110,4 +1110,37 @@ func (d *DatasetService) stopDatasetIngestionTasks(ctx context.Context, kb *enti
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
+}
+
+func resolveTenantModelDisplayName(ctx context.Context, db *gorm.DB, tenantModelID, rawModelID string, cache map[string]string) string {
+	tenantModelID = strings.TrimSpace(tenantModelID)
+	rawModelID = strings.TrimSpace(rawModelID)
+	if tenantModelID == "" || strings.Contains(tenantModelID, "@") {
+		return rawModelID
+	}
+
+	if displayName, ok := cache[tenantModelID]; ok {
+		return displayName
+	}
+
+	displayName := rawModelID
+	defer func() {
+		cache[tenantModelID] = displayName
+	}()
+
+	model, err := dao.NewTenantModelDAO().GetByID(ctx, db, tenantModelID)
+	if err != nil {
+		return displayName
+	}
+	instance, err := dao.NewTenantModelInstanceDAO().GetByID(ctx, db, model.InstanceID)
+	if err != nil {
+		return displayName
+	}
+	provider, err := dao.NewTenantModelProviderDAO().GetByID(ctx, db, model.ProviderID)
+	if err != nil {
+		return displayName
+	}
+
+	displayName = fmt.Sprintf("%s@%s@%s", model.ModelName, instance.InstanceName, provider.ProviderName)
+	return displayName
 }

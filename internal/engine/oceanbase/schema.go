@@ -126,8 +126,6 @@ var additiveChunkColumns = []columnDefinition{
 	{"input_hash_kwd", "VARCHAR(256) NULL"},
 	{"wiki_slug_kwd", "VARCHAR(256) NULL"},
 	{"summary_with_weight", "TEXT NULL"},
-	{"skill_with_weight", "TEXT NULL"},
-	{"skill_kwd", "VARCHAR(256) NULL"},
 	{"children_kwd", "ARRAY(VARCHAR(256)) NULL"},
 	{"doc_ids_kwd", "ARRAY(VARCHAR(256)) NULL"},
 	{"slug_kwd", "VARCHAR(256) NULL"},
@@ -186,113 +184,47 @@ var chunkExtraColumns = selectColumnDefinitions(chunkColumns,
 	"n_hop_with_weight",
 )
 
-var memoryColumns = []columnDefinition{
-	{"id", "VARCHAR(256) NOT NULL PRIMARY KEY"},
-	{"message_id", "VARCHAR(256) NOT NULL"},
-	{"message_type_kwd", "VARCHAR(64) NULL"},
-	{"source_id", "VARCHAR(256) NULL"},
-	{"memory_id", "VARCHAR(256) NOT NULL"},
-	{"user_id", "VARCHAR(256) NULL"},
-	{"agent_id", "VARCHAR(256) NULL"},
-	{"session_id", "VARCHAR(256) NULL"},
-	{"zone_id", "INTEGER NULL DEFAULT 0"},
-	{"valid_at", "VARCHAR(64) NULL"},
-	{"invalid_at", "VARCHAR(64) NULL"},
-	{"forget_at", "VARCHAR(64) NULL"},
-	{"status_int", "INTEGER NOT NULL DEFAULT 1"},
-	{"content_ltks", "LONGTEXT NULL"},
-	{"tokenized_content_ltks", "LONGTEXT NULL"},
-}
-
 var metadataColumns = []columnDefinition{
 	{"id", "VARCHAR(256) NOT NULL PRIMARY KEY"},
 	{"kb_id", "VARCHAR(256) NOT NULL"},
 	{"meta_fields", "JSON NULL"},
 }
 
-var skillColumns = []columnDefinition{
-	{"skill_id", "VARCHAR(256) NOT NULL PRIMARY KEY"},
-	{"space_id", "VARCHAR(256) NULL"},
-	{"folder_id", "VARCHAR(256) NULL"},
-	{"name", "LONGTEXT NULL"},
-	{"name_tks", "LONGTEXT NULL"},
-	{"tags", "LONGTEXT NULL"},
-	{"tags_tks", "LONGTEXT NULL"},
-	{"description", "LONGTEXT NULL"},
-	{"description_tks", "LONGTEXT NULL"},
-	{"content", "LONGTEXT NULL"},
-	{"content_tks", "LONGTEXT NULL"},
-	{"version", "VARCHAR(64) NULL"},
-	{"status", "VARCHAR(64) NULL"},
-	{"create_time", "BIGINT NULL DEFAULT 0"},
-	{"update_time", "BIGINT NULL DEFAULT 0"},
-}
-
 var chunkIndexColumns = []string{
 	"kb_id", "doc_id", "available_int", "knowledge_graph_kwd", "type_kwd", "entity_type_kwd", "removed_kwd",
 }
-
-var memoryIndexColumns = []string{"message_id", "memory_id", "status_int"}
 
 var originalFullTextFields = []string{"docnm_kwd", "content_with_weight", "important_tks", "question_tks"}
 var tokenizedFullTextFields = []string{"title_tks", "title_sm_tks", "important_tks", "question_tks", "content_ltks", "content_sm_ltks"}
 
 // CreateChunkStore creates or upgrades the legacy shared tenant table. The
-// dataset ID is a row-level discriminator for chunk and memory tables.
+// dataset ID is a row-level discriminator for chunk tables.
 func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID string, vectorSize int, parserID, language string) error {
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
 
-	switch {
-	case strings.HasPrefix(baseName, "skill_") || datasetID == "skill":
-		if err := e.ensureTable(ctx, baseName, skillColumns, "ob_"); err != nil {
+	if err := e.ensureTable(ctx, baseName, chunkColumns, "ob_"); err != nil {
+		return err
+	}
+	for _, column := range chunkExtraColumns {
+		if err := e.ensureColumn(ctx, baseName, column, "ob_"); err != nil {
 			return err
 		}
-		for _, field := range []string{"name_tks", "tags_tks", "description_tks", "content_tks"} {
+	}
+	for _, field := range chunkIndexColumns {
+		if err := e.ensureRegularIndex(ctx, baseName, field, "ob_"); err != nil {
+			return err
+		}
+	}
+	if e.flags.enableFullTextSearch {
+		fields := tokenizedFullTextFields
+		if e.flags.searchOriginalContent {
+			fields = originalFullTextFields
+		}
+		for _, field := range fields {
 			if err := e.ensureFullTextIndex(ctx, baseName, field, "ob_"); err != nil {
 				return err
-			}
-		}
-	case strings.HasPrefix(baseName, "memory_"):
-		if err := e.ensureTable(ctx, baseName, memoryColumns, "ob_memory_"); err != nil {
-			return err
-		}
-		for _, field := range memoryIndexColumns {
-			if err := e.ensureRegularIndex(ctx, baseName, field, "ob_memory_"); err != nil {
-				return err
-			}
-		}
-		if e.flags.enableFullTextSearch {
-			for _, field := range []string{"content_ltks", "tokenized_content_ltks"} {
-				if err := e.ensureFullTextIndex(ctx, baseName, field, "ob_memory_"); err != nil {
-					return err
-				}
-			}
-		}
-	default:
-		if err := e.ensureTable(ctx, baseName, chunkColumns, "ob_"); err != nil {
-			return err
-		}
-		for _, column := range chunkExtraColumns {
-			if err := e.ensureColumn(ctx, baseName, column, "ob_"); err != nil {
-				return err
-			}
-		}
-		for _, field := range chunkIndexColumns {
-			if err := e.ensureRegularIndex(ctx, baseName, field, "ob_"); err != nil {
-				return err
-			}
-		}
-		if e.flags.enableFullTextSearch {
-			fields := tokenizedFullTextFields
-			if e.flags.searchOriginalContent {
-				fields = originalFullTextFields
-			}
-			for _, field := range fields {
-				if err := e.ensureFullTextIndex(ctx, baseName, field, "ob_"); err != nil {
-					return err
-				}
 			}
 		}
 	}
@@ -568,32 +500,20 @@ func (e *Engine) ChunkStoreExists(ctx context.Context, baseName, datasetID strin
 	if err != nil || !exists {
 		return exists, err
 	}
-	kind := tableKind(baseName, datasetID)
-	var indexColumns, fullTextColumns []string
-	switch kind {
-	case "memory":
-		indexColumns = memoryIndexColumns
-		if e.flags.enableFullTextSearch {
-			fullTextColumns = []string{"content_ltks", "tokenized_content_ltks"}
-		}
-	case "skill":
-		fullTextColumns = []string{"name_tks", "tags_tks", "description_tks", "content_tks"}
-	default:
-		indexColumns = chunkIndexColumns
-		if e.flags.enableFullTextSearch {
-			fullTextColumns = tokenizedFullTextFields
-			if e.flags.searchOriginalContent {
-				fullTextColumns = originalFullTextFields
-			}
-		}
-		for _, column := range chunkExtraColumns {
-			exists, err = e.columnExists(ctx, baseName, column.name)
-			if err != nil || !exists {
-				return exists, err
-			}
+	var fullTextColumns []string
+	if e.flags.enableFullTextSearch {
+		fullTextColumns = tokenizedFullTextFields
+		if e.flags.searchOriginalContent {
+			fullTextColumns = originalFullTextFields
 		}
 	}
-	for _, column := range indexColumns {
+	for _, column := range chunkExtraColumns {
+		exists, err = e.columnExists(ctx, baseName, column.name)
+		if err != nil || !exists {
+			return exists, err
+		}
+	}
+	for _, column := range chunkIndexColumns {
 		exists, err = e.indexExists(ctx, baseName, regularIndexName(baseName, column))
 		if err != nil || !exists {
 			return exists, err
@@ -608,13 +528,13 @@ func (e *Engine) ChunkStoreExists(ctx context.Context, baseName, datasetID strin
 	return true, nil
 }
 
-// DropChunkStore keeps shared chunk and memory tables alive when only one
-// dataset is removed. Skill tables and explicitly unscoped calls are dropped.
+// DropChunkStore keeps shared chunk tables alive when only one
+// dataset is removed. An unscoped call drops the table.
 func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string) error {
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
-	if datasetID != "" && datasetID != "skill" {
+	if datasetID != "" {
 		exists, err := e.tableExists(ctx, baseName)
 		if err != nil {
 			return err
@@ -623,9 +543,6 @@ func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string)
 			return nil
 		}
 		field := "kb_id"
-		if strings.HasPrefix(baseName, "memory_") {
-			field = "memory_id"
-		}
 		_, err = e.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s = ?",
 			quoteIdentifier(baseName), quoteIdentifier(field)), datasetID)
 		return err
@@ -635,9 +552,6 @@ func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string)
 }
 
 func lockPrefix(tableName string) string {
-	if strings.HasPrefix(tableName, "memory_") {
-		return "ob_memory_"
-	}
 	return "ob_"
 }
 

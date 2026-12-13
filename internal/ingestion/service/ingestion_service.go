@@ -67,11 +67,9 @@ type Ingestor struct {
 	dispatchCancel context.CancelFunc
 
 	// Configuration
-	maxConcurrency           int32
-	version                  string
-	heartbeatInterval        time.Duration
-	memoryReconcileInterval  time.Duration
-	memoryReconcileBatchSize int
+	maxConcurrency    int32
+	version           string
+	heartbeatInterval time.Duration
 
 	// Stranded-SCHEDULED recovery. See startTaskReconciler.
 	taskReconcileInterval  time.Duration
@@ -109,11 +107,6 @@ type Ingestor struct {
 
 	ingestionTaskSvc *servicepkg.IngestionTaskService
 	docState         *docStateUpdater
-	// memorySvc runs async memory-extraction tasks (TaskKindMemory) that share
-	// the worker pool with ingestion tasks. nil disables memory extraction
-	// (e.g. tests that don't exercise it).
-	memorySvc *servicepkg.MemoryMessageService
-
 	// knowledgeCompile is the dataset-level post-processing consumer (§11,
 	// Option E) owned by this ingestor. It is driven by kcConcurrency owned
 	// worker goroutines, each running the Consumer's Run loop (poll MySQL
@@ -129,25 +122,13 @@ type Ingestor struct {
 	kcEmbedding      string
 	kcConcurrency    int32 // number of parallel dataset-level compile workers
 
-	compileWg         sync.WaitGroup
-	memoryReconcileWg sync.WaitGroup
-	taskReconcileWg   sync.WaitGroup
+	compileWg       sync.WaitGroup
+	taskReconcileWg sync.WaitGroup
 
 	// runDocumentTask dispatches to the migrated task handler path.
 	// Tests may override this to verify branch routing without invoking
 	// the full downstream stack.
 	runDocumentTask func(ctx context.Context, ingestionTask *entity.IngestionTask) error
-
-	// runMemoryTask dispatches one async memory-extraction task. Tests may
-	// override this to inject a panicking/failing runner without a live DB or
-	// real MemoryMessageService. Defaults to defaultRunMemoryTask, which calls
-	// memorySvc.HandleSaveToMemoryTask with the envelope task id and a unique
-	// database lease owner.
-	runMemoryTask func(ctx context.Context, taskID, leaseOwner string) (servicepkg.MemoryTaskDisposition, error)
-
-	// reconcileMemoryTasks republishes due durable memory task wake-ups. Tests
-	// may replace it to verify lifecycle behavior without a database or broker.
-	reconcileMemoryTasks func(ctx context.Context) error
 
 	// cancelCheck is polled periodically (pollCancelInterval) during task
 	// execution. When it returns true the task's context is cancelled, which
@@ -213,30 +194,26 @@ func NewIngestor(name string, maxConcurrency int32, tier common.Tier, deps *inge
 	dispatchCtx, dispatchCancel := context.WithCancel(context.Background())
 	id := common.GenerateUUID()
 	ingestor := &Ingestor{
-		id:                       id,
-		name:                     name,
-		ctx:                      ctx,
-		cancel:                   cancel,
-		dispatchCtx:              dispatchCtx,
-		dispatchCancel:           dispatchCancel,
-		maxConcurrency:           maxConcurrency,
-		version:                  "1.0.0",
-		ingestorTier:             tier,
-		currentTasks:             make(map[string]struct{}),
-		pendingCompileEvents:     make(map[string]pendingDocumentCompileEvent),
-		activeLeases:             make(map[*Heartbeat]*activeLease),
-		workerQueue:              make(chan *worker, common.MaxIngestorWorkers),
-		ShutdownCh:               make(chan struct{}, 1),
-		ingestionTaskSvc:         servicepkg.NewIngestionTaskService(),
-		docState:                 newDocStateUpdater(deps.DB, deps.Engine),
-		heartbeatInterval:        defaultHeartbeatInterval,
-		memoryReconcileInterval:  defaultMemoryTaskReconcileInterval,
-		memoryReconcileBatchSize: defaultMemoryTaskReconcileBatchSize,
-		deps:                     deps,
+		id:                   id,
+		name:                 name,
+		ctx:                  ctx,
+		cancel:               cancel,
+		dispatchCtx:          dispatchCtx,
+		dispatchCancel:       dispatchCancel,
+		maxConcurrency:       maxConcurrency,
+		version:              "1.0.0",
+		ingestorTier:         tier,
+		currentTasks:         make(map[string]struct{}),
+		pendingCompileEvents: make(map[string]pendingDocumentCompileEvent),
+		activeLeases:         make(map[*Heartbeat]*activeLease),
+		workerQueue:          make(chan *worker, common.MaxIngestorWorkers),
+		ShutdownCh:           make(chan struct{}, 1),
+		ingestionTaskSvc:     servicepkg.NewIngestionTaskService(),
+		docState:             newDocStateUpdater(deps.DB, deps.Engine),
+		heartbeatInterval:    defaultHeartbeatInterval,
+		deps:                 deps,
 	}
 	ingestor.runDocumentTask = ingestor.defaultRunDocumentTask
-	ingestor.runMemoryTask = ingestor.defaultRunMemoryTask
-	ingestor.reconcileMemoryTasks = ingestor.defaultReconcileMemoryTasks
 	ingestor.cancelCheck = ingestor.defaultCancelCheck
 	ingestor.kcConcurrency = maxConcurrency // parallel dataset-level compile workers default to the task width
 	return ingestor
@@ -260,11 +237,6 @@ func (e *Ingestor) ID() string {
 // does not pin a CPU. The backoff is cancellable and does not block another
 // idle worker from making its own Pull request.
 const consumeErrorBackoff = 1 * time.Second
-
-const (
-	defaultMemoryTaskReconcileInterval  = 10 * time.Second
-	defaultMemoryTaskReconcileBatchSize = 100
-)
 
 const (
 	// defaultTaskReconcileInterval paces the stranded-SCHEDULED sweep. It is
@@ -313,13 +285,12 @@ func (e *Ingestor) start() error {
 		}
 	}
 
-	// Start the task workers, memory reconciler, and dataset compile consumer as
+	// Start the task workers and dataset compile consumer as
 	// owned goroutines joined by Stop. Start follows
 	// the standard lifecycle contract: it returns immediately after kicking
 	// these off rather than blocking on the consume loop itself.
 	e.startWorkerPool()
 	e.startWorkerScaling()
-	e.startMemoryTaskReconciler()
 	e.startTaskReconciler()
 	e.startEvaluationTaskReconciler()
 	e.startDatasetKnowledgeCompile()
@@ -330,43 +301,6 @@ func (e *Ingestor) start() error {
 	go e.consumeLoop()
 
 	return nil
-}
-
-// startMemoryTaskReconciler starts the owned loop that recovers durable memory
-// tasks whose initial wake-up was lost or whose retry became due.
-func (e *Ingestor) startMemoryTaskReconciler() {
-	if e.memorySvc == nil || e.deps.DB == nil || e.reconcileMemoryTasks == nil {
-		return
-	}
-	e.memoryReconcileWg.Add(1)
-	go e.memoryTaskReconcileLoop()
-}
-
-// memoryTaskReconcileLoop performs one startup pass and then polls until the
-// ingestor execution context is canceled.
-func (e *Ingestor) memoryTaskReconcileLoop() {
-	defer e.memoryReconcileWg.Done()
-	reconcile := func() {
-		if err := e.reconcileMemoryTasks(e.ctx); err != nil && !errors.Is(err, context.Canceled) {
-			common.Warn(fmt.Sprintf("reconcile durable memory tasks: %v", err))
-		}
-	}
-
-	reconcile()
-	interval := e.memoryReconcileInterval
-	if interval <= 0 {
-		interval = defaultMemoryTaskReconcileInterval
-	}
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-e.ctx.Done():
-			return
-		case <-ticker.C:
-			reconcile()
-		}
-	}
 }
 
 // startTaskReconciler starts the owned loop that republishes SCHEDULED tasks
@@ -456,15 +390,6 @@ func (e *Ingestor) brokerIdle() (bool, error) {
 		return false, nil
 	}
 	return pending == 0 && ackPending == 0, nil
-}
-
-// defaultReconcileMemoryTasks publishes one bounded batch of due wake-ups.
-func (e *Ingestor) defaultReconcileMemoryTasks(ctx context.Context) error {
-	batchSize := e.memoryReconcileBatchSize
-	if batchSize <= 0 {
-		batchSize = defaultMemoryTaskReconcileBatchSize
-	}
-	return e.memorySvc.ReconcileMemoryTasks(ctx, batchSize)
 }
 
 // tierPuller is implemented by message-queue engines that can drain only the
@@ -567,13 +492,6 @@ func (e *Ingestor) pullOneTask(ctx context.Context) (common.TaskHandle, error) {
 	return e.deps.MQ.PullMessage(ctx)
 }
 
-// SetMemoryMessageService installs the memory-extraction service used by
-// TaskKindMemory tasks that share the worker pool. Call it before Start; a nil
-// value disables memory extraction (received memory tasks are ack-skipped).
-func (e *Ingestor) SetMemoryMessageService(memorySvc *servicepkg.MemoryMessageService) {
-	e.memorySvc = memorySvc
-}
-
 // SetKnowledgeCompileModelConfig supplies the default LLM/embedding model ids
 // used by the dataset-level compile consumer's deduper. Call it before Start.
 func (e *Ingestor) SetKnowledgeCompileModelConfig(llmID, embedding string) {
@@ -674,24 +592,6 @@ func (e *Ingestor) handleAndExecute(w *worker, handle common.TaskHandle) {
 	hb.Start()
 	e.registerLease(hb)
 	defer e.unregisterLease(hb)
-
-	// Memory-extraction tasks share the tasks.RAGFLOW consumer and the worker
-	// pool with ingestion tasks. They do NOT use the ingestion state machine.
-	if taskMessage.TaskType == common.TaskTypeMemory {
-		if e.memorySvc == nil {
-			common.Warn(fmt.Sprintf("memory task %s received but memory extractor is disabled, ack", taskMessage.TaskID))
-			e.ackHandle(hb, handle, taskMessage.TaskID)
-			return
-		}
-		if taskMessage.TaskID == "" {
-			common.Warn("memory task with empty task id received, ack")
-			e.ackHandle(hb, handle, taskMessage.TaskID)
-			return
-		}
-		taskCtx := taskpkg.NewMemoryTaskContextForScheduling(taskRootCtx, taskMessage.TaskID, handle)
-		e.executeMemoryTaskWithHeartbeat(taskRootCtx, taskCtx, hb)
-		return
-	}
 
 	if e.handleEvaluationTask(handle, hb) {
 		return
@@ -933,63 +833,6 @@ func (e *Ingestor) workerLoop(w *worker) {
 			return
 		}
 	}
-}
-
-func (e *Ingestor) executeMemoryTask(ctx context.Context, taskCtx *taskpkg.TaskContext) {
-	hb := NewHeartbeat(taskCtx.ID(), taskCtx.Handle, e.heartbeatInterval).WithContext(ctx)
-	hb.Start()
-	e.executeMemoryTaskWithHeartbeat(ctx, taskCtx, hb)
-}
-
-// executeMemoryTaskWithHeartbeat settles a memory handle with the heartbeat
-// that the receiving worker started before admission.
-func (e *Ingestor) executeMemoryTaskWithHeartbeat(ctx context.Context, taskCtx *taskpkg.TaskContext, hb *Heartbeat) {
-	taskID := taskCtx.ID()
-
-	settleAck := false
-	defer func() {
-		hb.Stop()
-		if r := recover(); r != nil {
-			common.Error(fmt.Sprintf("memory task %s panicked: %v", taskID, r), fmt.Errorf("%v", r))
-		}
-		if taskCtx.Handle == nil || e.leaseAbandoned(hb) {
-			return
-		}
-		if settleAck {
-			if err := taskCtx.Handle.Ack(); err != nil {
-				common.Error(fmt.Sprintf("ack memory task %s", taskID), err)
-			}
-		}
-	}()
-
-	common.Info(fmt.Sprintf("Starting memory task %s", taskID))
-	if taskCtx.Handle == nil {
-		common.Warn("memory task handle is nil, skip")
-		return
-	}
-	if e.memorySvc == nil {
-		common.Warn(fmt.Sprintf("memory task %s: memory extractor disabled, ack", taskID))
-		settleAck = true
-		return
-	}
-	leaseOwner := fmt.Sprintf("%s:%s", e.id, common.GenerateUUID())
-	disposition, err := e.runMemoryTask(ctx, taskID, leaseOwner)
-	if err != nil {
-		common.Error(fmt.Sprintf("memory task %s execution failed", taskID), err)
-	}
-	if disposition == servicepkg.MemoryTaskAcknowledge {
-		settleAck = true
-		common.Info(fmt.Sprintf("Memory task %s delivery acknowledged", taskID))
-		return
-	}
-	common.Warn(fmt.Sprintf("memory task %s delivery left unsettled for durable recovery", taskID))
-}
-
-// defaultRunMemoryTask is the production memory-task runner. It is held behind
-// the runMemoryTask field so tests can substitute a panicking/failing runner
-// without a live DB or real MemoryMessageService.
-func (e *Ingestor) defaultRunMemoryTask(ctx context.Context, taskID, leaseOwner string) (servicepkg.MemoryTaskDisposition, error) {
-	return e.memorySvc.HandleSaveToMemoryTask(ctx, taskID, leaseOwner)
 }
 
 func (e *Ingestor) executeTask(ctx context.Context, taskCtx *taskpkg.TaskContext) {
@@ -1676,7 +1519,6 @@ func (e *Ingestor) Stop(ctx context.Context) {
 		e.cancel()
 		e.workerWg.Wait()
 		e.compileWg.Wait()
-		e.memoryReconcileWg.Wait()
 		e.taskReconcileWg.Wait()
 		close(waitDone)
 	}()

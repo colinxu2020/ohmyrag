@@ -94,8 +94,6 @@ func defaultResolveTenantModelByType(ctx context.Context, db *gorm.DB, tenantID 
 		modelID = membership.ASRID
 	case entity.ModelTypeImage2Text:
 		modelID = membership.Img2TxtID
-	case entity.ModelTypeTTS:
-		modelID = stringValue(membership.TTSID)
 	case entity.ModelTypeOCR:
 		modelID = stringValue(membership.OCRID)
 	default:
@@ -212,8 +210,6 @@ func tenantModelIDByType(membership *entity.UserTenant, modelType entity.ModelTy
 		return stringValue(membership.TenantASRID)
 	case entity.ModelTypeImage2Text:
 		return stringValue(membership.TenantImg2TxtID)
-	case entity.ModelTypeTTS:
-		return stringValue(membership.TenantTTSID)
 	case entity.ModelTypeOCR:
 		return stringValue(membership.TenantOCRID)
 	default:

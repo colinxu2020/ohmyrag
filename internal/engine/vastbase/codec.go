@@ -27,7 +27,6 @@ import (
 	"strings"
 
 	"ragflow/internal/common"
-	"ragflow/internal/tokenizer"
 
 	"github.com/lib/pq"
 )
@@ -44,34 +43,6 @@ var integerArrayColumns = map[string]bool{
 var jsonTextColumns = map[string]bool{
 	"metadata": true, "extra": true, "meta_fields": true,
 }
-
-var memoryFieldToColumn = map[string]string{
-	"message_type": "message_type_kwd",
-	"status":       "status_int",
-	"content":      "content_ltks",
-}
-
-var memoryColumnToField = map[string]string{
-	"message_type_kwd": "message_type",
-	"status_int":       "status",
-	"content_ltks":     "content",
-}
-
-var knownMemoryColumns = func() map[string]bool {
-	known := make(map[string]bool, len(memoryColumns))
-	for _, column := range memoryColumns {
-		known[column.name] = true
-	}
-	return known
-}()
-
-var knownSkillColumns = func() map[string]bool {
-	known := make(map[string]bool, len(skillColumns))
-	for _, column := range skillColumns {
-		known[column.name] = true
-	}
-	return known
-}()
 
 // fieldKeyword reports whether a field stores its list values ###-joined in a
 // single text column: source_id and *_kwd fields, except docnm_kwd and
@@ -172,127 +143,14 @@ func encodeIntegerArray(columnName string, value interface{}) (interface{}, erro
 	return pq.Int64Array(flat), nil
 }
 
-// normalizeMemory maps a memory document onto the memory columns, encoding
-// content_embed into its q_N_vec column and deriving the tokenized content
-// lookup column.
-func normalizeMemory(document map[string]interface{}, datasetID string) (map[string]interface{}, error) {
-	result := make(map[string]interface{}, len(memoryColumns)+1)
-	for key, value := range document {
-		if mapped, ok := memoryFieldToColumn[key]; ok {
-			key = mapped
-		}
-		if key == "content_embed" {
-			vector, ok := floatSlice(value)
-			if !ok || len(vector) == 0 {
-				continue
-			}
-			key = common.VectorColumnName(len(vector))
-			value = vector
-		}
-		if vectorColumnPattern.MatchString(key) {
-			encoded, err := encodeVector(value)
-			if err != nil {
-				return nil, fmt.Errorf("encode %s: %w", key, err)
-			}
-			result[key] = encoded
-			continue
-		}
-		if !knownMemoryColumns[key] {
-			continue
-		}
-		result[key] = value
-	}
-	if status, ok := result["status_int"].(bool); ok {
-		if status {
-			result["status_int"] = 1
-		} else {
-			result["status_int"] = 0
-		}
-	}
-	if result["status_int"] == nil {
-		result["status_int"] = 1
-	}
-	if stringValue(result["memory_id"]) == "" && datasetID != "" {
-		result["memory_id"] = datasetID
-	}
-	if result["zone_id"] == nil {
-		result["zone_id"] = 0
-	}
-	if content := stringValue(result["content_ltks"]); content != "" {
-		result["tokenized_content_ltks"] = tokenizeMemoryContent(content)
-	}
-	return result, nil
-}
-
-// tokenizeMemoryContent produces the fine-grained token string the memory
-// full-text lookup queries, falling back to coarser inputs on tokenizer
-// failure.
-func tokenizeMemoryContent(content string) string {
-	tokens, err := tokenizer.Tokenize(content)
-	if err != nil {
-		return content
-	}
-	fineTokens, err := tokenizer.FineGrainedTokenize(tokens)
-	if err != nil {
-		return tokens
-	}
-	return fineTokens
-}
-
-// normalizeSkill maps a skill document onto the skill columns, passing
-// vector fields through encoded and dropping unknown keys.
-func normalizeSkill(document map[string]interface{}, documentID string) (map[string]interface{}, error) {
-	result := make(map[string]interface{}, len(skillColumns)+1)
-	for key, value := range document {
-		if vectorColumnPattern.MatchString(key) {
-			encoded, err := encodeVector(value)
-			if err != nil {
-				return nil, err
-			}
-			result[key] = encoded
-			continue
-		}
-		if knownSkillColumns[key] {
-			result[key] = value
-		}
-	}
-	if stringValue(result["skill_id"]) == "" {
-		result["skill_id"] = documentID
-	}
-	for _, pair := range [][2]string{{"name", "name_tks"}, {"tags", "tags_tks"}, {"description", "description_tks"}, {"content", "content_tks"}} {
-		if result[pair[1]] != nil {
-			continue
-		}
-		original := stringValue(result[pair[0]])
-		tokens, err := tokenizer.Tokenize(original)
-		if err != nil {
-			tokens = original
-		}
-		result[pair[1]] = tokens
-	}
-	return result, nil
-}
-
 // encodeUpdateValue converts one field for an UPDATE, applying the same
-// physical representations as encodeColumnValue (vectors, memory status
-// bools, JSON maps).
+// physical representations as encodeColumnValue (vectors and JSON maps).
 func encodeUpdateValue(kind, columnName string, value interface{}) (interface{}, error) {
 	if vectorColumnPattern.MatchString(columnName) {
 		if value == nil {
 			return nil, nil
 		}
 		return encodeVector(value)
-	}
-	if kind == "memory" {
-		if columnName == "status_int" {
-			if status, ok := value.(bool); ok {
-				if status {
-					return 1, nil
-				}
-				return 0, nil
-			}
-		}
-		return value, nil
 	}
 	return encodeColumnValue(columnName, value)
 }

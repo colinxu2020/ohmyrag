@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -104,26 +103,5 @@ func TestDDLWaitCancellation(t *testing.T) {
 	err := new(Engine).withDDLLock(ctx, t.Name(), probe, nil)
 	if !errors.Is(err, context.Canceled) || len(lock) != 1 {
 		t.Fatalf("cancelled wait: %v", err)
-	}
-}
-
-func TestMemoryEmbeddingsAndTokenOffsets(t *testing.T) {
-	row := map[string]any{"q_2_vec": "[1,0]", "q_3_vec": "[0,1,0]"}
-	for _, tc := range []struct {
-		column string
-		want   []float64
-	}{{"", []float64{1, 0}}, {"q_3_vec", []float64{0, 1, 0}}} {
-		if got := new(Engine).decodeLogicalRow(row, "memory", tc.column)["content_embed"]; !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("embedding %s: %v", tc.column, got)
-		}
-	}
-	got := findTokenMatches("文 Go K", "文 go k", map[string]struct{}{"go": {}, "k": {}})
-	if marked := applyMatches("文 Go K", got); marked != "文 <em>Go</em> <em>K</em>" {
-		t.Errorf("marked text = %q", marked)
-	}
-	for _, bad := range []any{[][]int{{1, 2}, {3, 4, 5}}, []int{1, 2}} {
-		if _, err := encodeIntegerArray("position_int", bad); err == nil {
-			t.Errorf("accepted invalid position %v", bad)
-		}
 	}
 }

@@ -355,15 +355,6 @@ func (g *GiteeModel) TranscribeAudioWithSender(ctx context.Context, modelName *s
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", g.Name())
 }
 
-// AudioSpeech convert text to audio
-func (g *GiteeModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", g.Name())
-}
-
-func (g *GiteeModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", g.Name())
-}
-
 type giteeOCRResponse struct {
 	Text   string `json:"text_result"`
 	Prompt string `json:"prompt"`

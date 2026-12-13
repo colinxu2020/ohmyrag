@@ -59,48 +59,6 @@ func TestLegacyChunkEncodingContract(t *testing.T) {
 	}
 }
 
-func TestLegacyMemoryAliasesAndVectorEncoding(t *testing.T) {
-	got, err := normalizeMemory(map[string]interface{}{
-		"id": "memory-1_1", "message_id": "1", "memory_id": "memory-1",
-		"message_type": "raw", "status": false, "content": "hello world",
-		"content_embed": []float64{0.25, 0.5},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got["message_type_kwd"] != "raw" || got["status_int"] != 0 || got["content_ltks"] != "hello world" {
-		t.Fatalf("memory aliases changed: %#v", got)
-	}
-	if got["q_2_vec"] != "[0.25,0.5]" {
-		t.Fatalf("memory vector encoding = %q", got["q_2_vec"])
-	}
-	decoded := decodeLogicalRow(map[string]interface{}{
-		"message_type_kwd": "raw", "status_int": int64(0), "content_ltks": "hello",
-		"q_2_vec": "[0.25,0.5]",
-	}, "memory", nil)
-	if decoded["message_type"] != "raw" || decoded["status"] != false || !reflect.DeepEqual(decoded["content_embed"], []interface{}{0.25, 0.5}) {
-		t.Fatalf("memory read aliases changed: %#v", decoded)
-	}
-}
-
-func TestSkillRowsKeepStringStatusAndSkillRowID(t *testing.T) {
-	decoded := decodeLogicalRow(map[string]interface{}{
-		"skill_id": "skill-1",
-		"status":   "draft",
-	}, "skill", nil)
-	if decoded["status"] != "draft" {
-		t.Fatalf("skill status = %#v, want draft", decoded["status"])
-	}
-
-	expression, alias, err := selectExpression("row_id()", "skill")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if expression != "`skill_id` AS `row_id`" || alias != "row_id" {
-		t.Fatalf("skill row ID projection = (%q, %q)", expression, alias)
-	}
-}
-
 func TestDBMSHybridBodyMatchesPythonSemantics(t *testing.T) {
 	plan := searchPlan{
 		text:   &types.MatchTextExpr{MatchingText: "hello", TopN: 10, ExtraOptions: map[string]interface{}{"minimum_should_match": 0.3}},

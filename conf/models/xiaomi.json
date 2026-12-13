@@ -37,18 +37,6 @@
       "model_types": [
         "asr"
       ]
-    },
-    {
-      "name": "mimo-v2.5-tts",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "mimo-v2-tts",
-      "model_types": [
-        "tts"
-      ]
     }
   ]
 }

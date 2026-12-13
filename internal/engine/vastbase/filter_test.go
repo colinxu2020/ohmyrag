@@ -198,52 +198,6 @@ func TestBuildFilterMustNotExistsMirror(t *testing.T) {
 	if sqlText != "1=1" {
 		t.Fatalf("unknown must_not = %q", sqlText)
 	}
-	memory := make(map[string]columnMeta)
-	for _, column := range memoryColumns {
-		memory[column.name] = columnMeta{name: column.name, dataType: column.typeSQL}
-	}
-	sqlText, _, err = buildFilter(map[string]interface{}{
-		"must_not": map[string]interface{}{"exists": "forget_at"},
-	}, "memory", memory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sqlText != `("forget_at" IS NULL OR "forget_at" = '')` {
-		t.Fatalf("text must_not = %q", sqlText)
-	}
-	sqlText, _, err = buildFilter(map[string]interface{}{
-		"must_not": map[string]interface{}{"exists": "status_int"},
-	}, "memory", memory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sqlText != `"status_int" IS NULL` {
-		t.Fatalf("scalar must_not = %q", sqlText)
-	}
-}
-
-// TestBuildFilterMemoryFieldMapping checks that logical memory field names
-// filter their mapped columns.
-func TestBuildFilterMemoryFieldMapping(t *testing.T) {
-	memory := make(map[string]columnMeta)
-	for _, column := range memoryColumns {
-		memory[column.name] = columnMeta{name: column.name, dataType: column.typeSQL}
-	}
-	sqlText, args, err := buildFilter(map[string]interface{}{
-		"message_type": "raw",
-		"id":           "m1_1",
-	}, "memory", memory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// message_type maps to message_type_kwd; memory stores that column as a
-	// plain scalar, so it keeps plain equality (no ### padding).
-	if sqlText != `"id" = $1 AND "message_type_kwd" = $2` {
-		t.Fatalf("memory filter = %q", sqlText)
-	}
-	if !reflect.DeepEqual(args, []interface{}{"m1_1", "raw"}) {
-		t.Fatalf("args = %#v", args)
-	}
 }
 
 // TestBuildFilterIDKeyRejected checks that the reserved "id" key is refused

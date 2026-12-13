@@ -12,7 +12,6 @@
     "rerank": "rerank",
     "ocr": "layout_parsing",
     "asr": "audio/transcriptions",
-    "tts": "audio/speech",
     "files": "files",
     "models": "models"
   },
@@ -432,12 +431,6 @@
       "max_tokens": 4000,
       "model_types": [
         "asr"
-      ]
-    },
-    {
-      "name": "glm-tts",
-      "model_types": [
-        "tts"
       ]
     },
     {

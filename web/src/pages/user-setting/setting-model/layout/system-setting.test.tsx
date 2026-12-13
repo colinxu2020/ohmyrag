@@ -104,7 +104,6 @@ beforeEach(() => {
     img2txt_id: '',
     asr_id: '',
     rerank_id: '',
-    tts_id: '',
     decision_id: '',
     ocr_id: ocrValue,
   });

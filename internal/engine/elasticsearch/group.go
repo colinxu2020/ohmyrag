@@ -97,7 +97,7 @@ func chunkGroupQuery(req types.ChunkGroupRequest, filter map[string]any) (body, 
 		}})
 	}
 	composite = map[string]any{"size": chunkGroupPageSize, "sources": sources}
-	query := buildBoolQueryFromCondition(filter, []string{req.DatasetID}, false, false)
+	query := buildBoolQueryFromCondition(filter, []string{req.DatasetID})
 	if req.RequireNonEmptyContent {
 		// An indexed-field exists check also matches empty strings.
 		runtimeFields[chunkGroupHasContent] = map[string]any{

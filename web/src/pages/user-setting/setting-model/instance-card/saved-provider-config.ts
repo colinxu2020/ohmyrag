@@ -22,7 +22,6 @@ export const SavedProviderConfigFields = [
   'auth_mode',
   'aws_role_arn',
   'bedrock_region',
-  'fish_audio_refid',
   'google_project_id',
   'google_region',
   'group_id',

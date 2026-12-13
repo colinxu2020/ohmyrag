@@ -36,9 +36,7 @@ type Router struct {
 	connectorHandler     *handler.ConnectorHandler
 	searchHandler        *handler.SearchHandler
 	fileHandler          *handler.FileHandler
-	memoryHandler        *handler.MemoryHandler
 	mcpServerHandler     *handler.MCPServerHandler
-	skillSearchHandler   *handler.SkillSearchHandler
 	providerHandler      *handler.ProviderHandler
 	difyRetrievalHandler *handler.DifyRetrievalHandler
 	pluginHandler        *handler.PluginHandler
@@ -65,9 +63,7 @@ func NewRouter(
 	connectorHandler *handler.ConnectorHandler,
 	searchHandler *handler.SearchHandler,
 	fileHandler *handler.FileHandler,
-	memoryHandler *handler.MemoryHandler,
 	mcpServerHandler *handler.MCPServerHandler,
-	skillSearchHandler *handler.SkillSearchHandler,
 	providerHandler *handler.ProviderHandler,
 	difyRetrievalHandler *handler.DifyRetrievalHandler,
 	pluginHandler *handler.PluginHandler,
@@ -91,9 +87,7 @@ func NewRouter(
 		connectorHandler:     connectorHandler,
 		searchHandler:        searchHandler,
 		fileHandler:          fileHandler,
-		memoryHandler:        memoryHandler,
 		mcpServerHandler:     mcpServerHandler,
-		skillSearchHandler:   skillSearchHandler,
 		providerHandler:      providerHandler,
 		difyRetrievalHandler: difyRetrievalHandler,
 		pluginHandler:        pluginHandler,
@@ -264,13 +258,6 @@ func (r *Router) Setup(engine *gin.Engine) {
 				datasets.GET("/:dataset_id/navigation", r.datasetArtifactHandler.ListNavigation)
 				datasets.GET("/:dataset_id/navigation/:name/children", r.datasetArtifactHandler.ListNavigationChildren)
 
-				// Knowledge-compilation skills
-				datasets.HEAD("/:dataset_id/skills", r.datasetArtifactHandler.AnySkill)
-				datasets.GET("/:dataset_id/skills", r.datasetArtifactHandler.GetSkillTree)
-				datasets.DELETE("/:dataset_id/skills", r.datasetArtifactHandler.DeleteSkills)
-				datasets.GET("/:dataset_id/skills/:skill_kwd", r.datasetArtifactHandler.GetSkillPage)
-				datasets.DELETE("/:dataset_id/skills/:skill_kwd", r.datasetArtifactHandler.DeleteSkill)
-
 				datasets.POST("", r.datasetsHandler.CreateDataset)
 				datasets.DELETE("", r.datasetsHandler.DeleteDatasets)
 				datasets.POST("/search", r.datasetsHandler.SearchDatasets)
@@ -345,51 +332,6 @@ func (r *Router) Setup(engine *gin.Engine) {
 			// Wiki page history and workspace commit routes are enterprise-only.
 			registerWikiPageVersionRoutesEE(v1)
 
-			// Memory routes
-			memory := v1.Group("/memories", ToggleMemory())
-			{
-				memory.POST("", r.memoryHandler.CreateMemory)
-				memory.PUT("/:memory_id", r.memoryHandler.UpdateMemory)
-				memory.DELETE("/:memory_id", r.memoryHandler.DeleteMemory)
-				memory.GET("", r.memoryHandler.ListMemories)
-				memory.GET("/:memory_id/config", r.memoryHandler.GetMemoryConfig)
-				memory.GET("/:memory_id", r.memoryHandler.GetMemoryMessages)
-			}
-
-			// Message routes
-			message := v1.Group("/messages", ToggleMemory())
-			{
-				message.GET("", r.memoryHandler.GetMessages)
-				message.POST("", r.memoryHandler.AddMessage)
-				message.DELETE("/:memory_message", r.memoryHandler.ForgetMessage)
-				message.PUT("/:memory_message", r.memoryHandler.UpdateMessage)
-				message.GET("/:memory_message/content", r.memoryHandler.GetMessageContent)
-				message.GET("/search", r.memoryHandler.SearchMessage)
-			}
-
-			// Skill search routes
-			skills := v1.Group("/skills")
-			{
-				// Skill Space management
-				skills.GET("/spaces", r.skillSearchHandler.ListSpaces)
-				skills.POST("/spaces", r.skillSearchHandler.CreateSpace)
-				skills.GET("/spaces/:space_id", r.skillSearchHandler.GetSpace)
-				skills.PUT("/spaces/:space_id", r.skillSearchHandler.UpdateSpace)
-				skills.DELETE("/spaces/:space_id", r.skillSearchHandler.DeleteSpace)
-				skills.GET("/space/by-folder", r.skillSearchHandler.GetSpaceByFolder)
-
-				// Skill search config
-				skills.GET("/config", r.skillSearchHandler.GetConfig)
-				skills.POST("/config", r.skillSearchHandler.UpdateConfig)
-
-				// Skill search and indexing
-				skills.POST("/search", r.skillSearchHandler.Search)
-				skills.POST("/index", r.skillSearchHandler.IndexSkills)
-				skills.DELETE("/index", r.skillSearchHandler.DeleteSkillIndex)
-				skills.POST("/reindex", r.skillSearchHandler.Reindex)
-			}
-
-			// provider pool route group
 			provider := v1.Group("/providers", ToggleModel())
 			{
 				provider.GET("", r.providerHandler.ListProviders)
@@ -421,7 +363,6 @@ func (r *Router) Setup(engine *gin.Engine) {
 				command.POST("/embeddings", r.providerHandler.EmbedText)
 				command.POST("/rerank", r.providerHandler.RerankDocument)
 				command.POST("/audio/transcriptions", r.providerHandler.TranscribeAudio)
-				command.POST("/audio/speech", r.providerHandler.AudioSpeech)
 				command.POST("/file/ocr", r.providerHandler.OCRFile)
 				command.POST("/file/parse", r.providerHandler.ParseFile)
 			}

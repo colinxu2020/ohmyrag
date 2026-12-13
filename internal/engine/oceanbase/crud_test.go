@@ -36,11 +36,16 @@ func TestInsertChunksFindsLaterVectorAndWaitsForSeekDBIndexRefresh(t *testing.T)
 	engine.flags.enableFullTextSearch = false
 	engine.indexRefreshEnabled = true
 
-	tableName := "memory_tenant_1"
+	tableName := "ragflow_tenant_1"
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")).
 		WithArgs("legacy_doc", tableName).
 		WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
-	for _, column := range memoryIndexColumns {
+	for _, column := range chunkExtraColumns {
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?")).
+			WithArgs("legacy_doc", tableName, column.name).
+			WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
+	}
+	for _, column := range chunkIndexColumns {
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?")).
 			WithArgs("legacy_doc", tableName, regularIndexName(tableName, column)).
 			WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
@@ -51,23 +56,28 @@ func TestInsertChunksFindsLaterVectorAndWaitsForSeekDBIndexRefresh(t *testing.T)
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?")).
 		WithArgs("legacy_doc", tableName, "q_2_vec_idx").
 		WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
+	columnRows := sqlmock.NewRows([]string{"COLUMN_NAME", "TABLE_COLLATION"})
+	for _, column := range chunkColumns {
+		columnRows.AddRow(column.name, "utf8mb4_general_ci")
+	}
+	mock.ExpectQuery(regexp.QuoteMeta(chunkTableSchemaSQL)).WithArgs("legacy_doc", tableName).WillReturnRows(columnRows)
 	mock.ExpectBegin()
-	mock.ExpectExec("REPLACE INTO `memory_tenant_1`").WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec("REPLACE INTO `memory_tenant_1`").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("REPLACE INTO `ragflow_tenant_1`").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("REPLACE INTO `ragflow_tenant_1`").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 	mock.ExpectExec(regexp.QuoteMeta("CALL DBMS_INDEX_MANAGER.REFRESH()")).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
 	_, err = engine.InsertChunks(t.Context(), []map[string]interface{}{
 		{
-			"id": "memory-1_1", "message_id": "1", "memory_id": "memory-1",
-			"content": "without a vector",
+			"id":           "kb-1_1",
+			"content_ltks": "without a vector",
 		},
 		{
-			"id": "memory-1_2", "message_id": "2", "memory_id": "memory-1",
-			"content": "hello", "content_embed": []float64{0.1, 0.2},
+			"id":           "kb-1_2",
+			"content_ltks": "hello", "q_2_vec": []float64{0.1, 0.2},
 		},
-	}, tableName, "memory-1", "")
+	}, tableName, "kb-1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,11 +95,16 @@ func TestInsertChunksReturnsNormalizationErrorWithoutPanic(t *testing.T) {
 
 	engine := newEngineWithDB("seekdb", "legacy_doc", db)
 	engine.flags.enableFullTextSearch = false
-	tableName := "memory_tenant_1"
+	tableName := "ragflow_tenant_1"
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")).
 		WithArgs("legacy_doc", tableName).
 		WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
-	for _, column := range memoryIndexColumns {
+	for _, column := range chunkExtraColumns {
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?")).
+			WithArgs("legacy_doc", tableName, column.name).
+			WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
+	}
+	for _, column := range chunkIndexColumns {
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?")).
 			WithArgs("legacy_doc", tableName, regularIndexName(tableName, column)).
 			WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
@@ -100,12 +115,17 @@ func TestInsertChunksReturnsNormalizationErrorWithoutPanic(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?")).
 		WithArgs("legacy_doc", tableName, "q_2_vec_idx").
 		WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
+	columnRows := sqlmock.NewRows([]string{"COLUMN_NAME", "TABLE_COLLATION"})
+	for _, column := range chunkColumns {
+		columnRows.AddRow(column.name, "utf8mb4_general_ci")
+	}
+	mock.ExpectQuery(regexp.QuoteMeta(chunkTableSchemaSQL)).WithArgs("legacy_doc", tableName).WillReturnRows(columnRows)
 	mock.ExpectBegin()
 	mock.ExpectRollback()
 
 	_, err = engine.InsertChunks(t.Context(), []map[string]interface{}{{
-		"id": "memory-1_1", "message_id": "1", "q_2_vec": "invalid",
-	}}, tableName, "memory-1", "")
+		"id": "kb-1_1", "q_2_vec": "invalid",
+	}}, tableName, "kb-1", "")
 	if err == nil {
 		t.Fatal("InsertChunks() error = nil, want vector normalization error")
 	}
@@ -122,13 +142,13 @@ func TestUpdateChunksRejectsUnsupportedRemoveType(t *testing.T) {
 	defer db.Close()
 
 	engine := newEngineWithDB("oceanbase", "legacy_doc", db)
-	tableName := "memory_tenant_1"
+	tableName := "ragflow_tenant_1"
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")).
 		WithArgs("legacy_doc", tableName).
 		WillReturnRows(sqlmock.NewRows([]string{"COUNT(*)"}).AddRow(1))
 
-	err = engine.UpdateChunks(t.Context(), map[string]interface{}{"id": "memory-1_1"},
-		map[string]interface{}{"remove": []string{"forget_at"}}, tableName, "memory-1")
+	err = engine.UpdateChunks(t.Context(), map[string]interface{}{"id": "kb-1_1"},
+		map[string]interface{}{"remove": []string{"authors"}}, tableName, "kb-1")
 	if err == nil {
 		t.Fatal("UpdateChunks() error = nil, want unsupported remove type error")
 	}

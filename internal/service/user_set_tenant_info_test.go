@@ -48,8 +48,6 @@ func TestModelSettingUpdatesAllowsNullOnlyForNullableColumns(t *testing.T) {
 	updates, err := modelSettingUpdates(map[string]interface{}{
 		"llm_id":             "chat@provider",
 		"tenant_llm_id":      nil,
-		"tts_id":             nil,
-		"tenant_tts_id":      nil,
 		"ocr_id":             nil,
 		"tenant_ocr_id":      nil,
 		"decision_id":        nil,
@@ -61,7 +59,7 @@ func TestModelSettingUpdatesAllowsNullOnlyForNullableColumns(t *testing.T) {
 	if len(updates) != 8 {
 		t.Fatalf("len(updates) = %d, want 8", len(updates))
 	}
-	for _, key := range []string{"tenant_llm_id", "tts_id", "tenant_tts_id", "ocr_id", "tenant_ocr_id", "decision_id", "tenant_decision_id"} {
+	for _, key := range []string{"tenant_llm_id", "ocr_id", "tenant_ocr_id", "decision_id", "tenant_decision_id"} {
 		if value, ok := updates[key]; !ok || value != nil {
 			t.Errorf("updates[%q] = %#v, present=%v; want present null", key, value, ok)
 		}

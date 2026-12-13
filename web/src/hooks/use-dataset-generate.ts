@@ -135,7 +135,6 @@ const TraceTypeMap: Record<GenerateType, TraceType> = {
   [GenerateType.KnowledgeGraph]: TraceType.Graph,
   [GenerateType.Raptor]: TraceType.Raptor,
   [GenerateType.Artifact]: TraceType.Artifact,
-  [GenerateType.ToSkills]: TraceType.Skill,
   [GenerateType.MindMap]: TraceType.MindMap,
   ...PrivateTraceTypeMap,
   [GenerateType.SessionEssence]: TraceType.SessionEssence,

@@ -19,7 +19,6 @@ package opengauss
 import (
 	"context"
 	"crypto/md5" // #nosec G501 -- MD5 provides a deterministic identifier checksum, not security.
-	"crypto/sha256"
 	"database/sql"
 	"fmt"
 	"regexp"
@@ -114,24 +113,6 @@ var chunkColumns = []columnDefinition{
 	{"mom_with_weight", "text", "''"},
 }
 
-var memoryColumns = []columnDefinition{
-	{"id", "varchar(256)", "''"},
-	{"message_id", "varchar(256)", "''"},
-	{"message_type_kwd", "varchar(64)", "''"},
-	{"source_id", "text", "''"},
-	{"memory_id", "varchar(256)", "''"},
-	{"user_id", "varchar(256)", "''"},
-	{"agent_id", "varchar(256)", "''"},
-	{"session_id", "varchar(256)", "''"},
-	{"zone_id", "integer", "0"},
-	{"valid_at", "varchar(64)", "''"},
-	{"invalid_at", "varchar(64)", "''"},
-	{"forget_at", "varchar(64)", "''"},
-	{"status_int", "integer", "1"},
-	{"content_ltks", "text", "''"},
-	{"tokenized_content_ltks", "text", "''"},
-}
-
 // Metadata tables store one row per document.
 var metadataColumns = []columnDefinition{
 	{"id", "varchar(128)", "''"},
@@ -142,77 +123,32 @@ var metadataColumns = []columnDefinition{
 	{"meta_fields", "text", "'{}'"},
 }
 
-var skillColumns = []columnDefinition{
-	{"skill_id", "varchar(256)", "''"},
-	{"space_id", "varchar(256)", "''"},
-	{"folder_id", "varchar(256)", "''"},
-	{"name", "text", "''"},
-	{"name_tks", "text", "''"},
-	{"tags", "text", "''"},
-	{"tags_tks", "text", "''"},
-	{"description", "text", "''"},
-	{"description_tks", "text", "''"},
-	{"content", "text", "''"},
-	{"content_tks", "text", "''"},
-	{"version", "varchar(64)", "''"},
-	{"status", "varchar(64)", "''"},
-	{"create_time", "bigint", "0"},
-	{"update_time", "bigint", "0"},
-}
-
 var chunkIndexColumns = []string{
 	"kb_id", "doc_id", "available_int", "knowledge_graph_kwd", "entity_type_kwd", "removed_kwd",
 }
-
-var memoryIndexColumns = []string{"message_id", "memory_id", "status_int"}
 
 var fullTextFields = []string{
 	"title_tks", "title_sm_tks", "important_kwd", "important_tks",
 	"question_tks", "content_ltks", "content_sm_ltks",
 }
 
-var skillFullTextFields = []string{"name_tks", "tags_tks", "description_tks", "content_tks"}
-
 // CreateChunkStore creates or upgrades the shared baseName table. The dataset
-// ID is a row-level discriminator for chunk and memory tables.
+// ID is a row-level discriminator for chunk tables.
 func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID string, vectorSize int, parserID, language string) error {
-	baseName = physicalTableName(baseName)
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
 
-	switch {
-	case strings.HasPrefix(baseName, "skill_") || datasetID == "skill":
-		if err := e.ensureTable(ctx, baseName, skillColumns, false); err != nil {
+	if err := e.ensureTable(ctx, baseName, chunkColumns, true); err != nil {
+		return err
+	}
+	for _, field := range chunkIndexColumns {
+		if err := e.ensureRegularIndex(ctx, baseName, field); err != nil {
 			return err
 		}
-		if err := e.ensureBM25Indexes(ctx, baseName, skillFullTextFields); err != nil {
-			return err
-		}
-	case strings.HasPrefix(baseName, "memory_"):
-		if err := e.ensureTable(ctx, baseName, memoryColumns, false); err != nil {
-			return err
-		}
-		if err := e.ensureBM25Index(ctx, baseName, "tokenized_content_ltks"); err != nil {
-			return err
-		}
-		for _, field := range memoryIndexColumns {
-			if err := e.ensureRegularIndex(ctx, baseName, field); err != nil {
-				return err
-			}
-		}
-	default:
-		if err := e.ensureTable(ctx, baseName, chunkColumns, true); err != nil {
-			return err
-		}
-		for _, field := range chunkIndexColumns {
-			if err := e.ensureRegularIndex(ctx, baseName, field); err != nil {
-				return err
-			}
-		}
-		if err := e.ensureBM25Indexes(ctx, baseName, chunkBM25Fields); err != nil {
-			return err
-		}
+	}
+	if err := e.ensureBM25Indexes(ctx, baseName, chunkBM25Fields); err != nil {
+		return err
 	}
 	return e.ensureVectorColumnAndIndex(ctx, baseName, vectorSize)
 }
@@ -247,12 +183,9 @@ func (e *Engine) ensureTable(ctx context.Context, tableName string, columns []co
 	})
 }
 
-// primaryKeyColumn picks the primary key column for a column set: id, or
-// skill_id for skill tables.
 func primaryKeyColumn(columns []columnDefinition) string {
 	for _, column := range columns {
-		switch column.name {
-		case "id", "skill_id":
+		if column.name == "id" {
 			return column.name
 		}
 	}
@@ -277,12 +210,6 @@ func (e *Engine) ensureColumn(ctx context.Context, tableName string, column colu
 // ensureDynamicColumns provisions document fields and indexes new vector dimensions.
 func (e *Engine) ensureDynamicColumns(ctx context.Context, tableName, kind string, fieldNames []string) error {
 	definitions := chunkColumns
-	switch kind {
-	case "memory":
-		definitions = memoryColumns
-	case "skill":
-		definitions = skillColumns
-	}
 	static := make(map[string]bool, len(definitions))
 	for _, column := range definitions {
 		static[column.name] = true
@@ -513,7 +440,6 @@ func isTextColumn(dataType string) bool {
 // (base columns plus the indexes CreateChunkStore would build). Dynamic
 // columns are not part of the check.
 func (e *Engine) ChunkStoreExists(ctx context.Context, baseName, datasetID string) (bool, error) {
-	baseName = physicalTableName(baseName)
 	if err := validateIdentifier(baseName); err != nil {
 		return false, err
 	}
@@ -521,31 +447,22 @@ func (e *Engine) ChunkStoreExists(ctx context.Context, baseName, datasetID strin
 	if err != nil || !exists {
 		return exists, err
 	}
-	kind := tableKind(baseName, datasetID)
-	indexColumns := chunkIndexColumns
-	switch kind {
-	case "memory":
-		indexColumns = memoryIndexColumns
-	case "skill":
-		indexColumns = nil
-	}
-	for _, column := range indexColumns {
+	for _, column := range chunkIndexColumns {
 		exists, err = e.indexExists(ctx, baseName, regularIndexName(baseName, column))
 		if err != nil || !exists {
 			return exists, err
 		}
 	}
-	return e.bm25IndexesExist(ctx, baseName, bm25Fields(kind))
+	return e.bm25IndexesExist(ctx, baseName, chunkBM25Fields)
 }
 
-// DropChunkStore keeps shared chunk and memory tables alive when only one
-// dataset is removed. Skill tables and explicitly unscoped calls are dropped.
+// DropChunkStore keeps shared chunk tables alive when only one
+// dataset is removed. An unscoped call drops the table.
 func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string) error {
-	baseName = physicalTableName(baseName)
 	if err := validateIdentifier(baseName); err != nil {
 		return err
 	}
-	if datasetID != "" && datasetID != "skill" {
+	if datasetID != "" {
 		exists, err := e.tableExists(ctx, baseName)
 		if err != nil {
 			return err
@@ -554,9 +471,6 @@ func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string)
 			return nil
 		}
 		field := "kb_id"
-		if strings.HasPrefix(baseName, "memory_") {
-			field = "memory_id"
-		}
 		result, err := e.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s = $1",
 			quoteIdent(baseName), quoteIdent(field)), datasetID)
 		if err != nil {
@@ -570,15 +484,6 @@ func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string)
 	}
 	_, err := e.db.ExecContext(ctx, "DROP TABLE IF EXISTS "+quoteIdent(baseName))
 	return err
-}
-
-// physicalTableName preserves the identity of skill spaces with long names.
-func physicalTableName(name string) string {
-	if len(name) > maxIdentifierBytes && strings.HasPrefix(name, "skill_") {
-		sum := sha256.Sum256([]byte(name))
-		return fmt.Sprintf("skill_%x", sum[:16])
-	}
-	return name
 }
 
 // quoteIdent double-quotes an SQL identifier, escaping embedded quotes.
@@ -606,17 +511,6 @@ func isDuplicateDDLError(err error) bool {
 }
 
 var chunkBM25Fields = append(slices.Clone(fullTextFields), "entity_kwd", "from_entity_kwd", "to_entity_kwd", "content_with_weight")
-
-func bm25Fields(kind string) []string {
-	switch kind {
-	case "memory":
-		return []string{"tokenized_content_ltks"}
-	case "skill":
-		return skillFullTextFields
-	default:
-		return chunkBM25Fields
-	}
-}
 
 func (e *Engine) bm25IndexesExist(ctx context.Context, table string, fields []string) (bool, error) {
 	args := []interface{}{table}

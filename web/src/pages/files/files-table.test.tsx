@@ -4,10 +4,6 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-jest.mock('@/hooks/logic-hooks/navigate-hooks', () => ({
-  useNavigatePage: () => ({ navigateToSkills: jest.fn() }),
-}));
-
 jest.mock('@/components/icon-font', () => ({
   FileIcon: () => null,
 }));

@@ -2,7 +2,6 @@ import { ListPageCard } from '@/components/list-page-card';
 import { Outlet } from 'react-router';
 import { NavGroupTitle } from './components/nav-group-title';
 
-// Shared card and primary-navigation title for Context and Application lists.
 export default function NavGroupLayout() {
   return (
     <ListPageCard>

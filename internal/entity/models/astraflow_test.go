@@ -490,11 +490,6 @@ func TestAstraflowAudioOCRReturnNoSuchMethod(t *testing.T) {
 	if _, err := m.TranscribeAudio(ctx, &model, &model, &APIConfig{ApiKey: &apiKey}, nil, nil); err == nil || !strings.Contains(err.Error(), "no such method") {
 		t.Errorf("TranscribeAudio: %v", err)
 	}
-	// AudioSpeech IS implemented; pass nil content to hit input validation,
-	// not api-key check (which would mean APIConfigCheck still blocks it).
-	if _, err := m.AudioSpeech(ctx, &model, nil, &APIConfig{ApiKey: &apiKey}, nil, nil); err == nil || strings.Contains(err.Error(), "api key is required") {
-		t.Errorf("AudioSpeech: expected non-api-key error, got %v", err)
-	}
 	// OCRFile is a stub → "no such method"
 	if _, err := m.OCRFile(ctx, &model, nil, &model, &APIConfig{ApiKey: &apiKey}, nil, nil); err == nil || !strings.Contains(err.Error(), "no such method") {
 		t.Errorf("OCRFile: %v", err)

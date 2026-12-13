@@ -2,7 +2,7 @@ import { CardContainer } from '@/components/card-container';
 import DuplicateDialog from '@/ee/components/duplicate-dialog';
 import { EmptyCardType } from '@/components/empty/constant';
 import { EmptyAppCard } from '@/components/empty/empty';
-import { NavGroupListFilterBar } from '@/layouts/components/nav-group-list-filter-bar';
+import ListFilterBar from '@/components/list-filter-bar';
 import { PrivilegeManagementDialog } from '@/ee/components/privilege-management/privilege-management-dialog';
 import { RenameDialog } from '@/components/rename-dialog';
 import { Button } from '@/components/ui/button';
@@ -108,7 +108,7 @@ export default function Datasets() {
         data-testid="datasets-list"
       >
         <header className="mb-5 min-w-0 px-5 pt-5">
-          <NavGroupListFilterBar
+          <ListFilterBar
             searchString={searchString}
             onSearchChange={handleInputChange}
             value={filterValue}
@@ -122,7 +122,7 @@ export default function Datasets() {
             >
               <Plus />
             </Button>
-          </NavGroupListFilterBar>
+          </ListFilterBar>
         </header>
 
         {loading && !kbs?.length ? (

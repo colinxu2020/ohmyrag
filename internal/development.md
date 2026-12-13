@@ -710,7 +710,6 @@ RAGFlow(api/default)> set default rerank model 'rerank@test@zhipu-ai';
 SUCCESS
 RAGFlow(api/default)> set default ocr model 'glm-ocr@test@zhipu-ai';
 SUCCESS
-RAGFlow(api/default)> set default tts model 'tts@test@zhipu-ai';
 SUCCESS
 RAGFlow(api/default)> set default asr model 'glm-asr-2512@test@zhipu-ai';
 SUCCESS
@@ -724,7 +723,6 @@ RAGFlow(api/default)> list default models;
 | true   | test           | glm-asr-2512  | zhipu-ai       | asr        |
 | true   | test           | glm-4.5v      | zhipu-ai       | vision     |
 | true   | test           | glm-ocr       | zhipu-ai       | ocr        |
-| true   | test           | glm-tts       | zhipu-ai       | tts        |
 +--------+----------------+---------------+----------------+------------+
 RAGFlow(api/default)> reset default embedding model;
 SUCCESS
@@ -738,7 +736,6 @@ RAGFlow(api/default)> list default models;
 | true   | test           | glm-asr-2512 | zhipu-ai       | asr        |
 | true   | test           | glm-4.5v     | zhipu-ai       | vision     |
 | true   | test           | glm-ocr      | zhipu-ai       | ocr        |
-| true   | test           | glm-tts      | zhipu-ai       | tts        |
 +--------+----------------+--------------+----------------+------------+
 ```
 
@@ -783,14 +780,7 @@ RAGFlow(api/default)> list datasets;
 +-------------+--------------+----------------+----------------------+----------------------------------+----------+------+----------+------------+----------------------------------+-----------+---------------+
 ```
 
-### 5.25. Text to Speech
-```
-RAGFlow(api/default)> tts with 'speech-2.8-hd@test@minimax' text 'He who desires but acts not, breeds pestilence.' play format 'wav' save './internal' param '{"voice_setting": {"voice_id": "English_radiant_girl", "speed": 1, "vol": 1, "pitch": 0}, "audio_setting": {"sample_rate": 32000, "bitrate": 128000, "format": "wav", "channel": 1}, "output_format": "hex"}'
-Saved to directory: /home/infiniflow/Documents/development/ragflow/internal/speech-2.8-hd_output.wav
-SUCCESS
-```
-
-### 5.25. Audio to Speech
+### 5.25. Speech to Text
 ```
 RAGFlow(api/default)> asr with 'FunAudioLLM/SenseVoiceSmall@test@siliconflow' audio './internal/test.wav' param ''
 +----------------------------------------------------------------------------------------------------------------------+

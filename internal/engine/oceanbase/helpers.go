@@ -33,9 +33,6 @@ func (e *Engine) GetFields(chunks []map[string]interface{}, fields []string) map
 	for _, chunk := range chunks {
 		id := stringValue(chunk["id"])
 		if id == "" {
-			id = stringValue(chunk["skill_id"])
-		}
-		if id == "" {
 			continue
 		}
 		selected := make(map[string]interface{}, len(fields))
@@ -92,9 +89,6 @@ func (e *Engine) GetHighlight(chunks []map[string]interface{}, keywords []string
 	marker := newHighlightMarker(keywords)
 	for _, chunk := range chunks {
 		id := stringValue(chunk["id"])
-		if id == "" {
-			id = stringValue(chunk["skill_id"])
-		}
 		text := stringValue(chunk[fieldName])
 		if id == "" || text == "" {
 			continue
@@ -114,8 +108,6 @@ func (e *Engine) GetChunkIDs(chunks []map[string]interface{}) []string {
 	result := make([]string, 0, len(chunks))
 	for _, chunk := range chunks {
 		if id := stringValue(chunk["id"]); id != "" {
-			result = append(result, id)
-		} else if id := stringValue(chunk["skill_id"]); id != "" {
 			result = append(result, id)
 		}
 	}

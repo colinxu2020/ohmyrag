@@ -46,15 +46,13 @@ const (
 	CompileKwdWikiEntity   = "wiki_entity"
 	CompileKwdWikiRelation = "wiki_relation"
 	CompileKwdWikiAlter    = "wiki_alter"
-	CompileKwdSkill        = "skill"
-	CompileKwdSkillAll     = "skill_all"
 	CompileKwdDatasetNav   = "dataset_nav"
 	defaultWikiGraphTopN   = 512
 	maxWikiGraphTopN       = 1024
 )
 
 // DatasetArtifactService reads knowledge-compilation artifacts (wiki pages,
-// graphs, structures, navigation, skills) from the document engine.
+// graphs, structures, navigation) from the document engine.
 type DatasetArtifactService struct {
 	// docEngine, when set, overrides the global engine returned by engine.Get()
 	// for compiled-search calls. Tests inject a fake here; production leaves it
@@ -210,21 +208,6 @@ func (s *DatasetArtifactService) HasWikiWithSourceAccess(ctx context.Context, te
 		Filter:    map[string]any{"type_kwd": []string{CompileKwdWikiPage}, "available_int": 1},
 	}
 	return s.hasReadableSourceGroup(ctx, req, canAccess)
-}
-
-// HasSkill reports whether the dataset has any compiled skill artifact.
-func (s *DatasetArtifactService) HasSkill(ctx context.Context, tenantID, datasetID string) (bool, error) {
-	_, total, err := s.searchCompiled(ctx, tenantID, datasetID,
-		map[string]interface{}{"compile_kwd": []string{CompileKwdSkillAll}}, nil, 0, 1, nil)
-	if err != nil {
-		return false, err
-	}
-	return total > 0, nil
-}
-
-// HasSkillWithSourceAccess checks whether any skill has a readable source group.
-func (s *DatasetArtifactService) HasSkillWithSourceAccess(ctx context.Context, tenantID, datasetID string, canAccess func([][]string) ([]bool, error)) (bool, error) {
-	return s.hasReadableSourceGroup(ctx, skillSourceGroupRequest(tenantID, datasetID, ""), canAccess)
 }
 
 // WikiPageItem is a single wiki page summary returned by ListWikiPages.
@@ -1898,136 +1881,6 @@ func (s *DatasetArtifactService) ListNavChildren(ctx context.Context, tenantID, 
 		return nil, 0, err
 	}
 	return nodes, total, nil
-}
-
-// SkillTreeItem is a single skill-tree page summary.
-type SkillTreeItem struct {
-	Kwd          string   `json:"kwd"`
-	Title        string   `json:"title"`
-	PageType     string   `json:"page_type"`
-	Outlinks     int      `json:"outlinks"`
-	Inlinks      int      `json:"inlinks"`
-	SourceDocIDs []string `json:"-"`
-}
-
-// GetSkillTree returns the skill tree of a dataset.
-func (s *DatasetArtifactService) GetSkillTree(ctx context.Context, tenantID, datasetID, kwd string) ([]SkillTreeItem, int64, error) {
-	filter := map[string]interface{}{"compile_kwd": []string{CompileKwdSkillAll}}
-	if kwd != "" {
-		filter["kwd"] = []string{kwd}
-	}
-	chunks, total, err := s.searchCompiled(ctx, tenantID, datasetID, filter,
-		[]string{"kwd", "title_kwd", "page_type_kwd", "compile_kwd", "entity_type_kwd", "type_kwd", "outlinks_int", "inlinks_int", "source_doc_ids"}, 0, 10000, nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	items := make([]SkillTreeItem, 0, len(chunks))
-	for _, c := range chunks {
-		outlinks, inlinks := intValue(c["outlinks_int"]), intValue(c["inlinks_int"])
-		items = append(items, SkillTreeItem{
-			Kwd:          common.FirstEngineString(c["kwd"]),
-			Title:        common.FirstEngineString(c["title_kwd"]),
-			PageType:     types.WikiPageCategory(c),
-			Outlinks:     outlinks,
-			Inlinks:      inlinks,
-			SourceDocIDs: toStringSlice(c["source_doc_ids"]),
-		})
-	}
-	return items, total, nil
-}
-
-// SkillPageDetail is the full skill page payload.
-type SkillPageDetail struct {
-	Kwd          string   `json:"kwd"`
-	Title        string   `json:"title"`
-	ContentMd    string   `json:"content_md"`
-	Outlinks     []string `json:"outlinks"`
-	Inlinks      []string `json:"inlinks"`
-	SourceDocIDs []string `json:"source_doc_ids"`
-}
-
-// GetSkillPage returns a single skill page by keyword.
-func (s *DatasetArtifactService) GetSkillPage(ctx context.Context, tenantID, datasetID, kwd string) (*SkillPageDetail, error) {
-	chunks, _, err := s.searchCompiled(ctx, tenantID, datasetID,
-		map[string]interface{}{"compile_kwd": []string{CompileKwdSkillAll}, "kwd": []string{kwd}},
-		[]string{"kwd", "title_kwd", "content_with_weight", "outlinks_kwd", "inlinks_kwd", "source_doc_ids"}, 0, 1, nil)
-	if err != nil {
-		return nil, err
-	}
-	if len(chunks) == 0 {
-		return nil, nil
-	}
-	c := chunks[0]
-	return &SkillPageDetail{
-		Kwd:          common.FirstEngineString(c["kwd"]),
-		Title:        common.FirstEngineString(c["title_kwd"]),
-		ContentMd:    common.FirstEngineString(c["content_with_weight"]),
-		Outlinks:     toStringSlice(c["outlinks_kwd"]),
-		Inlinks:      toStringSlice(c["inlinks_kwd"]),
-		SourceDocIDs: toStringSlice(c["source_doc_ids"]),
-	}, nil
-}
-
-// SkillSourceDocGroups returns the complete source lists used to check access
-// to skills. An empty kwd selects all skill rows in the dataset.
-func (s *DatasetArtifactService) SkillSourceDocGroups(ctx context.Context, tenantID, datasetID, kwd string) ([][]string, error) {
-	groups := make([][]string, 0)
-	err := engine.VisitChunkGroups(ctx, s.compiledSearchEngine(), skillSourceGroupRequest(tenantID, datasetID, kwd), 0, func(group types.ChunkGroup) error {
-		groups = append(groups, toStringSlice(group.Fields["source_doc_ids"]))
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return groups, nil
-}
-
-func skillSourceGroupRequest(tenantID, datasetID, kwd string) types.ChunkGroupRequest {
-	// Deliberately no available_int scope: the skill reads these groups guard
-	// (GetSkillTree, GetSkillPage, HasSkill) all go through searchCompiled, which
-	// applies no availability filter. These groups must therefore cover the same
-	// rows; narrowing them to available_int=1 would let a skill row that is still
-	// displayed escape the permission check.
-	filter := map[string]interface{}{"compile_kwd": []string{CompileKwdSkillAll}}
-	if kwd != "" {
-		filter["kwd"] = []string{kwd}
-	}
-	return types.ChunkGroupRequest{
-		IndexName: wikiIndexName(tenantID),
-		DatasetID: datasetID,
-		Fields:    []string{"source_doc_ids"},
-		Filter:    filter,
-	}
-}
-
-// DeleteSkills deletes skills of a dataset, optionally scoped by keyword.
-func (s *DatasetArtifactService) DeleteSkills(ctx context.Context, tenantID, datasetID, kwd string) (int, error) {
-	docEngine := engine.Get()
-	if docEngine == nil {
-		return 0, fmt.Errorf("document engine is not initialized")
-	}
-	filter := map[string]interface{}{"compile_kwd": []string{CompileKwdSkillAll}}
-	if kwd != "" {
-		filter["kwd"] = []string{kwd}
-	}
-	chunks, _, err := s.searchCompiled(ctx, tenantID, datasetID, filter, []string{"id"}, 0, 10000, nil)
-	if err != nil {
-		return 0, err
-	}
-	if len(chunks) == 0 {
-		return 0, nil
-	}
-	ids := make([]string, 0, len(chunks))
-	for _, c := range chunks {
-		if id, ok := c["id"].(string); ok {
-			ids = append(ids, id)
-		}
-	}
-	cond := map[string]interface{}{"id": ids, "kb_id": datasetID}
-	if _, err := docEngine.DeleteChunks(ctx, cond, wikiIndexName(tenantID), datasetID); err != nil {
-		return 0, err
-	}
-	return len(ids), nil
 }
 
 // wikiEntityPayload decodes the canvas payload a wiki_entity row stores in

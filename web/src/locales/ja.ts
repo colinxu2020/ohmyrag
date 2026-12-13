@@ -157,10 +157,8 @@ export default {
       fileManager: 'ファイル管理',
       flow: 'エージェント',
       search: '検索',
-      skills: 'スキル',
       welcome: 'ようこそ',
       dataset: 'データセット',
-      memories: 'メモリー',
       discord: 'Discord',
       github: 'GitHub',
       help: 'ヘルプ',
@@ -449,11 +447,8 @@ export default {
         'ドキュメントチャンクの再帰的なクラスタリングと要約を行い、階層的なツリー構造を構築します。これにより、長文ドキュメントに対してより文脈を考慮した検索が可能になります。',
       generateArtifact:
         'ナレッジコンパイルテンプレートが設定されたすべてのドキュメントから、アーティファクトページ（エンティティ/コンセプト/トピックのwiki）を作成します。実行のたびに、新規追加されたチャンクのみが処理されます。',
-      generateToSkills:
-        'このデータセットから階層的なスキルツリーを構築し、生成されたスキルページを検索・再利用のために保存します。',
       raptor: 'RAPTOR',
       artifact: 'アーティファクト',
-      toSkills: 'スキルへ',
       processingType: '処理タイプ',
       dataPipeline: '取り込みパイプラインを切り替え、または設定します。',
       dataPipelineTitle: '取り込みパイプライン',
@@ -1123,10 +1118,6 @@ export default {
       uploadFailed: 'アップロード失敗',
       regenerate: '再生成',
       read: 'コンテンツを読む',
-      tts: 'テキスト読み上げ',
-
-      ttsTip:
-        '音声変換を使用して音声を再生するには、まず設定でTTS（音声変換モデル）を選択してください。',
 
       relatedQuestion: '関連質問',
       answerTitle: '回答',
@@ -1327,7 +1318,6 @@ export default {
         kind_embedding: '埋め込み',
         kind_rerank: 'リランク',
         kind_asr: '音声認識',
-        kind_tts: '音声合成',
         typeHint:
           'タイプは GPUStack 由来です。GPUStack はモデルが画像を受け付けるかどうかを判別できないため、画像対応モデルでは「チャット + 画像」を選択してください。',
       },
@@ -1449,10 +1439,6 @@ export default {
 
       rerankModel: '再ランクモデル',
       rerankModelTip: `チャンクをrerankingするためのデフォルトのrerankモデル。ドロップダウンからモデルが見つからない場合は、「モデルプロバイダー」ページを確認して、ご使用のモデルプロバイダーがこのモデルをサポートしているかをご確認ください。`,
-      ttsModel: 'TTSモデル',
-
-      ttsModelTip:
-        'デフォルトのtext-to-speechモデル。ドロップダウンからモデルが見つからない場合は、「モデルプロバイダー」ページを確認して、ご使用のモデルプロバイダーがこのモデルをサポートしているかをご確認ください。',
 
       workspace: 'ワークスペース',
       upgrade: 'アップグレード',
@@ -1527,13 +1513,7 @@ export default {
       yiyanAKMessage: 'APIキーを入力してください',
       addyiyanSK: 'yiyanシークレットキー',
       yiyanSKMessage: 'シークレットキーを入力してください',
-      FishAudioModelNameMessage: '音声合成モデルに名前を付けてください',
-      addFishAudioAK: 'Fish Audio APIキー',
-      FishAudioAKMessage: 'APIキーを入力してください',
       addFishAudioAKMessage: 'APIキーを入力してください',
-      addFishAudioRefID: 'FishAudio参照ID',
-      FishAudioRefIDMessage:
-        'リファレンスIDを入力してください（空欄の場合はデフォルトモデルを使用します）。',
 
       addFishAudioRefIDMessage:
         '参照IDを入力してください（デフォルトモデルを使用する場合は空白のままにしてください）。',
@@ -2359,7 +2339,6 @@ export default {
         embedding: '埋め込み',
         rerank: '再ランク',
         sequence2text: 'ASR',
-        tts: 'TTS',
         image2text: 'VLM',
         ocr: 'OCR',
         speech2text: 'ASR',
@@ -3683,8 +3662,6 @@ export default {
         '自動タグが有効です。先にタグファイルを選択してください',
       retrievalDatasetMissing:
         'データセットが選択されていません。先に選択してください',
-      retrievalMemoryMissing:
-        'メモリが選択されていません。先に選択してください',
       checklist: 'チェックリスト',
       checklistEmpty: '問題は見つかりませんでした',
       checklistTitle: '以下の問題が実行または公開に影響する可能性があります',
@@ -3693,14 +3670,9 @@ export default {
         'イテレーションの出力名と参照を入力してください',
       issueNotConnected: 'このステップはどこにも接続されていません',
       issueVariableInvalid: '無効な変数：{{variable}}',
-      memoryUnavailable:
-        '選択されたメモリは利用できません（削除されています）。再選択してください',
       retrievalTemplateDatasetHint:
         'このテンプレートには、データセットが紐付けられていない検索ステップが {{num}} 件含まれています。下で1つ選ぶとすべてに適用されます。作成後、エージェント上で各検索を個別に調整することもできます。',
-      retrievalTemplateMemoryHint:
-        'このテンプレートには、メモリが紐付けられていない検索ステップが {{num}} 件含まれています。下でメモリを選ぶとすべてに適用されます。作成後、エージェント上で各検索を個別に調整することもできます。',
       retrievalDatasetRequired: '先にナレッジベースを選択してください',
-      retrievalMemoryRequired: '先にメモリを選択してください',
       tokenizerDescription:
         '選択した検索方法に応じて、テキストを必要なデータ構造(埋め込み検索の場合はベクトル埋め込みなど)に変換します。',
       generalChunkerDescription:
@@ -3926,7 +3898,6 @@ export default {
         agentStatus: 'エージェントステータス:',
       },
 
-      saveToMemory: 'メモリーに保存',
       retrievalFrom: '検索元',
       state: '状態',
       number: '数値',
@@ -3987,7 +3958,6 @@ export default {
         search: '検索',
         file: 'ファイル',
         team: 'チーム',
-        memory: 'メモリー',
       },
 
       permissionType: {
@@ -3999,37 +3969,9 @@ export default {
 
       serviceStatus: 'サービス',
       userManagement: 'ユーザー',
-      sandboxSettings: 'サンドボックス',
       registrationWhitelist: 'ホワイトリスト',
       roles: 'ロール',
       monitoring: 'モニタリング',
-
-      sandboxSettingsPage: {
-        description:
-          'コード実行サンドボックスのプロバイダーを設定します。このサンドボックスは、エージェントのCodeコンポーネントで使用されます。',
-        providerSelection: 'プロバイダー選択',
-        providerSelectionDescription:
-          'コード実行用のサンドボックスプロバイダーを選択してください',
-        namedProviderConfiguration: '{{name}} の設定',
-        namedProviderConfigurationDescription:
-          '{{name}} の接続設定を構成します。',
-        saveConfiguration: '設定を保存',
-        saving: '保存中...',
-
-        testConnectionResultModal: {
-          title: '接続テスト結果',
-          testing: 'サンドボックスプロバイダーへの接続をテスト中です...',
-          success: 'サンドボックスプロバイダーへの接続に成功しました',
-          failed: 'サンドボックスプロバイダーへの接続に失敗しました',
-          exitCode: '終了コード',
-          executionTime: '実行時間',
-          stdout: '標準出力',
-          stderr: 'エラー出力 / スタックトレース',
-        },
-
-        testConnection: '接続をテスト',
-        testing: 'テスト中...',
-      },
 
       selectFile: 'ファイルを選択',
       noFileSelected: 'ファイルが選択されていません',
@@ -4117,257 +4059,6 @@ export default {
       fail: '失敗',
     },
 
-    skills: {
-      title: 'スキル',
-      selectSpace: 'スキルスペースを選択して開始してください',
-      spacePlaceholder: 'スペース名を入力してください',
-      createSpace: 'スキルスペースを作成',
-      createSpaceTitle: '新しいスキルスペースを作成',
-      createSpaceDescription:
-        'スキルを整理・管理するための新しいスペースを作成します。',
-      spaceName: 'スペース名',
-      spaceNamePlaceholder: '例: my-space',
-      spaceNameRequired: 'スペース名を入力してください',
-      noSpaces:
-        'スキルスペースがまだありません。最初のスペースを作成しましょう。',
-      enterSpace: '開く',
-      spaceCreated: 'スキルスペースを作成しました',
-      spaceUpdated: 'スキルスペースの名前を変更しました',
-      spaceDeleted: 'スキルスペースを削除しました',
-      fetchError: 'スキルの取得に失敗しました',
-      deleteSpaceTitle: 'スキルスペースを削除',
-      deleteSpaceDescription:
-        'このスキルスペースを削除してもよろしいですか？この操作は取り消せず、このスペース内のすべてのスキルが完全に削除されます。',
-      deleteSpaceName: 'スペース名',
-      deleteSelectedTitle: '選択したスペースを削除',
-      deleteSelectedDescription:
-        '選択した {{count}} 件のスペースを削除してもよろしいですか？この操作は取り消せません。',
-      renameSpaceTitle: 'スキルスペースの名前を変更',
-      renameSpaceDescription:
-        'このスキルスペースの新しい名前を入力してください。',
-      uploadSuccess: 'スキルをアップロードしました',
-      uploadError: 'スキルのアップロードに失敗しました',
-      deleteSuccess: 'スキルを削除しました',
-      deleteError: 'スキルの削除に失敗しました',
-      skillExists:
-        'この名前のスキルは既に存在します。先に削除するか、別の名前を使用してください。',
-      uploadSkill: 'スキルをアップロード',
-      searchPlaceholder: 'スキルを検索...',
-      noSkills:
-        'スキルがまだありません。最初のスキルをアップロードしてください。',
-      noSearchResults: '検索条件に一致するスキルがありません',
-      filesCount: '{{count}} 件のファイル',
-      foldersCount: '{{count}} 件のフォルダ',
-      pageInfo: '{{total}} ページ中 {{current}} ページ目',
-      totalSkills: '合計 {{total}} 件のスキル',
-      space: 'スペース',
-      sortAsc: '昇順に並び替え',
-      sortDesc: '降順に並び替え',
-      backToSkills: 'スキル一覧に戻る',
-      selectFileToView: '表示するファイルを選択してください',
-      skillName: 'スキル名',
-      skillNamePlaceholder: '例: my-awesome-skill',
-      skillNameHelp: '使用できるのは英数字、ハイフン、アンダースコアのみです',
-      name: '名前',
-      description: '説明',
-      source: 'ソース',
-      version: 'バージョン',
-      skillVersion: 'バージョン',
-      skillVersionPlaceholder: '例: 1.0.0',
-      versionFormatHelp:
-        'バージョンはsemver形式で指定してください（例: 1.0.0）',
-      versionRequired: 'バージョンは必須です',
-      versionExists: 'このバージョンは既に存在します',
-      selectFilesOrFolder: 'ファイルまたはフォルダを選択',
-      uploadDescription:
-        'スキルファイルをアップロードします。ファイルをドラッグ＆ドロップするか、フォルダを選択してください。',
-      selectFolder: 'フォルダを選択',
-      dragFilesHint: 'または、以下にファイルをドラッグしてください',
-      dragFilesTitle: 'スキルフォルダをここにドラッグ',
-      dragFilesDescription:
-        'スキルフォルダをここにドラッグ＆ドロップするか、下の「フォルダを選択」ボタンを使用してください。',
-      filesSelected: '{{count}} 件のファイルを選択しました',
-      uploading: 'アップロード中...',
-      files: 'ファイル',
-      noFiles: 'ファイルがありません',
-      versionHistory: 'バージョン履歴',
-      selectVersion: 'プレビューするバージョンを選択',
-      latest: '最新',
-
-      metadata: {
-        basic: '基本情報',
-        emoji: '絵文字',
-        skillKey: 'スキルキー',
-        always: '常に有効',
-        primaryEnv: '主要な環境変数',
-        requires: '要件',
-        requiredBins: '必須バイナリ',
-        requiredEnv: '必須環境変数',
-        anyBins: 'いずれか1つが必須',
-        install: '依存関係',
-        links: 'リンク',
-        homepage: 'ホームページ',
-        repository: 'リポジトリ',
-        documentation: 'ドキュメント',
-      },
-
-      validation: {
-        missing_skill_md:
-          '無効なスキルです: SKILL.mdが見つかりません。スキルディレクトリに有効なSKILL.mdファイルが含まれていることを確認してください。',
-        invalid_frontmatter:
-          '無効なスキルです: SKILL.mdには有効なフロントマター（---で開始・終了する）が必要です。',
-        missing_name:
-          '無効なスキルです: SKILL.mdのフロントマターには「name」フィールドが必要です。',
-        invalid_name_format:
-          '無効なスキルです: 「name」は小文字かつURLセーフ（英数字とハイフンのみ）である必要があります。',
-        invalid_version:
-          '無効なスキルです: 「version」は有効なsemver形式である必要があります（例: 1.0.0）。',
-        invalid_metadata:
-          '無効なスキルです: メタデータに無効なフィールドが含まれています。',
-        invalid_file_type:
-          '無効なスキルです: テキスト形式のファイルのみ使用できます。',
-        invalid_path:
-          '無効なスキルです: ファイルパスに無効な文字が含まれています。',
-        file_too_large:
-          '無効なスキルです: 個々のファイルサイズが5MBの上限を超えています。',
-        total_size_exceeded:
-          '無効なスキルです: 合計バンドルサイズが50MBの上限を超えています。',
-        no_files:
-          'ファイルが選択されていません。スキルフォルダを選択してください。',
-        noValidFiles:
-          '有効なファイルが見つかりません。選択内容を確認してください。',
-        junkFilesFound:
-          '一時ファイル（.DS_Storeなど）が検出されました。アップロード前に削除してください。',
-        read_failed:
-          '無効なスキルです: SKILL.mdファイルの読み込みに失敗しました。',
-        invalid: '無効なスキル形式です。',
-        valid: '有効なスキル形式です。アップロードできます。',
-        versionExists:
-          'このバージョンは既に存在します。別のバージョン番号を使用してください。',
-        error: '検証に失敗しました',
-      },
-
-      parsedMetadata: 'SKILL.mdから読み取ったメタデータ:',
-      addSkill: 'スキルを追加',
-      upload: 'アップロード',
-      importFromGit: 'Gitからインポート',
-      gitPlatform: 'プラットフォーム',
-      repoUrl: 'リポジトリURL',
-      repoUrlHelp: 'パスを含むリポジトリURLにも対応しています',
-      accessToken: 'アクセストークン',
-      githubTokenHelp:
-        'プライベートリポジトリの利用や、レート制限の緩和（5000リクエスト/時間）に使用します',
-      giteeTokenHelp:
-        'プライベートリポジトリの利用や、レート制限の緩和（2000リクエスト/時間）に使用します',
-      rateLimitInfo: 'レート制限について',
-      githubRateLimit:
-        'パブリックリポジトリ: IPごとに60リクエスト/時間。トークンを使用すると5000リクエスト/時間になります。',
-      giteeRateLimit:
-        'パブリックリポジトリ: IPごとに1000リクエスト/時間。トークンを使用すると2000リクエスト/時間になります。',
-      import: 'インポート',
-      importing: 'インポート中...',
-      configureSearch: '検索設定',
-    },
-
-    memory: {
-      taskLogDialog: {
-        title: 'メモリー',
-        startTime: '開始時刻',
-        status: 'ステータス',
-        details: '詳細',
-        success: '成功',
-        running: '実行中',
-        failed: '失敗',
-      },
-
-      messages: {
-        forget: '忘却',
-        forgetMessageTip: '忘却してもよろしいですか？',
-        messageDescription:
-          'メモリー抽出は、詳細設定のプロンプトと温度の設定に基づいて行われます。',
-        copied: 'コピーしました！',
-        contentEmbed: 'コンテンツ埋め込み',
-        content: 'コンテンツ',
-        delMessageWarn:
-          '忘却すると、このメッセージはエージェントから取得されなくなります。',
-        forgetMessage: 'メッセージを忘却',
-        sessionId: 'セッションID',
-        agent: 'エージェント',
-        type: '種類',
-        validDate: '有効期限',
-        forgetAt: '忘却日時',
-        source: 'ソース',
-        enable: '有効',
-        action: '操作',
-      },
-
-      config: {
-        titleDescription:
-          'メモリの設定はここで更新できます。LLMとプロンプトの設定もこちらで行います。',
-        descriptionPlaceholder: 'メモリーの説明を入力してください',
-        memorySizeTooltip:
-          '各メッセージのコンテンツ＋埋め込みベクトルを対象とします（≈ コンテンツ + 次元数 × 8バイト）。\n例: 1024次元の埋め込みを持つ1KBのメッセージは約9KBを使用します。デフォルトの5MB上限では、約500件のメッセージを保持できます。',
-        avatar: 'アバター',
-        description: '説明',
-        memorySize: 'メモリーサイズ',
-        advancedSettings: '詳細設定',
-        permission: '権限',
-        onlyMe: '自分のみ',
-        team: 'チーム',
-        storageType: 'ストレージタイプ',
-        storageTypePlaceholder: 'ストレージタイプを選択してください',
-        forgetPolicy: '忘却ポリシー',
-        temperature: '温度',
-        systemPrompt: 'システムプロンプト',
-        systemPromptPlaceholder: 'システムプロンプトを入力してください',
-        userPrompt: 'ユーザープロンプト',
-        userPromptPlaceholder: 'ユーザープロンプトを入力してください',
-      },
-
-      sideBar: {
-        messages: 'メッセージ',
-      },
-    },
-
-    skillSearch: {
-      configTitle: 'スキル検索の設定',
-      configDesc: 'スキルのインデックス作成と検索方法を設定します',
-      embeddingModel: '埋め込みモデル',
-      embeddingModelPlaceholder: '埋め込みモデルを選択してください',
-      vectorSimilarityWeight: 'ベクトル類似度の重み',
-      similarityThreshold: '類似度しきい値',
-      topK: '上位K件の結果',
-      indexFields: 'インデックス対象フィールド',
-      indexFieldsDesc: '検索インデックスに含めるフィールドを選択してください',
-      fieldName: '名前',
-      fieldNameDesc: 'スキル名',
-      fieldTags: 'タグ',
-      fieldTagsDesc: 'スキルのタグ',
-      fieldDescription: '説明',
-      fieldDescriptionDesc: 'スキルの説明',
-      fieldContent: 'コンテンツ',
-      fieldContentDesc: 'スキルのコンテンツ（README等）',
-      weight: '重み',
-      pureKeyword: 'キーワードのみ',
-      pureVector: 'ベクトルのみ',
-      hybrid: 'ハイブリッド',
-      keyword: 'キーワード',
-      vector: 'ベクトル',
-      keywordOnly: 'キーワードのみ',
-      balanced: 'バランス',
-      vectorOnly: 'ベクトルのみ',
-      reindex: 'すべて再インデックス',
-      reindexing: '再インデックス中...',
-      reindexSuccess: '再インデックスしました',
-      reindexError: 'スキルの再インデックスに失敗しました',
-      pleaseSelectEmbeddingModel: '埋め込みモデルを選択してください',
-      saveSuccess: '保存しました',
-      saveError: '保存に失敗しました',
-      semanticSearchPlaceholder: '意味でスキルを検索...',
-      switchToSemantic: 'セマンティック検索に切り替え',
-      switchToLocal: 'ローカル検索に切り替え',
-    },
-
     search: {
       searchApps: '検索アプリ',
       createSearch: '検索を作成',
@@ -4430,32 +4121,6 @@ export default {
       unlinkSourceModalConfirmText: '連携解除',
     },
 
-    memories: {
-      llmTooltip:
-        '会話内容を分析し、重要な情報を抽出して構造化されたメモリーサマリーを生成します。',
-      embeddingModelTooltip:
-        'テキストを数値ベクトルに変換し、意味的な類似検索とメモリー検索に使用します。',
-      embeddingModelError:
-        'メモリータイプは必須であり、「生データ」タイプは削除できません。',
-      memoryTypeTooltip:
-        '生データ: ユーザーとエージェント間の生の対話内容（デフォルトで必須）。\n意味記憶: ユーザーや世界に関する一般的な知識・事実。\nエピソード記憶: 特定の出来事や体験のタイムスタンプ付き記録。\n手続き記憶: 習得したスキル、習慣、自動化された手順。',
-      raw: '生データ',
-      semantic: '意味記憶',
-      episodic: 'エピソード記憶',
-      procedural: '手続き記憶',
-      editName: '名前を編集',
-      memory: 'メモリー',
-      createMemory: 'メモリーを作成',
-      name: '名前',
-      memoryNamePlaceholder: 'メモリー名',
-      memoryType: 'メモリータイプ',
-      embeddingModel: '埋め込みモデル',
-      selectModel: 'モデルを選択',
-      llm: 'LLM',
-      delMemoryWarn:
-        '削除すると、このメモリー内のすべてのメッセージが削除され、エージェントから取得できなくなります。',
-    },
-
     mcp: {
       export: 'エクスポート',
       import: 'インポート',
@@ -4499,10 +4164,6 @@ export default {
       notFoundChat: 'チャットアプリが見つかりません',
       searchTitle: 'まだ検索アプリが作成されていません',
       notFoundSearch: '検索アプリが見つかりません',
-      memoryTitle: 'まだメモリーが作成されていません',
-      notFoundMemory: 'メモリーが見つかりません',
-      skillsTitle: 'まだスキルスペースが作成されていません',
-      notFoundSkills: 'スキルスペースが見つかりません',
       addNow: '今すぐ追加',
     },
 
@@ -4528,7 +4189,6 @@ export default {
       delFilesContent: '{{count}} 件のファイルを選択中',
       delChat: 'チャットを削除',
       delMember: 'メンバーを削除',
-      delMemory: 'メモリーを削除',
     },
 
     knowledgeCompilation: {
@@ -4596,12 +4256,10 @@ export default {
       compilationTitleSuffix: 'のデータセット',
       artifacts: '成果物',
       llmWiki: 'LLM Wiki',
-      skills: 'スキル',
       navTree: 'ツリー／PageIndex',
       graph: 'グラフ',
       structureMindmap: 'マインドマップ',
       noWikiPages: 'wikiページはまだありません',
-      noSkills: 'スキルはまだありません',
       noStructureGraph: 'グラフはまだありません',
       noStructureMindmap: 'マインドマップはまだありません',
       contents: 'ナビゲーション',
@@ -4655,13 +4313,6 @@ export default {
       createDirectoryFolder: 'ディレクトリを作成',
       directoryRule: 'ルール',
       deleteStructureConfirm: '{{name}} を削除してもよろしいですか？',
-      skillFolders: 'スキル',
-      skillEmpty: '利用可能なスキルがありません',
-      skillDeleteAllTitle: 'すべてのスキルを削除',
-      skillDeleteAllDescription:
-        'すべてのスキルを削除してもよろしいですか？この操作は取り消せません。',
-      skillDeleteTitle: 'スキルを削除',
-      skillDeleteDescription: 'このスキルを削除してもよろしいですか？',
       navTitle: 'ナビゲーションツリー',
       navLogTitle: 'ナビゲーションツリーのログ',
       navEmpty: 'ナビゲーションノードがありません',

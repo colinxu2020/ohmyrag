@@ -65,7 +65,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	connectorService := service.NewConnectorService()
 	searchService := service.NewSearchService()
 	fileService := file.NewFileService(documentService)
-	memoryService := services.MemoryService
 	modelProviderService := service.NewModelProviderService()
 	modelFactory := services.ModelFactory
 	modelCallService := services.ModelCallService
@@ -85,10 +84,8 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	connectorHandler := handler.NewConnectorHandler(connectorService, userService)
 	searchHandler := handler.NewSearchHandler(searchService, userService)
 	fileHandler := handler.NewFileHandler(fileService, userService)
-	memoryHandler := handler.NewMemoryHandler(memoryService)
 
 	mcpServerHandler := handler.NewMCPServerHandler(datasetsService)
-	skillSearchHandler := handler.NewSkillSearchHandler(docEngine, documentService)
 	providerHandler := handler.NewProviderHandler(userService, modelProviderService, modelCallService)
 	pluginHandler := handler.NewPluginHandler(service.NewPluginService())
 	modelHandler := handler.NewModelHandler(service.NewModelProviderService())
@@ -123,9 +120,7 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 		connectorHandler,
 		searchHandler,
 		fileHandler,
-		memoryHandler,
 		mcpServerHandler,
-		skillSearchHandler,
 		providerHandler,
 		difyRetrievalHandler,
 		pluginHandler,

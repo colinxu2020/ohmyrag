@@ -91,36 +91,8 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 				effectiveReq.SelectFields = append(effectiveReq.SelectFields, field)
 			}
 		}
-		if kind == "memory" && slices.Contains(effectiveReq.SelectFields, "content_embed") {
-			expectedVectorColumn := ""
-			if plan.dense != nil {
-				expectedVectorColumn = plan.dense.VectorColumnName
-			}
-			vectorColumn, vectorErr := e.findVectorColumn(ctx, tableName, expectedVectorColumn)
-			if vectorErr != nil {
-				return nil, vectorErr
-			}
-			fields := make([]string, 0, len(effectiveReq.SelectFields))
-			for _, field := range effectiveReq.SelectFields {
-				if field == "content_embed" {
-					if vectorColumn != "" {
-						fields = append(fields, vectorColumn)
-					}
-					continue
-				}
-				fields = append(fields, field)
-			}
-			effectiveReq.SelectFields = fields
-		}
 		condition := copyMap(req.Filter)
-		if kind == "memory" {
-			if len(req.KbIDs) > 0 {
-				condition["memory_id"] = req.KbIDs
-			}
-			if _, present := condition["must_not"]; !present {
-				condition["must_not"] = map[string]interface{}{"exists": "forget_at"}
-			}
-		} else if kind == "chunk" && len(req.KbIDs) > 0 {
+		if kind == "chunk" && len(req.KbIDs) > 0 {
 			condition["kb_id"] = req.KbIDs
 		}
 
@@ -366,29 +338,16 @@ func (e *Engine) fullTextExpressions(kind string, text *types.MatchTextExpr) (st
 
 func (e *Engine) fullTextFields(kind string, text *types.MatchTextExpr) ([]string, []float64) {
 	var specifications []string
-	switch kind {
-	case "memory":
-		specifications = []string{"content_ltks", "tokenized_content_ltks"}
-	case "skill":
-		specifications = text.Fields
-		if len(specifications) == 0 {
-			specifications = []string{"name_tks^10", "tags_tks^5", "description_tks^3", "content_tks"}
-		}
-	default:
-		if e.flags.searchOriginalContent {
-			specifications = []string{"docnm_kwd^10", "content_with_weight", "important_tks^20", "question_tks^20"}
-		} else {
-			specifications = []string{"title_tks^2", "title_sm_tks^2", "important_tks^20", "question_tks^20", "content_ltks^2", "content_sm_ltks"}
-		}
+	if e.flags.searchOriginalContent {
+		specifications = []string{"docnm_kwd^10", "content_with_weight", "important_tks^20", "question_tks^20"}
+	} else {
+		specifications = []string{"title_tks^2", "title_sm_tks^2", "important_tks^20", "question_tks^20", "content_ltks^2", "content_sm_ltks"}
 	}
 	fields := make([]string, 0, len(specifications))
 	weights := make([]float64, 0, len(specifications))
 	for _, specification := range specifications {
 		parts := strings.SplitN(specification, "^", 2)
 		field := parts[0]
-		if kind == "skill" && !strings.HasSuffix(field, "_tks") {
-			field += "_tks"
-		}
 		weight := 1.0
 		if len(parts) == 2 {
 			if parsed, err := strconv.ParseFloat(parts[1], 64); err == nil {
@@ -415,7 +374,7 @@ func (e *Engine) fullTextFields(kind string, text *types.MatchTextExpr) ([]strin
 }
 
 func (e *Engine) fullTextHint(tableName, kind string) string {
-	if !e.flags.useFullTextHint || kind == "skill" {
+	if !e.flags.useFullTextHint {
 		return ""
 	}
 	fields, _ := e.fullTextFields(kind, &types.MatchTextExpr{})
@@ -446,9 +405,6 @@ func buildOrderBy(orderBy *types.OrderByExpr, kind string, schema chunkTableSche
 	parts := make([]string, 0, len(orderBy.Fields))
 	for _, order := range orderBy.Fields {
 		column := order.Field
-		if kind == "memory" {
-			column = mapMemoryField(column)
-		}
 		if kind == "chunk" {
 			column = mapChunkField(column)
 		}
@@ -709,12 +665,8 @@ func buildDBMSBody(kind string, condition map[string]interface{}, req *types.Sea
 	valid := validColumns(kind)
 	for rawField, value := range condition {
 		field := rawField
-		if kind == "memory" {
-			field = mapMemoryField(field)
-		} else if kind == "chunk" {
+		if kind == "chunk" {
 			field = mapChunkField(field)
-		} else if kind == "skill" && field == "id" {
-			field = "skill_id"
 		}
 		if !valid[field] {
 			return nil, false
@@ -800,14 +752,7 @@ func buildDBMSBody(kind string, condition map[string]interface{}, req *types.Sea
 }
 
 func tokenizedDBMSFields(kind string) []string {
-	switch kind {
-	case "memory":
-		return []string{"content_ltks", "tokenized_content_ltks"}
-	case "skill":
-		return []string{"name_tks^10", "tags_tks^5", "description_tks^3", "content_tks"}
-	default:
-		return []string{"title_tks^2", "title_sm_tks^2", "important_tks^20", "question_tks^20", "content_ltks^2", "content_sm_ltks"}
-	}
+	return []string{"title_tks^2", "title_sm_tks^2", "important_tks^20", "question_tks^20", "content_ltks^2", "content_sm_ltks"}
 }
 
 func extractHybridHits(response map[string]interface{}) []map[string]interface{} {

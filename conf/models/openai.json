@@ -9,8 +9,7 @@
     "decision": "decisions",
     "models": "models",
     "embedding": "embeddings",
-    "asr": "audio/transcriptions",
-    "tts": "audio/speech"
+    "asr": "audio/transcriptions"
   },
   "class": "gpt",
   "models": [
@@ -284,13 +283,6 @@
       "max_tokens": 26214400,
       "model_types": [
         "asr"
-      ]
-    },
-    {
-      "name": "tts-1",
-      "max_tokens": 2048,
-      "model_types": [
-        "tts"
       ]
     }
   ]

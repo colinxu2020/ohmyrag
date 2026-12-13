@@ -67,12 +67,6 @@ const (
 	TaskTypeIngestionTest = "ingestion_test"
 	// TaskTypeSyncer is the NATS wake-up message type for datasource sync_logs tasks.
 	TaskTypeSyncer = "syncer"
-	// TaskTypeMemory is the async memory-extraction task type. Memory tasks
-	// share the tiered tasks.RAGFLOW.<tier> subjects and the Ingestor's
-	// consumer + worker pool with ingestion tasks; handleAndExecute dispatches
-	// them by TaskType. Their TaskMessage is only a wake-up; input lives in
-	// memory_task.
-	TaskTypeMemory = "memory"
 )
 
 // TaskMessage is a broker wake-up that identifies one durable task.

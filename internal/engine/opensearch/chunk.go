@@ -56,54 +56,24 @@ func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID strin
 		return fmt.Errorf("failed to check index existence: %w", err)
 	}
 	if exists {
-		if strings.HasPrefix(baseName, "memory_") {
-			if err := e.ensureMemoryMessageVectorMapping(ctx, baseName, vectorSize); err != nil {
-				return fmt.Errorf("failed to ensure memory vector mapping: %w", err)
-			}
-			common.Info("Memory index already exists, ensured vector mapping", zap.String("index_name", baseName), zap.Int("vector_size", vectorSize))
-			return nil
-		}
-		if datasetID == "skill" || strings.HasPrefix(baseName, "skill_") {
-			if err := e.ensureSkillVectorMappings(ctx, baseName); err != nil {
-				return fmt.Errorf("failed to ensure skill vector mappings: %w", err)
-			}
-			if vectorSize > 0 {
-				if err := e.ensureSkillVectorMapping(ctx, baseName, vectorSize); err != nil {
-					return fmt.Errorf("failed to ensure skill vector mapping for dimension %d: %w", vectorSize, err)
-				}
-			}
-			common.Info("Skill index already exists, ensured vector mappings", zap.String("index_name", baseName))
-			return nil
-		}
 		common.Info("Index already exists, skipping creation", zap.String("index_name", baseName))
 		return nil
 	}
 
 	// Load mapping based on index type
 	var mapping map[string]interface{}
-	if strings.HasPrefix(baseName, "memory_") {
-		mapping = esoscommon.GetMemoryMessageMapping(vectorSize, esoscommon.OSVectorField)
-	} else if datasetID == "skill" {
-		// Load skill-specific mapping
-		skillMapping, err := esoscommon.LoadSkillMapping("conf/skill_os_mapping.json", esoscommon.OSVectorField)
-		if err != nil {
-			return fmt.Errorf("failed to load skill mapping: %w", err)
-		}
-		mapping = skillMapping
-	} else {
-		// Default mapping for dataset: the full OpenSearch mapping
-		// (settings.index.knn=true, knn_vector dynamic templates, scripted_sim).
-		// Loading the whole file mirrors Python's opensearch_conn.create_idx and
-		// is required because an explicit index-create body replaces the
-		// ragflow_* index template's mappings — the tag_feas-only mapping would
-		// otherwise drop the knn_vector dynamic templates and every q_*_vec
-		// field would be unmapped.
-		osMapping, err := loadOSMapping()
-		if err != nil {
-			return fmt.Errorf("failed to load os mapping: %w", err)
-		}
-		mapping = osMapping
+	// Default mapping for dataset: the full OpenSearch mapping
+	// (settings.index.knn=true, knn_vector dynamic templates, scripted_sim).
+	// Loading the whole file mirrors Python's opensearch_conn.create_idx and
+	// is required because an explicit index-create body replaces the
+	// ragflow_* index template's mappings — the tag_feas-only mapping would
+	// otherwise drop the knn_vector dynamic templates and every q_*_vec
+	// field would be unmapped.
+	osMapping, err := loadOSMapping()
+	if err != nil {
+		return fmt.Errorf("failed to load os mapping: %w", err)
 	}
+	mapping = osMapping
 
 	// Prepare request body
 	var body io.Reader
@@ -169,19 +139,6 @@ func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface
 		return nil, fmt.Errorf("index name cannot be empty")
 	}
 
-	isMemoryIndex := strings.HasPrefix(baseName, "memory_")
-	if isMemoryIndex {
-		if err := e.ensureMemoryMessageVectorMappingsForDocs(ctx, baseName, chunks); err != nil {
-			return nil, err
-		}
-	}
-	isSkillIndex := datasetID == "skill" || strings.HasPrefix(baseName, "skill_")
-	if isSkillIndex {
-		if err := e.ensureSkillVectorMappingsForDocs(ctx, baseName, chunks); err != nil {
-			return nil, err
-		}
-	}
-
 	// Bulk requests are executed in bounded batches so a single large document
 	// (thousands of chunks) never sends a payload above the OpenSearch HTTP
 	// body limit (default http.max_content_length = 100MB), which surfaces as a
@@ -237,11 +194,6 @@ func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface
 	var buf bytes.Buffer
 	batchChunkCount := 0
 	for _, doc := range chunks {
-		if isMemoryIndex {
-			// Memory messages arrive with logical fields; map them to
-			// the storage document (tokenization included) before write.
-			doc = esoscommon.MapMemoryMessageToESDoc(doc)
-		}
 		docID, _ := doc["doc_id"].(string)
 		chunkID, _ := doc["id"].(string)
 		if docID == "" || chunkID == "" {
@@ -266,7 +218,7 @@ func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface
 		// Document line: work with a copy to avoid mutating the original
 		docCopy := esoscommon.CopyFields(doc)
 		docCopy["kb_id"] = datasetID
-		if !isMemoryIndex && docCopy["available_int"] == nil {
+		if docCopy["available_int"] == nil {
 			docCopy["available_int"] = 1
 		}
 		if raw, ok := esoscommon.FormatOrderedTagFeas(docCopy["tag_feas"]); ok {
@@ -312,14 +264,6 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition map[string]interfac
 	}
 	if !exists {
 		return fmt.Errorf("%w: '%s'", types.ErrIndexNotFound, fullIndexName)
-	}
-
-	if strings.HasPrefix(fullIndexName, "memory_") {
-		condition["memory_id"] = datasetID
-		if messageDocID, ok := condition["id"].(string); ok {
-			return e.updateSingleMemoryMessage(ctx, fullIndexName, messageDocID, newValue)
-		}
-		return e.updateChunksByQuery(ctx, fullIndexName, esoscommon.MapMemoryMessageESConditionFields(condition), esoscommon.MapMemoryMessageESUpdateFields(newValue))
 	}
 
 	// Add kb_id to condition
@@ -403,25 +347,6 @@ func (e *Engine) AdjustChunkPagerank(ctx context.Context, indexName, chunkID, kb
 	}
 	if result, _ := updateResp["result"].(string); result == "noop" {
 		return fmt.Errorf("chunk %s does not belong to dataset %s", chunkID, kbID)
-	}
-	return nil
-}
-
-func (e *Engine) updateSingleMemoryMessage(ctx context.Context, indexName, messageDocID string, newValue map[string]interface{}) error {
-	doc := esoscommon.MapMemoryMessageESUpdateFields(newValue)
-	delete(doc, "id")
-	if len(doc) == 0 {
-		return nil
-	}
-
-	updateBody := map[string]interface{}{"doc": doc}
-	body, err := json.Marshal(updateBody)
-	if err != nil {
-		return fmt.Errorf("failed to marshal memory message update request: %w", err)
-	}
-	_, err = e.doUpdate(ctx, indexName, messageDocID, bytes.NewReader(body), "wait_for", nil)
-	if err != nil {
-		return err
 	}
 	return nil
 }
@@ -567,7 +492,7 @@ func mustNotExistsClauses(value interface{}) []map[string]interface{} {
 	if field, ok := exclusions["exists"]; ok && len(exclusions) == 1 {
 		return []map[string]interface{}{{"exists": map[string]interface{}{"field": field}}}
 	}
-	if query := buildBoolQueryFromConditionRaw(exclusions, nil, false, false); query != nil {
+	if query := buildBoolQueryFromConditionRaw(exclusions, nil); query != nil {
 		return []map[string]interface{}{query}
 	}
 	return nil
@@ -583,7 +508,7 @@ func (e *Engine) updateChunksByQuery(ctx context.Context, indexName string, cond
 	var mustNotClauses []map[string]interface{}
 	for k, v := range condition {
 		if k == "and" || k == "or" {
-			mustClauses = append(mustClauses, buildBoolQueryFromConditionRaw(map[string]interface{}{k: v}, nil, false, false))
+			mustClauses = append(mustClauses, buildBoolQueryFromConditionRaw(map[string]interface{}{k: v}, nil))
 			continue
 		}
 		if k == "exists" {
@@ -786,7 +711,7 @@ func (e *Engine) DeleteChunks(ctx context.Context, condition map[string]interfac
 	// Add all other conditions as filters/must/must_not
 	for k, v := range condition {
 		if k == "and" || k == "or" {
-			filterClauses = append(filterClauses, buildBoolQueryFromConditionRaw(map[string]interface{}{k: v}, nil, false, false))
+			filterClauses = append(filterClauses, buildBoolQueryFromConditionRaw(map[string]interface{}{k: v}, nil))
 			continue
 		}
 		if k == "id" || k == "kb_id" {
@@ -961,7 +886,7 @@ func parseHybridWeights(weights string) [2]jsonDouble {
 
 // denseSimilarityThreshold extracts the requested cosine similarity floor from
 // a MatchDenseExpr. Callers pass the threshold under "similarity" (retrieval,
-// memory, skill, kg), "threshold" (Infinity convention), or "min_score"
+// kg), "threshold" (Infinity convention), or "min_score"
 // (knowledge_compile reader).
 func denseSimilarityThreshold(matchDense *types.MatchDenseExpr) (float64, bool) {
 	if matchDense == nil || matchDense.ExtraOptions == nil {
@@ -1018,19 +943,9 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	}
 
 	// Detect index types
-	isSkillIndex := false
-	isMemoryIndex := false
-	for _, idx := range req.IndexNames {
-		if strings.HasPrefix(idx, "skill_") {
-			isSkillIndex = true
-		}
-		if strings.HasPrefix(idx, "memory_") {
-			isMemoryIndex = true
-		}
-	}
 
 	// Build bool query from condition
-	boolQuery := buildBoolQueryFromCondition(req.Filter, req.KbIDs, isSkillIndex, isMemoryIndex)
+	boolQuery := buildBoolQueryFromCondition(req.Filter, req.KbIDs)
 
 	// Extract weights from FusionExpr
 	var matchText *types.MatchTextExpr
@@ -1077,7 +992,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	// boolQuery["bool"]["filter"]; the text leg is appended to "must".
 	keywordQuery := boolQuery
 	if matchText != nil {
-		textQuery := esoscommon.BuildQueryStringQuery(matchText, isSkillIndex, isMemoryIndex)
+		textQuery := esoscommon.BuildQueryStringQuery(matchText)
 		if keywordQuery != nil {
 			if boolMap, ok := keywordQuery["bool"].(map[string]interface{}); ok {
 				if must, ok := boolMap["must"].([]interface{}); ok {
@@ -1096,7 +1011,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	// (mirrors Python: bqry.should.append(rank_feature)). With must/filter
 	// present the should is a pure scoring boost; OpenSearch defaults
 	// minimum_should_match to 0 when must or filter exists.
-	if req.RankFeature != nil && len(req.RankFeature) > 0 && !isSkillIndex && !isMemoryIndex {
+	if req.RankFeature != nil && len(req.RankFeature) > 0 {
 		rankFeatureQuery := esoscommon.BuildRankFeatureQuery(req.RankFeature, false)
 		if len(rankFeatureQuery) > 0 {
 			if keywordQuery == nil {
@@ -1128,16 +1043,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	// pre-filter knn candidates (mirrors Python opensearch_conn.py).
 	var knnQuery map[string]interface{}
 	if hasVectorMatch {
-		if isMemoryIndex {
-			if err := e.ensureMemoryMessageSearchVectorMappings(ctx, req.IndexNames, matchDense.VectorColumnName, len(matchDense.EmbeddingData)); err != nil {
-				return nil, err
-			}
-		}
-		if isSkillIndex {
-			if err := e.ensureSkillSearchVectorMappings(ctx, req.IndexNames, matchDense.VectorColumnName, len(matchDense.EmbeddingData)); err != nil {
-				return nil, err
-			}
-		}
 
 		k := matchDense.TopN
 		if k <= 0 {
@@ -1180,30 +1085,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	denseSim, hasDenseSim := denseSimilarityThreshold(matchDense)
 	hasPositiveDenseThreshold := hasVectorMatch && hasDenseSim && denseSim > 0
 
-	// Memory searches consume docEngine.Search() directly with no second-pass
-	// rerank/postThreshold. In OpenSearch hybrid queries the text and knn legs
-	// are unioned, so an unfiltered knn leg leaks low-similarity messages even
-	// when the text leg matched nothing. Scoped memory indices always filter by
-	// memory_id/status, so switching the knn leg to `min_score` (supported
-	// natively on the >= 2.19 default Faiss engine) keeps the text leg
-	// untouched while enforcing the cosine floor on the vector leg.
-	memoryVectorImpossible := false
-	if isMemoryIndex && hybrid && hasPositiveDenseThreshold {
-		if denseSim > 1.0 {
-			// No cosine similarity can exceed 1.0; drop the vector leg rather
-			// than sending an out-of-range knn.min_score (> 1.0 returns 400).
-			memoryVectorImpossible = true
-			hybrid = false
-		} else if knnClause, ok := knnQuery[matchDense.VectorColumnName].(map[string]interface{}); ok {
-			clauseMinScore := cosineThresholdToOpenSearchScore(denseSim)
-			if clauseMinScore >= 1.0 {
-				clauseMinScore = maxOpenSearchKNNClauseMinScore
-			}
-			delete(knnClause, "k")
-			knnClause["min_score"] = clauseMinScore
-		}
-	}
-
 	switch {
 	case hybrid:
 		// Both legs present: send a real hybrid query with an inline temporary
@@ -1229,7 +1110,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 				},
 			},
 		}
-	case hasVectorMatch && !memoryVectorImpossible:
+	case hasVectorMatch:
 		// Vector-only search: send a plain knn query.
 		queryBody["query"] = map[string]interface{}{"knn": knnQuery}
 		// Apply the cosine similarity floor as a top-level min_score on top of
@@ -1275,11 +1156,11 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	//     same way and the Python path explicitly disallows them here)
 	hasTextMatch := matchText != nil
 	hasDense := hasVectorMatch
-	hasRelevance := hasTextMatch || (len(req.RankFeature) > 0 && !isSkillIndex && !isMemoryIndex)
+	hasRelevance := hasTextMatch || (len(req.RankFeature) > 0)
 	useSearchAfter := limit > 0 && (offset+limit > common.MAX_RESULT_WINDOW) && !hasDense
 	if useSearchAfter {
 		existingSort, _ := queryBody["sort"].([]map[string]interface{})
-		queryBody["sort"] = resolveSearchAfterSort(existingSort, hasRelevance, isSkillIndex, len(req.IndexNames) > 1)
+		queryBody["sort"] = resolveSearchAfterSort(existingSort, hasRelevance, len(req.IndexNames) > 1)
 	}
 
 	// Apply offset/limit pagination. When useSearchAfter is true, the
@@ -1301,28 +1182,21 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 
 	// Set _source and fields for vector fields
 	selectFields := req.SelectFields
-	if isMemoryIndex {
-		selectFields = esoscommon.MapMemoryMessageESFields(req.SelectFields, false)
-	}
 	if len(req.SelectFields) > 0 {
 		// Use caller-specified fields, add pagerank_fld/tag_fld if needed
 		queryBody["_source"] = selectFields
 		if hasTextMatch || hasVectorMatch {
-			if !isSkillIndex && !isMemoryIndex {
-				if !slices.Contains(selectFields, common.PAGERANK_FLD) {
-					queryBody["_source"] = append(queryBody["_source"].([]string), common.PAGERANK_FLD)
-				}
-				if !slices.Contains(selectFields, common.TAG_FLD) {
-					queryBody["_source"] = append(queryBody["_source"].([]string), common.TAG_FLD)
-				}
+			if !slices.Contains(selectFields, common.PAGERANK_FLD) {
+				queryBody["_source"] = append(queryBody["_source"].([]string), common.PAGERANK_FLD)
+			}
+			if !slices.Contains(selectFields, common.TAG_FLD) {
+				queryBody["_source"] = append(queryBody["_source"].([]string), common.TAG_FLD)
 			}
 		}
 	} else {
 		// No explicit SelectFields - use match_all, but add pagerank_fld/tag_fld for scoring if needed
 		if hasTextMatch || hasVectorMatch {
-			if !isSkillIndex && !isMemoryIndex {
-				queryBody["_source"] = []string{common.PAGERANK_FLD, common.TAG_FLD}
-			}
+			queryBody["_source"] = []string{common.PAGERANK_FLD, common.TAG_FLD}
 		}
 	}
 
@@ -1378,10 +1252,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		}
 	}
 
-	if isMemoryIndex {
-		esoscommon.NormalizeMemoryMessageChunks(allResults)
-	}
-
 	// Post-processing: Sort results by score
 	if len(allResults) > 0 && (matchText != nil || hasVectorMatch) {
 		// "_score" is the ES hit score. "SCORE" is Infinity's column and reads
@@ -1389,12 +1259,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		scoreColumn := "_score"
 
 		pagerankField := common.PAGERANK_FLD
-		if isSkillIndex {
-			pagerankField = ""
-		}
-		if isMemoryIndex {
-			pagerankField = ""
-		}
 
 		allResults = esoscommon.CalculateScores(allResults, scoreColumn, pagerankField)
 		allResults = esoscommon.SortByScore(allResults, limit)
@@ -1439,7 +1303,7 @@ func (e *Engine) SearchByRegexp(ctx context.Context, req *types.RegexpSearchRequ
 	}
 
 	// Build the scope filter (kb_id terms + available_int + explicit filters).
-	boolQuery := buildBoolQueryFromCondition(req.Filter, req.KbIDs, false, false)
+	boolQuery := buildBoolQueryFromCondition(req.Filter, req.KbIDs)
 
 	// Attach the regexp query as a must clause on the chunk content field.
 	// Two critical ES keyword-regexp behaviours:
@@ -1775,48 +1639,20 @@ func (e *Engine) executeSearchRequest(
 // advance strictly past the cursor, so an unchanged cursor between
 // iterations means the index is exhausted.
 
-// mapMemoryMessageToESDoc converts a logical memory message into the
-// OpenSearch storage document, mirroring Python
-// memory/utils/es_conn.py:map_message_to_es_fields. OpenSearch has no
-// server-side rag tokenizer, so tokenized_content_ltks is computed here
-// before write; on Infinity the equivalent insert path stores content
-// verbatim and lets Infinity tokenize on save.
-
-// tokenizeMemoryMessageContent runs the rag tokenizer pipeline
-// (tokenize + fine-grained tokenize) over message content. On tokenizer
-// failure it degrades to the untokenized text so the document stays
-// searchable under the whitespace analyzer.
-
 // buildBoolQueryFromCondition builds an ES bool query from condition map.
-// Skill indexes use status, regular chunk indexes use kb_id, and memory
-// message indexes use memory_id plus message-specific storage fields.
-func buildBoolQueryFromCondition(filter map[string]interface{}, kbIDs []string, isSkillIndex, isMemoryIndex bool) map[string]interface{} {
-	return buildBoolQueryFromConditionRaw(types.CompilationFilter(filter), kbIDs, isSkillIndex, isMemoryIndex)
+func buildBoolQueryFromCondition(filter map[string]interface{}, kbIDs []string) map[string]interface{} {
+	return buildBoolQueryFromConditionRaw(types.CompilationFilter(filter), kbIDs)
 }
 
-func buildBoolQueryFromConditionRaw(filter map[string]interface{}, kbIDs []string, isSkillIndex, isMemoryIndex bool) map[string]interface{} {
+func buildBoolQueryFromConditionRaw(filter map[string]interface{}, kbIDs []string) map[string]interface{} {
 	var mustClauses []interface{}
 	var mustNotClauses []interface{}
 	var filterClauses []interface{}
 	var shouldClauses []interface{}
 
-	// Memory message indexes use memory_id, regular chunk indexes use kb_id.
-	if kbIDs != nil && len(kbIDs) > 0 {
-		fieldName := "kb_id"
-		if isMemoryIndex {
-			fieldName = "memory_id"
-		}
+	if len(kbIDs) > 0 {
 		filterClauses = append(filterClauses, map[string]interface{}{
-			"terms": map[string]interface{}{fieldName: kbIDs},
-		})
-	}
-
-	// For skill index, add status = "1" filter by default (active skills)
-	if isSkillIndex {
-		filterClauses = append(filterClauses, map[string]interface{}{
-			"term": map[string]interface{}{
-				"status": "1",
-			},
+			"terms": map[string]interface{}{"kb_id": kbIDs},
 		})
 	}
 
@@ -1828,7 +1664,7 @@ func buildBoolQueryFromConditionRaw(filter map[string]interface{}, kbIDs []strin
 		if k == "and" || k == "or" {
 			var children []interface{}
 			for _, child := range types.FilterClauses(v) {
-				children = append(children, buildBoolQueryFromConditionRaw(child, nil, false, isMemoryIndex))
+				children = append(children, buildBoolQueryFromConditionRaw(child, nil))
 			}
 			if len(children) > 0 {
 				clause := map[string]interface{}{"filter": children}
@@ -1836,25 +1672,6 @@ func buildBoolQueryFromConditionRaw(filter map[string]interface{}, kbIDs []strin
 					clause = map[string]interface{}{"should": children, "minimum_should_match": 1}
 				}
 				filterClauses = append(filterClauses, map[string]interface{}{"bool": clause})
-			}
-			continue
-		}
-		if isMemoryIndex {
-			k = esoscommon.MapMemoryMessageESField(k, false)
-		}
-		// For skill index, handle 'status' field instead of 'available_int'
-		if isSkillIndex && k == "status" {
-			if v == nil || v == "" {
-				continue
-			}
-			if listVal, ok := v.([]interface{}); ok && len(listVal) > 0 {
-				filterClauses = append(filterClauses, map[string]interface{}{
-					"terms": map[string]interface{}{"status": listVal},
-				})
-			} else if strVal, ok := v.(string); ok && strVal != "" {
-				filterClauses = append(filterClauses, map[string]interface{}{
-					"term": map[string]interface{}{"status": strVal},
-				})
 			}
 			continue
 		}
@@ -1973,16 +1790,6 @@ func buildBoolQueryFromConditionRaw(filter map[string]interface{}, kbIDs []strin
 		if v == nil || v == "" {
 			continue
 		}
-		if isMemoryIndex && (k == "session_id" || k == "session_id_contains") {
-			if text, ok := v.(string); ok {
-				pattern := strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`).Replace(text)
-				filterClauses = append(filterClauses, map[string]interface{}{"wildcard": map[string]interface{}{"session_id": "*" + pattern + "*"}})
-				continue
-			}
-			if k == "session_id_contains" {
-				continue
-			}
-		}
 		if listVal, ok := v.([]interface{}); ok {
 			filterClauses = append(filterClauses, map[string]interface{}{
 				"terms": map[string]interface{}{k: listVal},
@@ -2029,26 +1836,8 @@ func buildBoolQueryFromConditionRaw(filter map[string]interface{}, kbIDs []strin
 	return map[string]interface{}{"bool": boolQuery}
 }
 
-// buildQueryStringQuery builds a query_string query from MatchTextExpr
-// When isSkillIndex is true, uses skill-specific fields (name_tks, tags_tks, etc.)
-// Otherwise uses document fields (title_tks, content_ltks, etc.)
-//
-// The MatchingText is lowercased: the *_tks/*_ltks fields it targets are
-// tokenized with the whitespace analyzer and RAGFlow's ingest pipeline stores
-// pre-lowercased tokens there, but the whitespace search analyzer does NOT
-// lowercase the query. Capitalized terms (any proper noun: "Ross Feldner",
-// "New Age Graphics") therefore silently match nothing, and a keyword query
-// consisting only of proper nouns returns zero hits — observed live when a
-// perfect pivot query ("Isabel Wood co-lead Ross Feldner ...") dead-ended a
-// benchmark question that was answerable from the corpus (q156).
-
-// buildRankFeatureQuery builds rank_feature queries for learning to rank
-
 // GetChunk gets a chunk by ID using ES search API
 func (e *Engine) GetChunk(ctx context.Context, baseName, chunkID string, datasetIDs []string) (interface{}, error) {
-	if strings.HasPrefix(baseName, "memory_") {
-		return e.getMemoryMessage(ctx, baseName, chunkID)
-	}
 
 	// Try search by doc_id field (which is stored in the document)
 	for _, datasetID := range datasetIDs {
@@ -2110,48 +1899,6 @@ func (e *Engine) searchChunkInDataset(ctx context.Context, baseName, chunkID, da
 		return nil, false, nil
 	}
 	return source, true, nil
-}
-
-func (e *Engine) getMemoryMessage(ctx context.Context, indexName, docID string) (interface{}, error) {
-	searchBody := map[string]interface{}{
-		"query": map[string]interface{}{
-			"ids": map[string]interface{}{
-				"values": []string{docID},
-			},
-		},
-		"size": 1,
-	}
-	b, err := json.Marshal(searchBody)
-	if err != nil {
-		return nil, err
-	}
-	result, err := e.doSearch(ctx, []string{indexName}, bytes.NewReader(b), nil)
-	if err != nil {
-		return nil, err
-	}
-	hits, ok := result["hits"].(map[string]interface{})
-	if !ok {
-		return nil, nil
-	}
-	hitList, ok := hits["hits"].([]interface{})
-	if !ok || len(hitList) == 0 {
-		return nil, nil
-	}
-	firstHit, ok := hitList[0].(map[string]interface{})
-	if !ok {
-		return nil, nil
-	}
-	source, ok := firstHit["_source"].(map[string]interface{})
-	if !ok || source == nil {
-		return nil, nil
-	}
-	message := map[string]interface{}{}
-	for k, v := range source {
-		message[k] = v
-	}
-	message["id"] = docID
-	esoscommon.NormalizeMemoryMessageChunks([]map[string]interface{}{message})
-	return message, nil
 }
 
 // GetFields extracts the requested fields from OpenSearch search response chunks
@@ -2577,228 +2324,6 @@ func (e *Engine) getIndexProperties(ctx context.Context, indexName string) (map[
 	return extractMappingProperties(indexMapping), nil
 }
 
-func (e *Engine) memoryMessageVectorMappingExists(ctx context.Context, indexName, fieldName string) (bool, error) {
-	properties, err := e.getIndexProperties(ctx, indexName)
-	if err != nil {
-		return false, err
-	}
-	if properties == nil {
-		return false, nil
-	}
-	_, ok := properties[fieldName]
-	return ok, nil
-}
-
-func (e *Engine) ensureMemoryMessageVectorMapping(ctx context.Context, indexName string, vectorSize int) error {
-	if vectorSize <= 0 {
-		return fmt.Errorf("memory vector size must be positive, got %d", vectorSize)
-	}
-
-	fieldName := esoscommon.MemoryMessageVectorField(vectorSize)
-	exists, err := e.memoryMessageVectorMappingExists(ctx, indexName, fieldName)
-	if err != nil {
-		return err
-	}
-	if exists {
-		return nil
-	}
-
-	body := map[string]interface{}{
-		"properties": map[string]interface{}{
-			fieldName: esoscommon.MemoryMessageVectorProperty(vectorSize, esoscommon.OSVectorField),
-		},
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return fmt.Errorf("failed to marshal memory vector mapping: %w", err)
-	}
-
-	_, err = e.doIndicesPutMapping(ctx, []string{indexName}, bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (e *Engine) ensureMemoryMessageVectorMappingsForDocs(ctx context.Context, indexName string, chunks []map[string]interface{}) error {
-	seen := map[int]struct{}{}
-	for _, chunk := range chunks {
-		for field := range chunk {
-			vectorSize, ok := esoscommon.ParseMemoryMessageVectorSize(field)
-			if !ok {
-				continue
-			}
-			if _, ok := seen[vectorSize]; ok {
-				continue
-			}
-			if err := e.ensureMemoryMessageVectorMapping(ctx, indexName, vectorSize); err != nil {
-				return err
-			}
-			seen[vectorSize] = struct{}{}
-		}
-	}
-	return nil
-}
-
-func (e *Engine) ensureMemoryMessageSearchVectorMappings(ctx context.Context, indexNames []string, vectorFieldName string, fallbackVectorSize int) error {
-	vectorSize, ok := esoscommon.ParseMemoryMessageVectorSize(vectorFieldName)
-	if !ok {
-		vectorSize = fallbackVectorSize
-	}
-	if vectorSize <= 0 {
-		return fmt.Errorf("memory vector size must be positive, got %d", vectorSize)
-	}
-
-	for _, indexName := range indexNames {
-		if !strings.HasPrefix(indexName, "memory_") {
-			continue
-		}
-		exists, err := e.indexExists(ctx, indexName)
-		if err != nil {
-			return fmt.Errorf("failed to check memory index existence: %w", err)
-		}
-		if !exists {
-			continue
-		}
-		if err = e.ensureMemoryMessageVectorMapping(ctx, indexName, vectorSize); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (e *Engine) ensureSkillVectorMappings(ctx context.Context, indexName string) error {
-	skillMapping, err := esoscommon.LoadSkillMapping("conf/skill_os_mapping.json", esoscommon.OSVectorField)
-	if err != nil {
-		return fmt.Errorf("failed to load skill mapping: %w", err)
-	}
-
-	desiredProperties := extractMappingProperties(skillMapping)
-	if desiredProperties == nil {
-		return fmt.Errorf("skill mapping has no properties")
-	}
-
-	existingProperties, err := e.getIndexProperties(ctx, indexName)
-	if err != nil {
-		return fmt.Errorf("failed to get index mapping for %s: %w", indexName, err)
-	}
-
-	missingProperties := make(map[string]interface{})
-	for fieldName, prop := range desiredProperties {
-		if !common.IsVectorColumn(fieldName) {
-			continue
-		}
-		if existingProperties != nil {
-			if _, exists := existingProperties[fieldName]; exists {
-				continue
-			}
-		}
-		missingProperties[fieldName] = prop
-	}
-
-	if len(missingProperties) == 0 {
-		return nil
-	}
-
-	body := map[string]interface{}{
-		"properties": missingProperties,
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return fmt.Errorf("failed to marshal skill vector mappings update: %w", err)
-	}
-
-	_, err = e.doIndicesPutMapping(ctx, []string{indexName}, bytes.NewReader(data))
-	if err != nil {
-		return fmt.Errorf("failed to put skill vector mappings: %w", err)
-	}
-
-	common.Info("Updated skill vector mappings on index", zap.String("index_name", indexName), zap.Int("missing_count", len(missingProperties)))
-	return nil
-}
-
-func (e *Engine) ensureSkillVectorMapping(ctx context.Context, indexName string, vectorSize int) error {
-	if vectorSize <= 0 {
-		return fmt.Errorf("skill vector size must be positive, got %d", vectorSize)
-	}
-
-	fieldName := common.VectorColumnName(vectorSize)
-	existingProperties, err := e.getIndexProperties(ctx, indexName)
-	if err != nil {
-		return err
-	}
-	if existingProperties != nil {
-		if _, exists := existingProperties[fieldName]; exists {
-			return nil
-		}
-	}
-
-	body := map[string]interface{}{
-		"properties": map[string]interface{}{
-			fieldName: esoscommon.SkillVectorProperty(vectorSize, esoscommon.OSVectorField),
-		},
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return fmt.Errorf("failed to marshal skill vector mapping: %w", err)
-	}
-
-	_, err = e.doIndicesPutMapping(ctx, []string{indexName}, bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (e *Engine) ensureSkillVectorMappingsForDocs(ctx context.Context, indexName string, chunks []map[string]interface{}) error {
-	seen := map[int]struct{}{}
-	for _, chunk := range chunks {
-		for field := range chunk {
-			vectorSize, ok := common.VectorColumnDim(field)
-			if !ok {
-				continue
-			}
-			if _, ok := seen[vectorSize]; ok {
-				continue
-			}
-			if err := e.ensureSkillVectorMapping(ctx, indexName, vectorSize); err != nil {
-				return err
-			}
-			seen[vectorSize] = struct{}{}
-		}
-	}
-	return nil
-}
-
-func (e *Engine) ensureSkillSearchVectorMappings(ctx context.Context, indexNames []string, vectorFieldName string, fallbackVectorSize int) error {
-	vectorSize, ok := common.VectorColumnDim(vectorFieldName)
-	if !ok {
-		vectorSize = fallbackVectorSize
-	}
-	if vectorSize <= 0 {
-		return fmt.Errorf("skill vector size must be positive, got %d", vectorSize)
-	}
-
-	for _, indexName := range indexNames {
-		if !strings.HasPrefix(indexName, "skill_") {
-			continue
-		}
-		exists, err := e.indexExists(ctx, indexName)
-		if err != nil {
-			return fmt.Errorf("failed to check skill index existence: %w", err)
-		}
-		if !exists {
-			continue
-		}
-		if err = e.ensureSkillVectorMapping(ctx, indexName, vectorSize); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // lowerCaseQueryText folds the terms of a query_string expression but keeps its
 // upper-case boolean operators. The *_tks/*_ltks fields are whitespace-analyzed
 // and so case-sensitive, while Lucene only reads AND/OR/NOT in upper case:
@@ -2846,15 +2371,13 @@ func hasSortField(sortList []map[string]interface{}, target string) bool {
 //   - when no explicit OrderBy was supplied on a relevance-scored query, lead
 //     with _score desc so deep text results keep relevance order and non-zero
 //     hit scores;
-//   - finish with the index's mapped keyword primary-key field ("skill_id" for
-//     skill indices, "id" otherwise) rather than _id so search_after relies on
+//   - finish with the mapped keyword field "id" instead of _id so search_after relies on
 //     doc_values instead of heap fielddata / indices.id_field_data.enabled;
 //   - when spanning multiple indices in one request, add _index as final
 //     tiebreaker so identical document IDs across indices remain strictly ordered.
 func resolveSearchAfterSort(
 	existing []map[string]interface{},
 	hasRelevance bool,
-	isSkillIndex bool,
 	multiIndex bool,
 ) []map[string]interface{} {
 	sortList := slices.Clone(existing)
@@ -2864,9 +2387,6 @@ func resolveSearchAfterSort(
 		})
 	}
 	tieField := "id"
-	if isSkillIndex {
-		tieField = "skill_id"
-	}
 	if !hasSortField(sortList, tieField) {
 		sortList = append(sortList, map[string]interface{}{
 			tieField: map[string]interface{}{

@@ -950,10 +950,10 @@ func TestDropUndeclaredFieldsKeepsColumnsAndDeclaredKeys(t *testing.T) {
 		}, nil),
 		transformChunkFields(map[string]interface{}{
 			"id": "c2", "content_with_weight": "pdf text", "__outline__": outline,
-			"important_kwd": []string{"a"}, "memory_id": "m1", "chunk_data": map[string]interface{}{"k": "v"},
+			"important_kwd": []string{"a"}, "chunk_data": map[string]interface{}{"k": "v"},
 		}, nil),
 	}
-	// The table lacks q_1024_vec, important_keywords, memory_id and chunk_data,
+	// The table lacks q_1024_vec, important_keywords, and chunk_data,
 	// but the engine or a mapping declares each one. They must reach the insert.
 	// legacy_col is a table column that no mapping declares.
 	columns := map[string]bool{"id": true, "content": true, "docnm": true, "legacy_col": true}
@@ -966,7 +966,7 @@ func TestDropUndeclaredFieldsKeepsColumnsAndDeclaredKeys(t *testing.T) {
 		{"id": "c1", "content": "slide text", "docnm": "deck.pptx", "q_1024_vec": vector, "legacy_col": "kept"},
 		{
 			"id": "c2", "content": "pdf text", "important_keywords": "a", "important_kwd_empty_count": 0,
-			"memory_id": "m1", "chunk_data": `{"k":"v"}`,
+			"chunk_data": `{"k":"v"}`,
 		},
 	}
 	if !reflect.DeepEqual(rows, want) {
@@ -975,24 +975,8 @@ func TestDropUndeclaredFieldsKeepsColumnsAndDeclaredKeys(t *testing.T) {
 }
 
 func TestDropUndeclaredFieldsKeepsEveryMappingColumn(t *testing.T) {
-	path, err := utility.FindConfFileInProject("message_infinity_mapping.json")
-	if err != nil {
-		t.Fatalf("locate message_infinity_mapping.json: %v", err)
-	}
-	data, err := os.ReadFile(*path)
-	if err != nil {
-		t.Fatalf("read %s: %v", *path, err)
-	}
-	var messageColumns map[string]json.RawMessage
-	if err := json.Unmarshal(data, &messageColumns); err != nil {
-		t.Fatalf("parse %s: %v", *path, err)
-	}
-
 	row := map[string]interface{}{}
 	for column := range chunkMappingColumns(t) {
-		row[column] = "v"
-	}
-	for column := range messageColumns {
 		row[column] = "v"
 	}
 	before := len(row)

@@ -4,10 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"reflect"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,14 +12,9 @@ import (
 
 	"ragflow/internal/common"
 	"ragflow/internal/engine/types"
-	"ragflow/internal/tokenizer"
-
-	"go.uber.org/zap"
 )
 
 var queryStringOperators = map[string]bool{"AND": true, "OR": true, "NOT": true}
-
-var memoryMessageVectorFieldRE = regexp.MustCompile(`^q_\d+_vec$`)
 
 // VectorFieldSpec describes how a particular engine renders a dense/knn vector
 // mapping property. Elasticsearch and OpenSearch use different mapping syntax,
@@ -51,7 +43,7 @@ var OSVectorField = VectorFieldSpec{
 	IndexKnnbool: true,
 }
 
-func BuildQueryStringQuery(matchText *types.MatchTextExpr, isSkillIndex, isMemoryIndex bool) map[string]interface{} {
+func BuildQueryStringQuery(matchText *types.MatchTextExpr) map[string]interface{} {
 	if matchText == nil {
 		return nil
 	}
@@ -65,19 +57,7 @@ func BuildQueryStringQuery(matchText *types.MatchTextExpr, isSkillIndex, isMemor
 
 	fields := matchText.Fields
 	if fields == nil || len(fields) == 0 {
-		if isSkillIndex {
-			fields = []string{"name_tks^10", "tags_tks^5", "description_tks^3", "content_tks^1"}
-		} else if isMemoryIndex {
-			fields = []string{"tokenized_content_ltks"}
-		} else {
-			fields = []string{"title_tks^10", "title_sm_tks^5", "important_kwd^30", "important_tks^20", "question_tks^20", "content_ltks^2", "content_sm_ltks"}
-		}
-	}
-	if isSkillIndex {
-		fields = MapSkillSearchFields(fields)
-	}
-	if isMemoryIndex {
-		fields = MapMemoryMessageESFields(fields, true)
+		fields = []string{"title_tks^10", "title_sm_tks^5", "important_kwd^30", "important_tks^20", "question_tks^20", "content_ltks^2", "content_sm_ltks"}
 	}
 
 	boost := 1.0
@@ -286,190 +266,6 @@ func GetChunkScore(chunk map[string]interface{}) float64 {
 	return 0.0
 }
 
-// GetDefaultSkillMapping returns the fallback skill-index mapping. vf selects
-// the vector flavour: Elasticsearch uses dense_vector/dims/similarity with no
-// index.knn setting, OpenSearch uses knn_vector/dimension/space_type and sets
-// index.knn=true (OpenSearch rejects dense_vector mappings).
-func GetDefaultSkillMapping(vf VectorFieldSpec) map[string]interface{} {
-	settings := map[string]interface{}{
-		"number_of_shards":   1,
-		"number_of_replicas": 0,
-		"refresh_interval":   "1000ms",
-	}
-	if vf.IndexKnnbool {
-		// OpenSearch requires index.knn=true for knn_vector; the original
-		// per-engine mapping nested every index setting under settings.index.
-		settings = map[string]interface{}{
-			"index": map[string]interface{}{
-				"number_of_shards":   1,
-				"number_of_replicas": 0,
-				"refresh_interval":   "1000ms",
-				"knn":                true,
-			},
-		}
-	}
-
-	// Vector columns follow the shared "q_<dim>_vec" convention. The only
-	// engine-specific part is the mapping syntax, injected through vf.
-	vectorDims := []int{4096, 3584, 3072, 2560, 2048, 1536, 1024, 768, 512, 384, 256}
-	properties := map[string]interface{}{
-		"skill_id": map[string]interface{}{
-			"type":  "keyword",
-			"store": true,
-		},
-		"name": map[string]interface{}{
-			"type":  "text",
-			"index": false,
-			"store": true,
-		},
-		"name_tks": map[string]interface{}{
-			"type":     "text",
-			"analyzer": "whitespace",
-			"store":    true,
-		},
-		"tags": map[string]interface{}{
-			"type":  "text",
-			"index": false,
-			"store": true,
-		},
-		"tags_tks": map[string]interface{}{
-			"type":     "text",
-			"analyzer": "whitespace",
-			"store":    true,
-		},
-		"description": map[string]interface{}{
-			"type":  "text",
-			"index": false,
-			"store": true,
-		},
-		"description_tks": map[string]interface{}{
-			"type":     "text",
-			"analyzer": "whitespace",
-			"store":    true,
-		},
-		"content": map[string]interface{}{
-			"type":  "text",
-			"index": false,
-			"store": true,
-		},
-		"content_tks": map[string]interface{}{
-			"type":     "text",
-			"analyzer": "whitespace",
-			"store":    true,
-		},
-		"version": map[string]interface{}{
-			"type":  "keyword",
-			"store": true,
-		},
-		"status": map[string]interface{}{
-			"type":  "keyword",
-			"store": true,
-		},
-		"create_time": map[string]interface{}{
-			"type":  "long",
-			"store": true,
-		},
-		"update_time": map[string]interface{}{
-			"type":  "long",
-			"store": true,
-		},
-	}
-	for _, dim := range vectorDims {
-		properties[common.VectorColumnName(dim)] = map[string]interface{}{
-			"type":     vf.Type,
-			vf.DimsKey: dim,
-			"index":    true,
-			vf.SimKey:  vf.SimValue,
-		}
-	}
-
-	return map[string]interface{}{
-		"settings": settings,
-		"mappings": map[string]interface{}{
-			"dynamic":    false,
-			"properties": properties,
-		},
-	}
-}
-
-// GetMemoryMessageMapping returns the memory-message index mapping. vf selects
-// the vector flavour: Elasticsearch uses dense_vector with no index.knn setting,
-// OpenSearch uses knn_vector and must set settings.index.knn=true (otherwise
-// the knn_vector field cannot be created).
-func GetMemoryMessageMapping(vectorSize int, vf VectorFieldSpec) map[string]interface{} {
-	vectorField := MemoryMessageVectorField(vectorSize)
-	settings := map[string]interface{}{
-		"number_of_shards":   1,
-		"number_of_replicas": 0,
-	}
-	if vf.IndexKnnbool {
-		settings["index"] = map[string]interface{}{
-			"knn": true,
-		}
-	}
-	return map[string]interface{}{
-		"settings": settings,
-		"mappings": map[string]interface{}{
-			"properties": map[string]interface{}{
-				"id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"doc_id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"kb_id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"memory_id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"user_id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"agent_id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"session_id": map[string]interface{}{
-					"type": "keyword",
-				},
-				"message_id": map[string]interface{}{
-					"type": "long",
-				},
-				"source_id": map[string]interface{}{
-					"type": "long",
-				},
-				"message_type_kwd": map[string]interface{}{
-					"type": "keyword",
-				},
-				"status_int": map[string]interface{}{
-					"type": "integer",
-				},
-				"content_ltks": map[string]interface{}{
-					"type":     "text",
-					"analyzer": "whitespace",
-				},
-				"tokenized_content_ltks": map[string]interface{}{
-					"type":     "text",
-					"analyzer": "whitespace",
-				},
-				"valid_at": map[string]interface{}{
-					"type":   "date",
-					"format": "yyyy-MM-dd HH:mm:ss||strict_date_optional_time||epoch_millis",
-				},
-				"invalid_at": map[string]interface{}{
-					"type":   "date",
-					"format": "yyyy-MM-dd HH:mm:ss||strict_date_optional_time||epoch_millis",
-				},
-				"forget_at": map[string]interface{}{
-					"type":   "date",
-					"format": "yyyy-MM-dd HH:mm:ss||strict_date_optional_time||epoch_millis",
-				},
-				vectorField: MemoryMessageVectorProperty(vectorSize, vf),
-			},
-		},
-	}
-}
-
 func IsASCIILetter(c byte) bool {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
@@ -481,46 +277,6 @@ func IsLatinKeyword(keyword string) bool {
 		}
 	}
 	return keyword != ""
-}
-
-// LoadSkillMapping reads the engine-specific skill-index mapping file. The
-// caller must pass the correct file for its engine (conf/skill_es_mapping.json
-// for Elasticsearch, conf/skill_os_mapping.json for OpenSearch) together with
-// the matching vf: OpenSearch rejects the dense_vector syntax in the ES file,
-// so the loader must never silently substitute one engine's file or default
-// for the other. When the file is missing the engine-correct default mapping
-// (built from vf) is returned as a graceful fallback, preserving the original
-// per-engine behaviour; a parse error is still surfaced as an error.
-func LoadSkillMapping(filename string, vf VectorFieldSpec) (map[string]interface{}, error) {
-	base := filepath.Base(filename)
-	possiblePaths := []string{
-		filename,
-		"../conf/" + base,
-		"/app/conf/" + base,
-	}
-
-	var data []byte
-	var err error
-	for _, path := range possiblePaths {
-		data, err = os.ReadFile(path)
-		if err == nil {
-			break
-		}
-	}
-
-	if err != nil {
-		// File missing: fall back to the engine-correct default rather than
-		// erroring, matching the original per-engine behaviour. The default is
-		// built from vf so it carries the correct vector flavour.
-		return GetDefaultSkillMapping(vf), nil
-	}
-
-	var mapping map[string]interface{}
-	if err := json.Unmarshal(data, &mapping); err != nil {
-		return nil, fmt.Errorf("failed to parse skill mapping %q: %w", filename, err)
-	}
-
-	return mapping, nil
 }
 
 func LowerCaseQueryText(text string) string {
@@ -563,196 +319,6 @@ func LowerCaseQueryText(text string) string {
 		}
 	}
 	return b.String()
-}
-
-func MapMemoryMessageESConditionFields(condition map[string]interface{}) map[string]interface{} {
-	mapped := make(map[string]interface{}, len(condition))
-	for k, v := range condition {
-		mapped[MapMemoryMessageESField(k, false)] = v
-	}
-	return mapped
-}
-
-func MapMemoryMessageESField(field string, useTokenizedContent bool) string {
-	name := field
-	boost := ""
-	if base, suffix, ok := strings.Cut(field, "^"); ok {
-		name = base
-		boost = "^" + suffix
-	}
-
-	switch name {
-	case "message_type":
-		name = "message_type_kwd"
-	case "status":
-		name = "status_int"
-	case "content":
-		if useTokenizedContent {
-			name = "tokenized_content_ltks"
-		} else {
-			name = "content_ltks"
-		}
-	}
-	return name + boost
-}
-
-func MapMemoryMessageESFields(fields []string, useTokenizedContent bool) []string {
-	if len(fields) == 0 {
-		return fields
-	}
-	mapped := make([]string, 0, len(fields))
-	seen := make(map[string]struct{}, len(fields))
-	for _, field := range fields {
-		mappedField := MapMemoryMessageESField(field, useTokenizedContent)
-		if _, ok := seen[mappedField]; ok {
-			continue
-		}
-		seen[mappedField] = struct{}{}
-		mapped = append(mapped, mappedField)
-	}
-	return mapped
-}
-
-func MapMemoryMessageESUpdateFields(newValue map[string]interface{}) map[string]interface{} {
-	doc := make(map[string]interface{}, len(newValue))
-	for k, v := range newValue {
-		switch k {
-		case "remove", "add":
-			doc[k] = v
-		default:
-			doc[MapMemoryMessageESField(k, false)] = v
-		}
-	}
-	// Mirror Python memory/utils/es_conn.py update: writing content
-	// refreshes tokenized_content_ltks before write.
-	if content, ok := newValue["content"].(string); ok {
-		doc["tokenized_content_ltks"] = TokenizeMemoryMessageContent(content)
-	}
-	return doc
-}
-
-func MapMemoryMessageToESDoc(message map[string]interface{}) map[string]interface{} {
-	doc := make(map[string]interface{}, len(message)+2)
-	for k, v := range message {
-		switch k {
-		case "message_type":
-			doc["message_type_kwd"] = v
-		case "status":
-			doc["status_int"] = MemoryMessageStatusInt(v)
-		case "content":
-			content, _ := v.(string)
-			doc["content_ltks"] = content
-			doc["tokenized_content_ltks"] = TokenizeMemoryMessageContent(content)
-		default:
-			doc[k] = v
-		}
-	}
-	return doc
-}
-
-func MapSkillSearchFields(fields []string) []string {
-	mapped := make([]string, 0, len(fields))
-	for _, field := range fields {
-		name, boost, hasBoost := strings.Cut(field, "^")
-		switch name {
-		case "name":
-			name = "name_tks"
-		case "tags":
-			name = "tags_tks"
-		case "description":
-			name = "description_tks"
-		case "content":
-			name = "content_tks"
-		}
-		if hasBoost {
-			mapped = append(mapped, name+"^"+boost)
-		} else {
-			mapped = append(mapped, name)
-		}
-	}
-	return mapped
-}
-
-func MemoryMessageStatusBool(value interface{}) bool {
-	switch v := value.(type) {
-	case bool:
-		return v
-	case int:
-		return v != 0
-	case int64:
-		return v != 0
-	case float64:
-		return v != 0
-	case json.Number:
-		n, err := v.Int64()
-		return err == nil && n != 0
-	case string:
-		return v != "" && v != "0" && !strings.EqualFold(v, "false")
-	default:
-		return false
-	}
-}
-
-func MemoryMessageStatusInt(value interface{}) int {
-	if MemoryMessageStatusBool(value) {
-		return 1
-	}
-	return 0
-}
-
-func MemoryMessageVectorField(vectorSize int) string {
-	return common.VectorColumnName(vectorSize)
-}
-
-// MemoryMessageVectorProperty returns the vector mapping property for the
-// memory-message index. vf selects the engine flavour (dense_vector for
-// Elasticsearch, knn_vector for OpenSearch).
-func MemoryMessageVectorProperty(vectorSize int, vf VectorFieldSpec) map[string]interface{} {
-	return map[string]interface{}{
-		"type":     vf.Type,
-		vf.DimsKey: vectorSize,
-		"index":    true,
-		vf.SimKey:  vf.SimValue,
-	}
-}
-
-// SkillVectorProperty returns the vector mapping property for a skill index.
-func SkillVectorProperty(vectorSize int, vf VectorFieldSpec) map[string]interface{} {
-	return MemoryMessageVectorProperty(vectorSize, vf)
-}
-
-func NormalizeMemoryMessageChunks(chunks []map[string]interface{}) {
-	for _, chunk := range chunks {
-		for key, val := range chunk {
-			if memoryMessageVectorFieldRE.MatchString(key) {
-				chunk["content_embed"] = val
-				delete(chunk, key)
-			}
-		}
-		if val, ok := chunk["message_type_kwd"]; ok {
-			chunk["message_type"] = val
-			delete(chunk, "message_type_kwd")
-		}
-		if val, ok := chunk["status_int"]; ok {
-			chunk["status"] = MemoryMessageStatusBool(val)
-			delete(chunk, "status_int")
-		}
-		if val, ok := chunk["content_ltks"]; ok {
-			chunk["content"] = val
-			delete(chunk, "content_ltks")
-		}
-	}
-}
-
-func ParseMemoryMessageVectorSize(field string) (int, bool) {
-	if !memoryMessageVectorFieldRE.MatchString(field) {
-		return 0, false
-	}
-	dim, ok := common.VectorColumnDim(field)
-	if !ok || dim <= 0 {
-		return 0, false
-	}
-	return dim, true
 }
 
 func ParseOrderByExpr(orderBy *types.OrderByExpr) []map[string]interface{} {
@@ -938,18 +504,4 @@ func ToFloat64(v interface{}) (float64, bool) {
 		return float64(val), true
 	}
 	return 0, false
-}
-
-func TokenizeMemoryMessageContent(content string) string {
-	tokenized, err := tokenizer.Tokenize(content)
-	if err != nil {
-		common.Warn("memory message tokenize failed, storing raw content", zap.Error(err))
-		return content
-	}
-	fine, err := tokenizer.FineGrainedTokenize(tokenized)
-	if err != nil {
-		common.Warn("memory message fine-grained tokenize failed, storing coarse tokens", zap.Error(err))
-		return tokenized
-	}
-	return fine
 }

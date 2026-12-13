@@ -48,7 +48,7 @@ type artifactVersionBatch struct {
 	// then removed is stored once, as the removal.
 	index map[string]int
 	// rows are the dataset-level compiled rows the same batch wrote (entities,
-	// relations, skill/nav rows, structure buckets, graph projections). They are
+	// relations, nav rows, structure buckets, graph projections). They are
 	// not pages - a page has its own commit history - but they belong to the same
 	// regeneration, so they close under the same version: the version is what a
 	// restore anchors them to, and it does not exist until the batch flushes.

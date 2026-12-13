@@ -26,7 +26,7 @@ Each model entry in a provider JSON file (`conf/models/<provider>.json`) or in t
 | `name` | string | Yes | Canonical model identifier (e.g. `gpt-4o`, `claude-opus-4-8`). Must be unique within a provider file. |
 | `context_length` | integer | No | Maximum **context window** in tokens — the total number of tokens (input + output) the model can process in a single request. Previously named `max_tokens` (until PR #17807). |
 | `max_output` | integer | No | Maximum **output generation** in tokens — the upper bound for tokens the model will generate. It may be a fixed vendor limit, or dynamic (computed as `context_length - input_tokens`). See [Vendor Breakdown](#vendor-breakdown). |
-| `model_types` | string[] | Yes | Capabilities of the model. Common values: `chat`, `vision`, `embedding`, `rerank`, `asr`, `tts`, `ocr`, `doc_parse`. |
+| `model_types` | string[] | Yes | Capabilities of the model. Common values: `chat`, `vision`, `embedding`, `rerank`, `asr`, `ocr`, `doc_parse`. |
 | `thinking` | object | No | Extended-thinking configuration (see [Thinking Object](#thinking-object)). |
 | `tools` | object | No | Tool-use capability (see [Tools Object](#tools-object)). |
 | `class` | string | No | Provider-specific model class used to select the correct driver (e.g. `glm`, `kimi`). |
@@ -260,7 +260,6 @@ The following providers are **aggregators** — they host models from multiple u
 | `embedding` | Text embedding vectors |
 | `rerank` | Document re-ranking |
 | `asr` | Automatic speech recognition (speech-to-text) |
-| `tts` | Text-to-speech |
 | `ocr` | Optical character recognition |
 | `doc_parse` | Document parsing (PDF, DOCX, etc.) |
 

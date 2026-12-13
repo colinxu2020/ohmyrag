@@ -124,21 +124,13 @@ type gpustackModelsResponse struct {
 	Data []gpustackModelItem `json:"data"`
 }
 
-const (
-	// gpustackImageCategory marks image-generation models, which RAGFlow has no
-	// model type for.
-	gpustackImageCategory = "image"
-	gpustackTTSCategory   = "text_to_speech"
-)
-
 // gpustackCategoryModelTypes maps GPUStack model categories to RAGFlow model
 // types.
 var gpustackCategoryModelTypes = map[string]string{
-	"llm":               modelTypeChat,
-	"embedding":         modelTypeEmbedding,
-	"reranker":          modelTypeRerank,
-	"speech_to_text":    modelTypeASR,
-	gpustackTTSCategory: modelTypeTTS,
+	"llm":            modelTypeChat,
+	"embedding":      modelTypeEmbedding,
+	"reranker":       modelTypeRerank,
+	"speech_to_text": modelTypeASR,
 }
 
 func (g *GPUStackModel) ListModels(ctx context.Context, apiConfig *APIConfig) ([]ListModelResponse, error) {
@@ -159,17 +151,13 @@ func (g *GPUStackModel) ListModels(ctx context.Context, apiConfig *APIConfig) ([
 	categories := g.fetchModelCategories(ctx, url, apiConfig, items)
 	listItems := make([]ModelListItem, 0, len(items))
 	for _, item := range items {
+		if len(item.Meta.Voices) > 0 {
+			continue
+		}
 		if item.ContextLength == nil {
 			item.ContextLength = item.Meta.MaxModelLen
 		}
 		listItems = append(listItems, item.ModelListItem)
-		// Only TTS models declare voices, even when GPUStack filed them under "llm".
-		if len(item.Meta.Voices) > 0 {
-			if categories == nil {
-				categories = make(map[string][]string, len(items))
-			}
-			categories[strings.TrimSpace(item.ID)] = []string{gpustackTTSCategory}
-		}
 	}
 
 	return applyGPUStackCategories(ParseListModel(ModelList{Models: listItems}), categories), nil
@@ -223,11 +211,11 @@ func (g *GPUStackModel) fetchModelCategories(ctx context.Context, url string, ap
 		return nil
 	}
 
-	queried := make([]string, 0, len(gpustackCategoryModelTypes)+1)
+	queried := make([]string, 0, len(gpustackCategoryModelTypes)+2)
 	for category := range gpustackCategoryModelTypes {
 		queried = append(queried, category)
 	}
-	queried = append(queried, gpustackImageCategory)
+	queried = append(queried, "image", "text_to_speech")
 	sort.Strings(queried)
 
 	categories := make(map[string][]string, len(items))
@@ -490,7 +478,7 @@ func (g *GPUStackModel) Balance(ctx context.Context, apiConfig *APIConfig) (map[
 // audioModel reuses the OpenAI audio client. VoxBox, GPUStack's audio backend,
 // answers failures with HTTP 200 and the error in the JSON body.
 func (g *GPUStackModel) audioModel() *OpenAIModel {
-	return &OpenAIModel{baseModel: g.baseModel, skipTTSVoiceValidation: true, detectEmbeddedAudioErrors: true}
+	return &OpenAIModel{baseModel: g.baseModel, detectEmbeddedAudioErrors: true}
 }
 
 func (g *GPUStackModel) TranscribeAudio(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage) (*ASRResponse, error) {
@@ -499,59 +487,6 @@ func (g *GPUStackModel) TranscribeAudio(ctx context.Context, modelName *string, 
 
 func (g *GPUStackModel) TranscribeAudioWithSender(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
 	return g.audioModel().TranscribeAudioWithSender(ctx, modelName, file, apiConfig, asrConfig, modelUsage, sender)
-}
-
-func (g *GPUStackModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return g.audioModel().AudioSpeech(ctx, modelName, audioContent, apiConfig, g.withDefaultVoice(ctx, modelName, apiConfig, ttsConfig), modelUsage)
-}
-
-func (g *GPUStackModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return g.audioModel().AudioSpeechWithSender(ctx, modelName, audioContent, apiConfig, g.withDefaultVoice(ctx, modelName, apiConfig, ttsConfig), modelUsage, sender)
-}
-
-// withDefaultVoice fills in the first voice the model declares when the caller
-// chose none: VoxBox requires one, while chat read-aloud never sends it. A failed
-// lookup leaves the config unchanged so the backend reports the problem.
-func (g *GPUStackModel) withDefaultVoice(ctx context.Context, modelName *string, apiConfig *APIConfig, ttsConfig *TTSConfig) *TTSConfig {
-	if ttsConfig != nil {
-		switch voice := ttsConfig.Params["voice"].(type) {
-		case nil:
-		case string:
-			if strings.TrimSpace(voice) != "" {
-				return ttsConfig
-			}
-		default:
-			return ttsConfig
-		}
-	}
-	if modelName == nil || strings.TrimSpace(g.baseModel.URLSuffix.Models) == "" {
-		return ttsConfig
-	}
-	url, err := g.baseModel.EndpointURL(apiConfig, g.baseModel.URLSuffix.Models)
-	if err != nil {
-		return ttsConfig
-	}
-	items, err := g.fetchModels(ctx, url+"?with_meta=true", apiConfig)
-	if err != nil {
-		common.Warn("gpustack: failed to look up model voices", zap.String("model", *modelName), zap.Error(err))
-		return ttsConfig
-	}
-	for _, item := range items {
-		if item.ID != *modelName || len(item.Meta.Voices) == 0 {
-			continue
-		}
-		withVoice := TTSConfig{Params: map[string]interface{}{"voice": item.Meta.Voices[0]}}
-		if ttsConfig != nil {
-			withVoice.Format = ttsConfig.Format
-			for key, value := range ttsConfig.Params {
-				if key != "voice" {
-					withVoice.Params[key] = value
-				}
-			}
-		}
-		return &withVoice
-	}
-	return ttsConfig
 }
 
 func (g *GPUStackModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {

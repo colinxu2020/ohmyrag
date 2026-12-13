@@ -50,7 +50,6 @@ Use this file as the local operating guide for the current codebase. Prefer the 
 - `internal/server/`: server bootstrap/config wiring.
 - `internal/syncer/`: Go file synchronization service and connectors.
 - `internal/rag/`: Go retrieval and RAG logic.
-- `internal/harness/`: graph-based agent framework (Pregel-style execution, Agent Development Kit); not yet wired into the OSS server entrypoint.
 - `web/`: frontend application.
 - `docker/`: local and production compose files.
 - `sdk/python/`: Python client SDK, published by `release-python.yml` and tested in CI against the Go API.

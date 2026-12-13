@@ -1187,16 +1187,6 @@ func (b *BedrockModel) TranscribeAudioWithSender(ctx context.Context, modelName 
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", b.Name())
 }
 
-// AudioSpeech is not exposed by Bedrock. Text-to-speech on AWS lives
-// in Amazon Polly, a separate service.
-func (b *BedrockModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", b.Name())
-}
-
-func (b *BedrockModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", b.Name())
-}
-
 // OCRFile is not exposed by Bedrock. OCR on AWS lives in Amazon
 // Textract, a separate service.
 func (b *BedrockModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {

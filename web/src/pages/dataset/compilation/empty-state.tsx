@@ -15,7 +15,6 @@ interface ICompilationEmptyStateProps {
 
 const TitleKeyMap: Record<EmptyStateType, string> = {
   [ViewMode.LlmWiki]: 'knowledgeCompilation.noWikiPages',
-  [ViewMode.Skills]: 'knowledgeCompilation.noSkills',
   [ViewMode.Graph]: 'knowledgeCompilation.noStructureGraph',
   [ViewMode.MindMap]: 'knowledgeCompilation.noStructureMindmap',
   ...EmptyStateTitleKeyMap,

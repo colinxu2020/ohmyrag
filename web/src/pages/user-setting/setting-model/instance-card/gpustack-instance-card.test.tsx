@@ -236,7 +236,7 @@ describe('GPUStackInstanceCard draft', () => {
       code: 0,
       data: [
         { name: 'writer', model_types: ['chat'], max_tokens: 4096 },
-        { name: 'voice', model_types: ['tts'], max_tokens: 0 },
+        { name: 'transcriber', model_types: ['asr'], max_tokens: 0 },
       ],
     });
     renderDraft();

@@ -56,7 +56,7 @@ func TestSeedSystemSettingsInsertsMissingAndKeepsExisting(t *testing.T) {
 	body := `{"system_settings":[
 		{"name":"enable_whitelist","source":"variable","data_type":"bool","value":"true"},
 		{"name":"mail.timeout","source":"variable","data_type":"integer","value":"10"},
-		{"name":"sandbox.provider_type","source":"variable","data_type":"string","value":"self_managed"},
+		{"name":"mail.host","source":"variable","data_type":"string","value":"example.org"},
 		{"name":"","source":"variable","data_type":"string","value":""}
 	]}`
 	path := filepath.Join(t.TempDir(), "system_settings.json")

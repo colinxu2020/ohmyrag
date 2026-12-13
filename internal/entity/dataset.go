@@ -87,7 +87,6 @@ const (
 	PipelineTaskTypeRAPTOR   PipelineTaskType = "RAPTOR"
 	PipelineTaskTypeGraphRAG PipelineTaskType = "GraphRAG"
 	PipelineTaskTypeMindmap  PipelineTaskType = "Mindmap"
-	PipelineTaskTypeMemory   PipelineTaskType = "Memory"
 	PipelineTaskTypeWiki     PipelineTaskType = "Wiki"
 )
 
@@ -135,8 +134,6 @@ type Knowledgebase struct {
 	MindmapTaskFinishAt    *time.Time `gorm:"column:mindmap_task_finish_at;type:datetime" json:"mindmap_task_finish_at,omitempty"`
 	WikiTaskID             *string    `gorm:"column:wiki_task_id;size:32;index" json:"wiki_task_id,omitempty"`
 	WikiTaskFinishAt       *time.Time `gorm:"column:wiki_task_finish_at" json:"wiki_task_finish_at,omitempty"`
-	SkillTaskID            *string    `gorm:"column:skill_task_id;size:32;index" json:"skill_task_id,omitempty"`
-	SkillTaskFinishAt      *time.Time `gorm:"column:skill_task_finish_at" json:"skill_task_finish_at,omitempty"`
 	// Dataset-level structure merge task state (plan §8, mirror Python
 	// _INDEX_TYPE_TO_TASK_ID_FIELD's per-structure-index entries).
 	StructureGraphTaskID         *string    `gorm:"column:structure_graph_task_id;size:32;index" json:"structure_graph_task_id,omitempty"`

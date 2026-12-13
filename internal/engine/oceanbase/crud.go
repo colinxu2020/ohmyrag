@@ -27,7 +27,7 @@ import (
 	"ragflow/internal/engine/types"
 )
 
-// InsertChunks writes chunks or memory messages with legacy REPLACE semantics.
+// InsertChunks writes chunks with legacy REPLACE semantics.
 func (e *Engine) InsertChunks(ctx context.Context, chunks []map[string]interface{}, baseName, datasetID, language string) ([]string, error) {
 	if len(chunks) == 0 {
 		return []string{}, nil
@@ -64,11 +64,9 @@ func (e *Engine) InsertChunks(ctx context.Context, chunks []map[string]interface
 	// instead of a column it does not have. Read before the transaction so the
 	// metadata query does not borrow a second connection mid-transaction.
 	var schema chunkTableSchema
-	if !strings.HasPrefix(baseName, "memory_") && !strings.HasPrefix(baseName, "skill_") && datasetID != "skill" {
-		schema, err = e.loadChunkTableSchema(ctx, baseName)
-		if err != nil {
-			return nil, err
-		}
+	schema, err = e.loadChunkTableSchema(ctx, baseName)
+	if err != nil {
+		return nil, err
 	}
 
 	tx, err := e.db.BeginTx(ctx, nil)
@@ -78,32 +76,12 @@ func (e *Engine) InsertChunks(ctx context.Context, chunks []map[string]interface
 	defer tx.Rollback()
 	for _, chunk := range chunks {
 		var normalized map[string]interface{}
-		switch {
-		case strings.HasPrefix(baseName, "memory_"):
-			normalized, err = normalizeMemory(chunk)
-			if err != nil {
-				return nil, err
-			}
-			if normalized["memory_id"] == nil {
-				normalized["memory_id"] = datasetID
-			}
-		case strings.HasPrefix(baseName, "skill_") || datasetID == "skill":
-			documentID := stringValue(chunk["skill_id"])
-			if documentID == "" {
-				documentID = stringValue(chunk["id"])
-			}
-			normalized, err = normalizeSkill(chunk, documentID)
-			if err != nil {
-				return nil, err
-			}
-		default:
-			normalized, err = normalizeChunk(chunk, schema.columns)
-			if err != nil {
-				return nil, err
-			}
-			if normalized["kb_id"] == nil || normalized["kb_id"] == "" {
-				normalized["kb_id"] = datasetID
-			}
+		normalized, err = normalizeChunk(chunk, schema.columns)
+		if err != nil {
+			return nil, err
+		}
+		if normalized["kb_id"] == nil || normalized["kb_id"] == "" {
+			normalized["kb_id"] = datasetID
 		}
 		if err := replaceRow(ctx, tx, baseName, normalized); err != nil {
 			return nil, err
@@ -162,19 +140,10 @@ func (e *Engine) GetChunk(ctx context.Context, baseName, chunkID string, dataset
 		return nil, err
 	}
 	if !exists {
-		if kind == "memory" {
-			return nil, fmt.Errorf("%w: %s", types.ErrDocumentNotFound, chunkID)
-		}
 		return nil, nil
 	}
-	identifier := "id"
-	if kind == "skill" {
-		identifier = "skill_id"
-	}
-	condition := map[string]interface{}{identifier: chunkID}
-	if kind == "memory" {
-		condition["memory_id"] = datasetIDs
-	} else if kind == "chunk" {
+	condition := map[string]interface{}{"id": chunkID}
+	if kind == "chunk" {
 		condition["kb_id"] = datasetIDs
 	}
 	whereSQL, args, err := buildFilter(condition, kind, chunkTableSchema{})
@@ -186,9 +155,6 @@ func (e *Engine) GetChunk(ctx context.Context, baseName, chunkID string, dataset
 		return nil, err
 	}
 	if len(rows) == 0 {
-		if kind == "memory" {
-			return nil, fmt.Errorf("%w: %s", types.ErrDocumentNotFound, chunkID)
-		}
 		return nil, nil
 	}
 	return decodeLogicalRow(rows[0], kind, nil), nil
@@ -224,9 +190,7 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 	kind := tableKind(baseName, datasetID)
 	condition = copyMap(condition)
 	_, scopedByDocument := condition["doc_id"]
-	if kind == "memory" {
-		condition["memory_id"] = datasetID
-	} else if kind == "chunk" {
+	if kind == "chunk" {
 		condition["kb_id"] = datasetID
 	}
 	exists, err := e.tableExists(ctx, baseName)
@@ -257,12 +221,8 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 	var extraRemove string
 	for _, rawKey := range sortedColumns(newValue) {
 		key, value := rawKey, newValue[rawKey]
-		if kind == "memory" {
-			key = mapMemoryField(key)
-		} else if kind == "chunk" {
+		if kind == "chunk" {
 			key = mapChunkField(key)
-		} else if kind == "skill" && key == "id" {
-			key = "skill_id"
 		}
 		switch key {
 		case "id":
@@ -335,10 +295,6 @@ func (e *Engine) UpdateChunks(ctx context.Context, condition, newValue map[strin
 			}
 			setParts = append(setParts, quoteIdentifier(key)+" = ?")
 			setArgs = append(setArgs, encoded)
-			if kind == "memory" && key == "content_ltks" {
-				setParts = append(setParts, quoteIdentifier("tokenized_content_ltks")+" = ?")
-				setArgs = append(setArgs, tokenizeMemoryContent(stringValue(value)))
-			}
 			if key == "metadata" && scopedByDocument {
 				metadata := asStringMap(value)
 				if groupID := stringValue(metadata["_group_id"]); groupID != "" {
@@ -383,9 +339,7 @@ func (e *Engine) DeleteChunks(ctx context.Context, condition map[string]interfac
 	}
 	kind := tableKind(baseName, datasetID)
 	condition = copyMap(condition)
-	if kind == "memory" {
-		condition["memory_id"] = datasetID
-	} else if kind == "chunk" {
+	if kind == "chunk" {
 		condition["kb_id"] = datasetID
 	}
 	exists, err := e.tableExists(ctx, baseName)
@@ -414,28 +368,12 @@ func (e *Engine) DeleteChunks(ctx context.Context, condition map[string]interfac
 }
 
 func tableKind(tableName string, datasetIDs ...string) string {
-	for _, datasetID := range datasetIDs {
-		if datasetID == "skill" {
-			return "skill"
-		}
-	}
 	switch {
-	case strings.HasPrefix(tableName, "memory_"):
-		return "memory"
-	case strings.HasPrefix(tableName, "skill_"):
-		return "skill"
 	case strings.HasPrefix(tableName, "ragflow_doc_meta_"):
 		return "metadata"
 	default:
 		return "chunk"
 	}
-}
-
-func mapMemoryField(field string) string {
-	if mapped, ok := memoryFieldToColumn[field]; ok {
-		return mapped
-	}
-	return field
 }
 
 func copyMap(source map[string]interface{}) map[string]interface{} {

@@ -169,50 +169,6 @@ func TestFullTextCTEPGModeSingleColumnGolden(t *testing.T) {
 	}
 }
 
-// TestFullTextCTEPGModeMultiColumnSkillGolden pins the PG-mode UNION form and
-// the skill table's row identifier: branches deduplicate on skill_id, and a
-// 100% minimum_should_match AND-joins the term predicates.
-func TestFullTextCTEPGModeMultiColumnSkillGolden(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatPG}, db)
-	text := &types.MatchTextExpr{
-		Fields:       []string{"name_tks^2", "content_tks"},
-		MatchingText: "deploy",
-		TopN:         50,
-		ExtraOptions: map[string]interface{}{"minimum_should_match": "100%"},
-	}
-	expectLexemeProbe(mock, "deploy", `'deploy':1`)
-	args := &sqlArgs{}
-	got, err := engine.fullTextCTE(context.Background(), "skill_t1", "skill", []string{"skill_id"}, `"space_id" = $1`,
-		[]interface{}{"sp-1"}, text, 50, args)
-	if err != nil {
-		t.Fatal(err)
-	}
-	branch := func(field, weight, filterPart, placeholder string) string {
-		return `(SELECT "skill_id", (GREATEST(ts_rank(to_tsvector('cn_tokenizer', ` + field +
-			`), plainto_tsquery('cn_tokenizer', ` + placeholder + `))) * ` + weight + `) AS "SCORE" FROM "skill_t1" ` +
-			`WHERE (` + filterPart + `) AND (to_tsvector('cn_tokenizer', ` + field + `) @@ plainto_tsquery('cn_tokenizer', ` +
-			placeholder + `)) ORDER BY "SCORE" DESC LIMIT 100)`
-	}
-	want := `SELECT "skill_id", "SCORE" AS _score FROM (SELECT DISTINCT ON ("skill_id") "skill_id", "SCORE" FROM (` +
-		branch(`"name_tks"`, `2`, `"space_id" = $1`, `$2`) + " UNION ALL " +
-		branch(`"content_tks"`, `1`, `"space_id" = $3`, `$4`) +
-		`) AS unioned ORDER BY "skill_id", "SCORE" DESC) AS deduped ORDER BY _score DESC LIMIT 50`
-	if got != want {
-		t.Fatalf("PG skill multi-column CTE =\n%s\nwant\n%s", got, want)
-	}
-	if !reflect.DeepEqual(args.values, []interface{}{"sp-1", "deploy", "sp-1", "deploy"}) {
-		t.Fatalf("args = %#v", args.values)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestPGFullTextCTECJKQuerySplitsServerLexemes is the CJK regression: an
 // unspaced Chinese query parses into several server lexemes, and a
 // minimum_should_match below 100% must OR the per-lexeme predicates — with
@@ -427,73 +383,6 @@ func TestSearchFusionQueryGolden(t *testing.T) {
 	}
 }
 
-// TestSearchSkillFusionUsesSkillIdentifier drives a skill-table hybrid
-// search end to end: the fused join and the projected row key must use
-// skill_id, not id.
-func TestSearchSkillFusionUsesSkillIdentifier(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatPG}, db)
-
-	skillColumns := []string{"skill_id", "name", "name_tks", "content_tks", "q_2_vec"}
-	listSkillColumns := func() {
-		expectCount(mock, tableCountQuery(), "skill_t1")
-		rows := sqlmock.NewRows([]string{"column_name", "data_type", "column_default", "is_nullable"})
-		for _, column := range skillColumns {
-			rows.AddRow(column, "text", nil, "YES")
-		}
-		mock.ExpectQuery(regexp.QuoteMeta(listColumnsQuery)).WithArgs("skill_t1").WillReturnRows(rows)
-	}
-	listSkillColumns()
-	listSkillColumns() // searchFusion re-lists columns for the "*" expansion
-	expectLexemeProbe(mock, "deploy", `'deploy':1`)
-
-	fields := `"content_tks", "name", "name_tks", "q_2_vec", "skill_id"`
-	fulltextScore := `(GREATEST(ts_rank(to_tsvector('cn_tokenizer', "name_tks"), plainto_tsquery('cn_tokenizer', $1))) * 1)`
-	fulltextCTE := `SELECT ` + fields + `, ` + fulltextScore + ` AS _score FROM "skill_t1" ` +
-		`WHERE (1=1) AND (to_tsvector('cn_tokenizer', "name_tks") @@ plainto_tsquery('cn_tokenizer', $1)) ` +
-		`ORDER BY _score DESC LIMIT 10`
-	vectorCTE := `SELECT * FROM (SELECT ` + fields + `, (1 - ("q_2_vec" <=> $2)) AS _score FROM "skill_t1" ` +
-		`WHERE 1=1 ORDER BY "q_2_vec" <=> $3 LIMIT 10) AS knn WHERE _score >= $4`
-	projection := `COALESCE(a."content_tks", b."content_tks") AS "content_tks", ` +
-		`COALESCE(a."name", b."name") AS "name", COALESCE(a."name_tks", b."name_tks") AS "name_tks", ` +
-		`COALESCE(a."q_2_vec", b."q_2_vec") AS "q_2_vec", COALESCE(a."skill_id", b."skill_id") AS "skill_id"`
-	fused := `(COALESCE(a._score, 0) / COALESCE(NULLIF((SELECT MAX(_score) FROM filter_fulltext), 0), 1) * 0.5 + COALESCE(b._score, 0) * 0.5)`
-	query := `WITH filter_fulltext AS (` + fulltextCTE + `), filter_vector AS (` + vectorCTE + `) ` +
-		`SELECT ` + projection + `, ` + fused + ` AS _score ` +
-		`FROM filter_fulltext a FULL OUTER JOIN filter_vector b ON a."skill_id" = b."skill_id" ` +
-		`ORDER BY _score DESC LIMIT 10 OFFSET 0`
-
-	mock.ExpectQuery(regexp.QuoteMeta(query)).
-		WithArgs("deploy", "[0.5,0.25]", "[0.5,0.25]", 0.2).
-		WillReturnRows(sqlmock.NewRows([]string{"skill_id", "name", "_score"}).AddRow("s1", "deploy skill", 0.8))
-
-	result, err := engine.Search(context.Background(), &types.SearchRequest{
-		IndexNames:   []string{"skill_t1"},
-		SelectFields: []string{"*"},
-		Limit:        10,
-		MatchExprs: []interface{}{
-			&types.MatchTextExpr{Fields: []string{"name_tks"}, MatchingText: "deploy", TopN: 10},
-			&types.MatchDenseExpr{VectorColumnName: "q_2_vec", EmbeddingData: []float64{0.5, 0.25},
-				TopN: 10, ExtraOptions: map[string]interface{}{"similarity": 0.2}},
-			&types.FusionExpr{Method: "weighted_sum", TopN: 10,
-				FusionParams: map[string]interface{}{"weights": "0.5,0.5"}},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Chunks) != 1 || result.Chunks[0]["skill_id"] != "s1" {
-		t.Fatalf("chunks = %#v", result.Chunks)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestSearchFusionWeightDegeneration checks that all-or-nothing fusion
 // weights collapse the hybrid path into the single remaining path.
 func TestSearchFusionWeightDegeneration(t *testing.T) {
@@ -547,102 +436,6 @@ func TestSearchFusionWeightDegeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := mock2.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestSearchMemoryFullTextUsesTSQuery pins the memory keyword path, which
-// ranks through to_tsquery instead of the bm25 operator.
-func TestSearchMemoryFullTextUsesTSQuery(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatPG}, db)
-
-	expectCount(mock, tableCountQuery(), "memory_t1")
-	rows := sqlmock.NewRows([]string{"column_name", "data_type", "column_default", "is_nullable"})
-	for _, column := range []string{"id", "memory_id", "content_ltks", "status_int", "forget_at"} {
-		rows.AddRow(column, "text", nil, "YES")
-	}
-	mock.ExpectQuery(regexp.QuoteMeta(listColumnsQuery)).WithArgs("memory_t1").WillReturnRows(rows)
-
-	// The score expression is built after the match predicate, so the
-	// ts_rank placeholder ($3) trails the match placeholder ($2); both run
-	// over the fine-grained tokenized_content_ltks column.
-	query := `SELECT "content_ltks", "id", ts_rank(to_tsvector('simple', COALESCE(tokenized_content_ltks, '')), to_tsquery('simple', $3)) AS _score ` +
-		`FROM "memory_t1" WHERE "memory_id" IN ($1) AND ("forget_at" IS NULL OR "forget_at" = '') ` +
-		`AND to_tsvector('simple', COALESCE(tokenized_content_ltks, '')) @@ to_tsquery('simple', $2) ` +
-		`ORDER BY _score DESC LIMIT 30 OFFSET 0`
-	mock.ExpectQuery(regexp.QuoteMeta(query)).
-		WithArgs("mem-1", "hello & world", "hello & world").
-		WillReturnRows(sqlmock.NewRows([]string{"content_ltks", "id", "_score"}).AddRow("hello world", "m1_1", 0.1))
-
-	result, err := engine.Search(context.Background(), &types.SearchRequest{
-		IndexNames:   []string{"memory_t1"},
-		KbIDs:        []string{"mem-1"},
-		SelectFields: []string{"content"},
-		MatchExprs:   []interface{}{&types.MatchTextExpr{MatchingText: "hello world"}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Chunks) != 1 || result.Chunks[0]["content"] != "hello world" {
-		t.Fatalf("chunks = %#v", result.Chunks)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestSearchMemoryFusionCandidatesGolden pins the memory fusion candidate
-// query that scores vectors over CTE rows.
-func TestSearchMemoryFusionCandidatesGolden(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatPG}, db)
-
-	expectCount(mock, tableCountQuery(), "memory_t1")
-	rows := sqlmock.NewRows([]string{"column_name", "data_type", "column_default", "is_nullable"})
-	for _, column := range []string{"id", "memory_id", "content_ltks", "forget_at", "q_2_vec"} {
-		rows.AddRow(column, "text", nil, "YES")
-	}
-	mock.ExpectQuery(regexp.QuoteMeta(listColumnsQuery)).WithArgs("memory_t1").WillReturnRows(rows)
-
-	score := `(ts_rank(to_tsvector('simple', COALESCE(tokenized_content_ltks, '')), to_tsquery('simple', $3)) * 0.7 + (1 - ("q_2_vec" <=> $4)) * 0.3)`
-	inner := `SELECT "content_ltks", "id", "q_2_vec", ` + score + ` AS _score FROM "memory_t1" ` +
-		`WHERE "memory_id" IN ($1) AND ("forget_at" IS NULL OR "forget_at" = '') ` +
-		`AND to_tsvector('simple', COALESCE(tokenized_content_ltks, '')) @@ to_tsquery('simple', $2) LIMIT 20`
-	query := `SELECT * FROM (` + inner + `) AS candidates WHERE (1 - ("q_2_vec" <=> $5)) >= $6 ORDER BY _score DESC LIMIT 10 OFFSET 0`
-	mock.ExpectQuery(regexp.QuoteMeta(query)).
-		WithArgs("mem-1", "hello", "hello", "[0.5,0.25]", "[0.5,0.25]", 0.2).
-		WillReturnRows(sqlmock.NewRows([]string{"content_ltks", "id", "q_2_vec", "_score"}).
-			AddRow("hello", "m1_1", "[0.5,0.25]", 0.6))
-
-	result, err := engine.Search(context.Background(), &types.SearchRequest{
-		IndexNames:   []string{"memory_t1"},
-		KbIDs:        []string{"mem-1"},
-		SelectFields: []string{"content"},
-		Limit:        10,
-		MatchExprs: []interface{}{
-			&types.MatchTextExpr{MatchingText: "hello", TopN: 10},
-			&types.MatchDenseExpr{VectorColumnName: "q_2_vec", EmbeddingData: []float64{0.5, 0.25},
-				TopN: 10, ExtraOptions: map[string]interface{}{"similarity": 0.2}},
-			&types.FusionExpr{Method: "weighted_sum", TopN: 10,
-				FusionParams: map[string]interface{}{"weights": "0.7,0.3"}},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Chunks) != 1 || result.Chunks[0]["content_embed"] == nil {
-		t.Fatalf("chunks = %#v", result.Chunks)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -728,31 +521,6 @@ func TestSearchSkipsMissingTables(t *testing.T) {
 	}
 }
 
-// TestMemoryTSQuery checks the memory tsquery builder's term joining and
-// escaping.
-func TestMemoryTSQuery(t *testing.T) {
-	cases := []struct {
-		text *types.MatchTextExpr
-		want string
-	}{
-		{&types.MatchTextExpr{MatchingText: "hello world"}, "hello & world"},
-		{&types.MatchTextExpr{MatchingText: "boost~3"}, "boost"},
-		{
-			&types.MatchTextExpr{
-				MatchingText: "ignored",
-				ExtraOptions: map[string]interface{}{"original_query": `user's (input) & more`},
-			},
-			"users & input & more",
-		},
-		{&types.MatchTextExpr{MatchingText: "  "}, ""},
-	}
-	for _, test := range cases {
-		if got := memoryTSQuery(test.text); got != test.want {
-			t.Fatalf("memoryTSQuery(%#v) = %q, want %q", test.text.MatchingText, got, test.want)
-		}
-	}
-}
-
 // TestParseFullTextFields checks "field^weight" specification parsing,
 // including entries without a weight.
 func TestParseFullTextFields(t *testing.T) {
@@ -827,21 +595,6 @@ func TestBuildSearchOutput(t *testing.T) {
 	}
 	if star := buildSearchOutput([]string{"*"}, "chunk", columns, true, nil); !reflect.DeepEqual(star, []string{"*"}) {
 		t.Fatalf("star output = %#v", star)
-	}
-	memory := make(map[string]columnMeta)
-	for _, column := range memoryColumns {
-		memory[column.name] = columnMeta{name: column.name, dataType: column.typeSQL}
-	}
-	memory["q_2_vec"] = columnMeta{name: "q_2_vec", dataType: "text"}
-	memoryOutput := buildSearchOutput([]string{"content", "status", "content_embed"}, "memory", memory, true, nil)
-	if !reflect.DeepEqual(memoryOutput, []string{"content_ltks", "status_int", "q_2_vec", "id"}) {
-		t.Fatalf("memory output = %#v", memoryOutput)
-	}
-	// Skill rows key on skill_id, not id.
-	skill := map[string]columnMeta{"skill_id": {}, "name": {}, "content_tks": {}}
-	skillOutput := buildSearchOutput([]string{"name"}, "skill", skill, true, nil)
-	if !reflect.DeepEqual(skillOutput, []string{"name", "skill_id"}) {
-		t.Fatalf("skill output = %#v", skillOutput)
 	}
 }
 

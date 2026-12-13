@@ -29,7 +29,6 @@ import (
 	"ragflow/internal/entity"
 	taskpkg "ragflow/internal/ingestion/task"
 	"ragflow/internal/ingestion/testutil"
-	servicepkg "ragflow/internal/service"
 )
 
 type startupTaskPublisher struct {
@@ -237,45 +236,6 @@ func TestStopDeadlineStopsStuckWorkerHeartbeat(t *testing.T) {
 	}
 }
 
-// TestStopDeadlineLeavesStuckMemoryHandleUnsettled applies the same broker
-// redelivery rule to memory extraction: a non-cooperative memory runner must
-// not settle its old handle after the ingestor's Stop deadline passes.
-func TestStopDeadlineLeavesStuckMemoryHandleUnsettled(t *testing.T) {
-	ingestor := newUnitIngestor("test-stuck-memory", 1)
-	ingestor.memorySvc = &servicepkg.MemoryMessageService{}
-	ingestor.startWorkerPool()
-
-	release := make(chan struct{})
-	started := make(chan struct{})
-	ingestor.runMemoryTask = func(context.Context, string, string) (servicepkg.MemoryTaskDisposition, error) {
-		close(started)
-		<-release
-		return servicepkg.MemoryTaskAcknowledge, nil
-	}
-
-	handle := &fakeTaskHandle{msg: common.TaskMessage{
-		TaskID:   "memory-stop-timeout",
-		TaskType: common.TaskTypeMemory,
-	}}
-	w := <-ingestor.workerQueue
-	w.inbox <- handle
-	select {
-	case <-started:
-	case <-time.After(2 * time.Second):
-		t.Fatal("worker did not enter memory runner")
-	}
-
-	stopCtx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	ingestor.Stop(stopCtx)
-	cancel()
-
-	close(release)
-	ingestor.workerWg.Wait()
-	if handle.acks.Load() != 0 || handle.nacks.Load() != 0 {
-		t.Fatalf("timed-out memory handle settlement = %d Ack / %d Nack, want none", handle.acks.Load(), handle.nacks.Load())
-	}
-}
-
 // TestPollCancel_ExitsWhenDoneClosed verifies that closing the done channel
 // causes pollCancel to return even when cancelCheck is blocked (e.g. on a
 // long DB query). Without BP3, the initial cancelCheck call runs
@@ -476,42 +436,6 @@ func TestStartSchedulesCreatedTasks(t *testing.T) {
 	}
 	if task.Status != common.SCHEDULED {
 		t.Fatalf("task status = %q, want %q", task.Status, common.SCHEDULED)
-	}
-}
-
-// TestMemoryTaskReconcilerRunsAtStartupAndStopsWithIngestor verifies the
-// recovery loop is owned by the ingestor lifecycle.
-func TestMemoryTaskReconcilerRunsAtStartupAndStopsWithIngestor(t *testing.T) {
-	db := testutil.SetupTestDB(t)
-	cleanup := testutil.ReplaceDBForTest(t, db)
-	defer cleanup()
-
-	ingestor := newUnitIngestor("test-memory-reconciler", 1)
-	ingestor.memorySvc = &servicepkg.MemoryMessageService{}
-	ingestor.memoryReconcileInterval = time.Hour
-	called := make(chan struct{}, 1)
-	ingestor.reconcileMemoryTasks = func(context.Context) error {
-		called <- struct{}{}
-		return nil
-	}
-	ingestor.startMemoryTaskReconciler()
-
-	select {
-	case <-called:
-	case <-time.After(time.Second):
-		t.Fatal("memory task reconciler did not run its startup pass")
-	}
-
-	ingestor.cancel()
-	stopped := make(chan struct{})
-	go func() {
-		ingestor.memoryReconcileWg.Wait()
-		close(stopped)
-	}()
-	select {
-	case <-stopped:
-	case <-time.After(time.Second):
-		t.Fatal("memory task reconciler did not stop with the ingestor context")
 	}
 }
 

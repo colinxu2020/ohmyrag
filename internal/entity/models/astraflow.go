@@ -341,69 +341,6 @@ func (a *AstraflowModel) TranscribeAudioWithSender(ctx context.Context, modelNam
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", a.Name())
 }
 
-func (a *AstraflowModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	if err := a.baseModel.APIConfigCheck(apiConfig); err != nil {
-		return nil, err
-	}
-
-	if audioContent == nil || *audioContent == "" {
-		return nil, fmt.Errorf("text content is missing")
-	}
-
-	url, err := a.baseModel.EndpointURL(apiConfig, a.baseModel.URLSuffix.TTS)
-	if err != nil {
-		return nil, err
-	}
-
-	reqBody := map[string]interface{}{
-		"model": *modelName,
-		"input": *audioContent,
-	}
-
-	if ttsConfig != nil && ttsConfig.Params != nil {
-		for key, value := range ttsConfig.Params {
-			reqBody[key] = value
-		}
-	}
-	if ttsConfig != nil && ttsConfig.Format != "" {
-		reqBody["format"] = ttsConfig.Format
-	}
-
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", *apiConfig.ApiKey))
-
-	resp, err := a.baseModel.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s - %s", resp.Status, string(body))
-	}
-
-	return &TTSResponse{Audio: body}, nil
-}
-
-func (a *AstraflowModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", a.Name())
-}
-
 func (a *AstraflowModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: OCRFile", a.Name())
 }

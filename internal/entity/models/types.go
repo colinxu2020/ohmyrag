@@ -61,9 +61,6 @@ type ModelDriver interface {
 	// TranscribeAudio transcribe audio
 	TranscribeAudio(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage) (*ASRResponse, error)
 	TranscribeAudioWithSender(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error
-	// AudioSpeech convert text to audio
-	AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error)
-	AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error
 	// OCRFile OCR file
 	OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error)
 	// ParseFile parse file
@@ -120,13 +117,6 @@ type RerankResponse struct {
 
 type ASRResponse struct {
 	Text string `json:"text"`
-}
-
-type TTSResponse struct {
-	Audio []byte `json:"audio"`
-	// MediaType is the MIME type of Audio (e.g. "audio/mpeg", "audio/wav").
-	// Empty means the caller's default (audio/mpeg).
-	MediaType string `json:"media_type,omitempty"`
 }
 
 // OCRPage retains the source image dimensions and reading-order blocks.
@@ -313,7 +303,6 @@ type URLSuffix struct {
 	AsyncResult string `json:"async_result"`
 	Embedding   string `json:"embedding"`
 	Rerank      string `json:"rerank"`
-	TTS         string `json:"tts"`
 	ASR         string `json:"asr"`
 	OCR         string `json:"ocr"`
 	// Decision is the TypeSafe System One path: a separate endpoint from chat
@@ -400,11 +389,6 @@ type RerankConfig struct {
 }
 
 type ASRConfig struct {
-	Params map[string]interface{} `json:"params"`
-}
-
-type TTSConfig struct {
-	Format string                 `json:"format"`
 	Params map[string]interface{} `json:"params"`
 }
 
@@ -852,51 +836,6 @@ func (m *ASRModel) Transcribe(ctx context.Context, audioFile *string, config *AS
 // TranscribeWithSender streams transcription results through sender.
 func (m *ASRModel) TranscribeWithSender(ctx context.Context, audioFile *string, config *ASRConfig, usage *common.ModelUsage, sender func(*string, *string) error) error {
 	return m.ModelDriver.TranscribeAudioWithSender(ctx, m.ModelName, audioFile, m.APIConfig, config, usage, sender)
-}
-
-// TTSModel wraps a ModelDriver with text-to-speech configuration.
-type TTSModel struct {
-	ModelDriver ModelDriver
-	ModelName   *string
-	APIConfig   *APIConfig
-	// ModelID is the tenant-model ID of the concrete model (group member)
-	// this wrapper invokes; the model-group failover flip retires exactly it.
-	// Empty when the wrapper was not built from a tenant-model record.
-	ModelID string
-	info    *ModelInfo
-}
-
-// NewTTSModel creates a new TTSModel.
-func NewTTSModel(driver ModelDriver, modelName *string, apiConfig *APIConfig) *TTSModel {
-	return &TTSModel{ModelDriver: driver, ModelName: modelName, APIConfig: apiConfig}
-}
-
-// NewTTSModelWithInfo creates a TTS model with resolved metadata.
-// modelID is the tenant-model ID of the resolved target; the model-group
-// failover flip retires exactly it.
-func NewTTSModelWithInfo(driver ModelDriver, modelName *string, apiConfig *APIConfig, info *ModelInfo, modelID string) *TTSModel {
-	model := NewTTSModel(driver, modelName, apiConfig)
-	model.info = cloneModelInfo(info)
-	model.ModelID = modelID
-	return model
-}
-
-// Info returns metadata for this selected TTS model.
-func (m *TTSModel) Info() *ModelInfo {
-	if m == nil {
-		return nil
-	}
-	return cloneModelInfo(m.info)
-}
-
-// Speech converts text to audio.
-func (m *TTSModel) Speech(ctx context.Context, audioContent *string, config *TTSConfig, usage *common.ModelUsage) (*TTSResponse, error) {
-	return m.ModelDriver.AudioSpeech(ctx, m.ModelName, audioContent, m.APIConfig, config, usage)
-}
-
-// SpeechWithSender streams synthesized audio through sender.
-func (m *TTSModel) SpeechWithSender(ctx context.Context, audioContent *string, config *TTSConfig, usage *common.ModelUsage, sender func(*string, *string) error) error {
-	return m.ModelDriver.AudioSpeechWithSender(ctx, m.ModelName, audioContent, m.APIConfig, config, usage, sender)
 }
 
 // ToolConfig bundles tool-calling configuration for a ChatModel.

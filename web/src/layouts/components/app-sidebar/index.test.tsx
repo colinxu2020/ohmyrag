@@ -6,14 +6,12 @@ const mockToggleDatasetSidebar = jest.fn();
 const mockToggleFilesSidebar = jest.fn();
 const mockToggleSearchSidebar = jest.fn();
 const mockToggleCompilationTemplateSidebar = jest.fn();
-const mockToggleMemorySidebar = jest.fn();
 const mockTogglePrimarySidebar = jest.fn();
 let mockPrimarySidebarCollapsed = false;
 let mockDatasetSidebarCollapsed = false;
 let mockFilesSidebarCollapsed = false;
 let mockSearchSidebarCollapsed = false;
 let mockCompilationTemplateSidebarCollapsed = false;
-let mockMemorySidebarCollapsed = false;
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -44,13 +42,6 @@ jest.mock('@/hooks/use-compilation-template-sidebar-collapse', () => ({
   useCompilationTemplateSidebarCollapse: () => ({
     collapsed: mockCompilationTemplateSidebarCollapsed,
     toggleCollapsed: mockToggleCompilationTemplateSidebar,
-  }),
-}));
-
-jest.mock('@/hooks/use-memory-sidebar-collapse', () => ({
-  useMemorySidebarCollapse: () => ({
-    collapsed: mockMemorySidebarCollapsed,
-    toggleCollapsed: mockToggleMemorySidebar,
   }),
 }));
 
@@ -109,7 +100,6 @@ describe('AppSidebar secondary sidebar expansion', () => {
     mockFilesSidebarCollapsed = false;
     mockSearchSidebarCollapsed = false;
     mockCompilationTemplateSidebarCollapsed = false;
-    mockMemorySidebarCollapsed = false;
   });
 
   it('expands the Library secondary sidebar on the Files route', () => {
@@ -123,16 +113,6 @@ describe('AppSidebar secondary sidebar expansion', () => {
 
     expect(mockToggleFilesSidebar).toHaveBeenCalledTimes(1);
     expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();
-  });
-
-  it('does not show the Library expander on the Skills route', () => {
-    mockFilesSidebarCollapsed = true;
-    renderAppSidebar('/files/skills');
-
-    expect(
-      screen.queryByRole('button', { name: 'sidebar.expandSidebar' }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'RAGFlow' })).toBeInTheDocument();
   });
 
   it('expands the search secondary sidebar on search detail routes', () => {
@@ -167,18 +147,6 @@ describe('AppSidebar secondary sidebar expansion', () => {
     expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();
   });
 
-  it('expands the memory secondary sidebar on memory detail routes', () => {
-    mockMemorySidebarCollapsed = true;
-    renderAppSidebar('/memory/memory-setting/memory-1');
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'sidebar.expandSidebar' }),
-    );
-
-    expect(mockToggleMemorySidebar).toHaveBeenCalledTimes(1);
-    expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();
-  });
-
   it('keeps the dataset expansion behavior on dataset routes', () => {
     mockDatasetSidebarCollapsed = true;
     renderAppSidebar('/dataset/files/dataset-1');
@@ -198,19 +166,12 @@ describe('AppSidebar primary sidebar border', () => {
     mockFilesSidebarCollapsed = false;
     mockSearchSidebarCollapsed = false;
     mockCompilationTemplateSidebarCollapsed = false;
-    mockMemorySidebarCollapsed = false;
   });
 
   it('is hidden on list pages without a secondary sidebar', () => {
     renderAppSidebar('/searches');
 
     expect(screen.getByRole('complementary')).not.toHaveClass('border-r');
-  });
-
-  it('is shown on memory detail routes with a secondary sidebar', () => {
-    renderAppSidebar('/memory/memory-message/memory-1');
-
-    expect(screen.getByRole('complementary')).toHaveClass('border-r');
   });
 
   it('is hidden when the primary sidebar is expanded', () => {

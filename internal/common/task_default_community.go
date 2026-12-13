@@ -18,7 +18,7 @@
 
 package common
 
-// DefaultTier is the ingestion lane the shared admin / memory-wake-up paths
+// DefaultTier is the ingestion lane the admin paths
 // treat as the default. The community build uses the single default lane, which
 // reuses the bare community queue name (TaskSubject) so an OSS split needs no
 // rename and OSS/EE can share one NATS server. The enterprise build
@@ -29,8 +29,7 @@ func DefaultTier() Tier {
 
 // DefaultTierSubject is the JetStream subject of DefaultTier. The community
 // build has a single lane whose subject equals the bare community queue name
-// (TaskSubject), so the admin pull endpoint and the memory wake-up fallback
-// publish to TaskSubject without any edition branching at the call site.
+// (TaskSubject), so the admin pull endpoint uses TaskSubject without any edition branching at the call site.
 func DefaultTierSubject() string {
 	return TaskSubject
 }

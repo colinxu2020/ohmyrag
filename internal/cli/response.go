@@ -314,35 +314,6 @@ func (r *ListSearchesResponse) PrintOut() {
 	}
 }
 
-type ListMemoriesResponse struct {
-	Code         int                    `json:"code"`
-	Data         map[string]interface{} `json:"data"`
-	Message      string                 `json:"message"`
-	Duration     float64
-	OutputFormat OutputFormat
-}
-
-func (r *ListMemoriesResponse) Type() string {
-	return "list_memories"
-}
-
-func (r *ListMemoriesResponse) TimeCost() float64 {
-	return r.Duration
-}
-
-func (r *ListMemoriesResponse) SetOutputFormat(format OutputFormat) {
-	r.OutputFormat = format
-}
-
-func (r *ListMemoriesResponse) PrintOut() {
-	if r.Code == 0 {
-		printListResponse(r.Data, "total_count", "memory_list", r.OutputFormat)
-	} else {
-		fmt.Println("ERROR")
-		fmt.Printf("%d, %s\n", r.Code, r.Message)
-	}
-}
-
 type ChunkResponse struct {
 	Code         int                    `json:"code"`
 	Data         map[string]interface{} `json:"data"`

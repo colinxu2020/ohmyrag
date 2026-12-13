@@ -30,15 +30,10 @@ export enum Routes {
   Files = '/files',
   Dataset = `${Routes.DatasetBase}/${Routes.Files}`,
   Explore = '/explore',
-  Memories = '/memories',
-  Memory = '/memory',
-  MemoryMessage = '/memory-message',
-  MemorySetting = '/memory-setting',
   CompilationTemplates = '/compilation-templates',
   Searches = '/searches',
   Search = '/search',
 
-  Skills = '/files/skills',
   ProfileSetting = '/profile-setting',
   Profile = '/profile',
   Preferences = '/preferences',
@@ -69,7 +64,6 @@ export enum Routes {
   Admin = '/admin',
   AdminServices = `${Admin}/services`,
   AdminUserManagement = `${Admin}/users`,
-  AdminSandboxSettings = `${Admin}/sandbox-settings`,
   AdminRoles = `${Admin}/roles`,
   AdminMonitoring = `${Admin}/monitoring`,
 }
@@ -190,10 +184,6 @@ const routeConfigOptions = [
             path: Routes.Datasets,
             Component: () => import('@/pages/datasets'),
           },
-          {
-            path: Routes.Memories,
-            Component: () => import('@/pages/memories'),
-          },
         ],
       },
       {
@@ -256,20 +246,6 @@ const routeConfigOptions = [
           import('@/pages/user-setting/compilation-templates/edit-next'),
       },
       {
-        path: `${Routes.Memory}`,
-        Component: () => import('@/pages/memory'),
-        children: [
-          {
-            path: `${Routes.Memory}/${Routes.MemoryMessage}/:id`,
-            Component: () => import('@/pages/memory/memory-message'),
-          },
-          {
-            path: `${Routes.Memory}/${Routes.MemorySetting}/:id`,
-            Component: () => import('@/pages/memory/memory-setting'),
-          },
-        ],
-      },
-      {
         path: Routes.Files,
         Component: () => import('@/pages/files/layout'),
         children: [
@@ -278,10 +254,6 @@ const routeConfigOptions = [
             Component: () => import('@/pages/files'),
           },
         ],
-      },
-      {
-        path: Routes.Skills,
-        Component: () => import('@/pages/skills'),
       },
       {
         path: Routes.Integrations,
@@ -351,10 +323,6 @@ const routeConfigOptions = [
               {
                 path: Routes.AdminUserManagement,
                 Component: () => import('@/pages/admin/users'),
-              },
-              {
-                path: Routes.AdminSandboxSettings,
-                Component: () => import('@/pages/admin/sandbox-settings'),
               },
               ...(IS_ENTERPRISE
                 ? [

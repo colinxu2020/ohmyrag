@@ -471,15 +471,6 @@ func (a *AI302Model) TranscribeAudioWithSender(ctx context.Context, modelName *s
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", a.Name())
 }
 
-func (a *AI302Model) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	// TODO https://302ai-en.apifox.cn/225254060e0
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", a.Name())
-}
-
-func (a *AI302Model) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", a.Name())
-}
-
 func (a *AI302Model) OCRFile(ctx context.Context, modelName *string, content []byte, urls *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	if err := a.baseModel.APIConfigCheck(apiConfig); err != nil {
 		return nil, err

@@ -47,8 +47,6 @@ type UserTenant struct {
 	TenantImg2TxtID  *string `gorm:"column:tenant_img2txt_id;size:35" json:"tenant_img2txt_id,omitempty"`
 	RerankID         string  `gorm:"column:rerank_id;size:128;not null;default:''" json:"rerank_id"`
 	TenantRerankID   *string `gorm:"column:tenant_rerank_id;size:35" json:"tenant_rerank_id,omitempty"`
-	TTSID            *string `gorm:"column:tts_id;size:256" json:"tts_id,omitempty"`
-	TenantTTSID      *string `gorm:"column:tenant_tts_id;size:35" json:"tenant_tts_id,omitempty"`
 	OCRID            *string `gorm:"column:ocr_id;size:256" json:"ocr_id,omitempty"`
 	TenantOCRID      *string `gorm:"column:tenant_ocr_id;size:35" json:"tenant_ocr_id,omitempty"`
 	DecisionID       *string `gorm:"column:decision_id;size:256" json:"decision_id,omitempty"`

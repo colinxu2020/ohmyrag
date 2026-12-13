@@ -17,7 +17,7 @@
 import { CardContainer } from '@/components/card-container';
 import { EmptyCardType } from '@/components/empty/constant';
 import { EmptyAppCard } from '@/components/empty/empty';
-import { NavGroupListFilterBar } from '@/layouts/components/nav-group-list-filter-bar';
+import ListFilterBar from '@/components/list-filter-bar';
 import { PrivilegeManagementDialog } from '@/ee/components/privilege-management/privilege-management-dialog';
 import { buildPermissionFilterCollection } from '@/ee/utils/permission-filter';
 import { RenameDialog } from '@/components/rename-dialog';
@@ -125,7 +125,7 @@ export default function SearchList() {
         data-testid="search-list"
       >
         <header className="mb-5 min-w-0 px-5 pt-5">
-          <NavGroupListFilterBar
+          <ListFilterBar
             searchString={searchString}
             onSearchChange={handleInputChange}
             value={filterValue}
@@ -140,7 +140,7 @@ export default function SearchList() {
             >
               <Plus />
             </Button>
-          </NavGroupListFilterBar>
+          </ListFilterBar>
         </header>
 
         {list?.data?.search_apps?.length ? (

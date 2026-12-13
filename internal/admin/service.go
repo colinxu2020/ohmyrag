@@ -22,14 +22,12 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/url"
 	"os"
 	"path/filepath"
-	"ragflow/internal/agent/sandbox"
 	"ragflow/internal/common"
 	"ragflow/internal/compliance"
 	"ragflow/internal/dao"
@@ -68,7 +66,6 @@ type Service struct {
 
 	BillingProductDAO      *dao.BillingProductDAO
 	BillingSubscriptionDAO *dao.BillingSubscriptionDAO
-	MemoryDAO              *dao.MemoryDAO
 	SearchDAO              *dao.SearchDAO
 }
 
@@ -93,7 +90,6 @@ func NewService() *Service {
 
 		BillingProductDAO:      dao.NewBillingProductDAO(),
 		BillingSubscriptionDAO: dao.NewBillingSubscriptionDAO(),
-		MemoryDAO:              dao.NewMemoryDAO(),
 		SearchDAO:              dao.NewSearchDAO(),
 	}
 }
@@ -212,7 +208,6 @@ func (s *Service) CreateUser(ctx context.Context, username, password, role, nick
 	asrModel := ""
 	vlmModel := ""
 	rerankModel := ""
-	var ttsModel *string = nil
 	var ocrModel *string = nil
 	parserIDs := "naive:General,qa:Q&A,manual:Manual,table:Table,paper:Paper,book:Book,laws:Laws,presentation:Presentation,picture:Picture,one:One,audio:Audio,email:Email"
 
@@ -222,8 +217,6 @@ func (s *Service) CreateUser(ctx context.Context, username, password, role, nick
 		asrModel = cfg.GetDefaultASRModel().Name
 		vlmModel = cfg.GetDefaultVisionModel().Name
 		rerankModel = cfg.GetDefaultRerankModel().Name
-		ttsModelStr := cfg.GetDefaultTTSModel().Name
-		ttsModel = &ttsModelStr
 		ocrModelStr := cfg.GetDefaultOCRModel().Name
 		ocrModel = &ocrModelStr
 	}
@@ -255,7 +248,6 @@ func (s *Service) CreateUser(ctx context.Context, username, password, role, nick
 		ASRID:     asrModel,
 		Img2TxtID: vlmModel,
 		RerankID:  rerankModel,
-		TTSID:     ttsModel,
 		OCRID:     ocrModel,
 	}
 	if err = tx.Create(userTenant).Error; err != nil {
@@ -1152,121 +1144,8 @@ func (s *Service) GetVersion() (string, string) {
 	return common.GetRAGFlowVersion(), common.GetRAGFlowType()
 }
 
-// Sandbox methods
-
-// ListSandboxProviders list sandbox providers
-func (s *Service) ListSandboxProviders() ([]map[string]interface{}, error) {
-	return sandbox.ListProviders(), nil
-}
-
-// GetSandboxProviderSchema get sandbox provider schema
-func (s *Service) GetSandboxProviderSchema(providerID string) (map[string]interface{}, error) {
-	schema, err := sandbox.ConfigSchema(providerID)
-	if err != nil {
-		return nil, common.NewCodedError(common.CodeBadRequest, err.Error())
-	}
-	return schema, nil
-}
-
-// GetSandboxConfig get sandbox config
-func (s *Service) GetSandboxConfig(ctx context.Context, providerType string) (map[string]interface{}, error) {
-	settings, err := s.systemSettingsDAO.GetByNamePrefix(ctx, dao.DB, "sandbox.")
-	if err != nil {
-		return nil, err
-	}
-
-	values := make(map[string]string, len(settings))
-	for _, setting := range settings {
-		if _, exists := values[setting.Name]; exists {
-			return nil, fmt.Errorf("duplicate sandbox setting: %s", setting.Name)
-		}
-		values[setting.Name] = setting.Value
-	}
-	if providerType == "" {
-		providerType = "self_managed"
-		if value, exists := values["sandbox.provider_type"]; exists {
-			providerType = value
-		}
-	}
-	schema, err := sandbox.ConfigSchema(providerType)
-	if err != nil {
-		return nil, common.NewCodedError(common.CodeBadRequest, err.Error())
-	}
-
-	raw := values["sandbox."+providerType]
-	var config map[string]interface{}
-	if raw != "" {
-		var value interface{}
-		if err := json.Unmarshal([]byte(raw), &value); err != nil {
-			config = nil
-		} else if value == nil {
-			return nil, common.NewCodedError(common.CodeBadRequest,
-				fmt.Sprintf("sandbox.%s must contain a JSON object", providerType))
-		} else if object, ok := value.(map[string]interface{}); ok {
-			config = object
-		} else {
-			return nil, common.NewCodedError(common.CodeBadRequest,
-				fmt.Sprintf("sandbox.%s must contain a JSON object", providerType))
-		}
-	}
-	if len(config) == 0 {
-		config = make(map[string]interface{})
-		for name, field := range schema {
-			fieldSchema, ok := field.(map[string]any)
-			if !ok {
-				continue
-			}
-			if fieldSchema["readonly"] == true {
-				continue
-			}
-			if value, ok := fieldSchema["default"]; ok && value != nil {
-				config[name] = value
-			}
-		}
-	}
-	return map[string]interface{}{"provider_type": providerType, "config": config}, nil
-}
-
-// SetSandboxConfig set sandbox config
-func (s *Service) SetSandboxConfig(ctx context.Context, providerType string, config map[string]interface{}, setActive bool) (map[string]interface{}, error) {
-	if config == nil {
-		return nil, common.NewCodedError(common.CodeBadRequest, "config must be a JSON object")
-	}
-	if err := sandbox.ValidateConfig(providerType, config); err != nil {
-		return nil, common.NewCodedError(common.CodeBadRequest, err.Error())
-	}
-	encoded, err := json.Marshal(config)
-	if err != nil {
-		return nil, common.NewCodedError(common.CodeBadRequest, fmt.Sprintf("invalid sandbox configuration: %v", err))
-	}
-	err = s.systemSettingsDAO.Transaction(ctx, dao.DB, func(tx *gorm.DB) error {
-		if setActive {
-			if err := s.setVariable(ctx, tx, "sandbox.provider_type", providerType); err != nil {
-				return err
-			}
-		}
-		return s.setVariable(ctx, tx, "sandbox."+providerType, string(encoded))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]interface{}{"provider_type": providerType, "config": config}, nil
-}
-
-// TestSandboxConnection test sandbox connection
-func (s *Service) TestSandboxConnection(ctx context.Context, providerType string, config map[string]interface{}) (map[string]interface{}, error) {
-	result, err := sandbox.TestConnection(ctx, providerType, config)
-	if err != nil {
-		return nil, common.NewCodedError(common.CodeBadRequest, err.Error())
-	}
-	return result, nil
-}
-
-var heartBeatCount int64 = 0
-
 // HandleHeartbeat handle heartbeat
 func (s *Service) HandleHeartbeat(message *common.BaseMessage) (common.ErrorCode, map[string]interface{}, string) {
-	heartBeatCount++
 
 	status := &common.BaseMessage{
 		ServerName: message.ServerName,

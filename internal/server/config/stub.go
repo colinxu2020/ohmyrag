@@ -41,7 +41,6 @@ type DefaultModelsConfig struct {
 	ASRModel       ModelConfig `mapstructure:"asr_model"`
 	VisionModel    ModelConfig `mapstructure:"vision_model"`
 	OCRModel       ModelConfig `mapstructure:"ocr_model"`
-	TTSModel       ModelConfig `mapstructure:"tts_model"`
 }
 
 // BillingConfig carries the billing deployment settings. The OSS build has no
@@ -83,9 +82,6 @@ func (c *Config) GetDefaultVisionModel() ModelConfig { return c.defaultModels.Vi
 
 // GetDefaultOCRModel returns the deployment OCR model, empty in the OSS build.
 func (c *Config) GetDefaultOCRModel() ModelConfig { return c.defaultModels.OCRModel }
-
-// GetDefaultTTSModel returns the deployment TTS model, empty in the OSS build.
-func (c *Config) GetDefaultTTSModel() ModelConfig { return c.defaultModels.TTSModel }
 
 // OAuthConfig carries the OAuth/OIDC login provider settings. The OSS build
 // has no OAuth login.

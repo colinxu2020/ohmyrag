@@ -35,7 +35,6 @@ type SetModelSettingsRequest struct {
 	Img2TxtID    *string                `json:"img2txt_id"`
 	LLMID        *string                `json:"llm_id"`
 	RerankID     *string                `json:"rerank_id"`
-	TTSID        *string                `json:"tts_id"`
 	Raw          map[string]interface{} `json:"-"`
 	DefaultModel *DefaultModelSelection `json:"-"`
 }
@@ -72,7 +71,6 @@ type TenantInfoResponse struct {
 	RerankID  string  `json:"rerank_id"`
 	ASRID     string  `json:"asr_id"`
 	Img2TxtID string  `json:"img2txt_id"`
-	TTSID     string  `json:"tts_id"`
 	ParserIDs string  `json:"parser_ids"`
 	Role      string  `json:"role"`
 }
@@ -101,7 +99,6 @@ func (s *UserTenantService) GetCurrentTenantInfo(ctx context.Context) (*TenantIn
 		RerankID:  modelRefs[entity.ModelTypeRerank],
 		ASRID:     modelRefs[entity.ModelTypeSpeech2Text],
 		Img2TxtID: modelRefs[entity.ModelTypeImage2Text],
-		TTSID:     modelRefs[entity.ModelTypeTTS],
 		ParserIDs: tenant.ParserIDs,
 		Role:      membership.Role,
 	}, nil
@@ -134,7 +131,7 @@ func (s *UserTenantService) GetUserTenantRelationByUserIDWithContext(ctx context
 	return result, nil
 }
 
-var defaultModelTypeNames = [...]string{"chat", "embedding", "rerank", "asr", "vlm", "tts", "ocr", "decision", "scoring"}
+var defaultModelTypeNames = [...]string{"chat", "embedding", "rerank", "asr", "vlm", "ocr", "decision", "scoring"}
 
 // SetModelSettings validates and updates default models on the user's active tenant membership.
 func (s *UserTenantService) SetModelSettings(ctx context.Context, req *SetModelSettingsRequest) (common.ErrorCode, error) {
@@ -276,7 +273,7 @@ func modelSettingField(key string) (string, string, bool) {
 			continue
 		}
 		if key == legacyField || key == idField {
-			nullable := key == idField || legacyField == "tts_id" || legacyField == "ocr_id" || legacyField == "decision_id" || legacyField == "scoring_id"
+			nullable := key == idField || legacyField == "ocr_id" || legacyField == "decision_id" || legacyField == "scoring_id"
 			return legacyField, idField, nullable
 		}
 	}
@@ -333,8 +330,6 @@ func defaultModelFields(modelType string) (string, string, entity.ModelType, err
 		return "asr_id", "tenant_asr_id", entity.ModelTypeSpeech2Text, nil
 	case "vlm", "vision", "image2text":
 		return "img2txt_id", "tenant_img2txt_id", entity.ModelTypeImage2Text, nil
-	case "tts":
-		return "tts_id", "tenant_tts_id", entity.ModelTypeTTS, nil
 	case "ocr":
 		return "ocr_id", "tenant_ocr_id", entity.ModelTypeOCR, nil
 	case "decision":
@@ -380,7 +375,6 @@ func (s *UserTenantService) ListDefaultModels(ctx context.Context) ([]ModelItem,
 		{modelType: "asr", modelBit: entity.ModelTypeSpeech2Text},
 		{modelType: "vlm", modelBit: entity.ModelTypeImage2Text},
 		{modelType: "ocr", modelBit: entity.ModelTypeOCR},
-		{modelType: "tts", modelBit: entity.ModelTypeTTS},
 		{modelType: "decision", modelBit: entity.ModelTypeDecision},
 		{modelType: "scoring", modelBit: entity.ModelTypeScoring},
 	}

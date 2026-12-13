@@ -87,8 +87,6 @@ func (c *CLI) executeFilesystemInner(input string) error {
 	// Build filesystem command
 	var ceCmd *filesystem.Command
 
-	httpClient := c.APIServerClientMap[c.Config.APIClientConfig.CurrentAPIServer]
-
 	switch cmdType {
 	case "ls", "list":
 		// Parse list command arguments
@@ -123,43 +121,6 @@ func (c *CLI) executeFilesystemInner(input string) error {
 		if len(searchOpts.Dirs) > 0 {
 			searchPath = searchOpts.Dirs[0]
 		}
-		// Check if searching skills (supports: "skills" or "skills/space1")
-		if searchPath == "skills" || strings.HasPrefix(searchPath, "skills/") {
-			// Parse space ID from path (e.g., "skills/space1" -> "space1")
-			spaceID := "default"
-			if strings.HasPrefix(searchPath, "skills/") {
-				spaceID = strings.TrimPrefix(searchPath, "skills/")
-				if spaceID == "" {
-					spaceID = "default"
-				}
-			}
-			// Get skill provider and perform search
-			provider := c.ContextEngine.GetProvider("skills")
-			if provider == nil {
-				return fmt.Errorf("skill provider not available")
-			}
-			skillProvider, ok := provider.(*filesystem.SkillProvider)
-			if !ok {
-				return fmt.Errorf("invalid skill provider type")
-			}
-			pageSize := searchOpts.TopK
-			if pageSize <= 0 {
-				pageSize = 10
-			}
-			searchOptions := &filesystem.SearchOptions{
-				Query:  searchOpts.Query,
-				Limit:  pageSize,
-				Offset: 0,
-				TopK:   pageSize,
-			}
-			result, err := skillProvider.Search(context.Background(), spaceID, searchOptions)
-			if err != nil {
-				return err
-			}
-			// Print skill search results with full details
-			c.printSkillSearchResults(result, c.Config.OutputFormat)
-			return nil
-		}
 		ceCmd = &filesystem.Command{
 			Type: filesystem.CommandSearch,
 			Path: searchPath,
@@ -188,34 +149,6 @@ func (c *CLI) executeFilesystemInner(input string) error {
 
 		fmt.Println(string(content))
 		return nil
-	case "install-skill":
-		// Get the file provider and skill provider from the engine
-		fileProvider, ok := c.ContextEngine.GetProvider("files").(*filesystem.FileProvider)
-		if !ok {
-			return fmt.Errorf("file provider not available")
-		}
-		skillProvider := c.ContextEngine.GetProvider("skills")
-		if skillProvider == nil {
-			return fmt.Errorf("skill provider not available")
-		}
-		// Create adapter for HTTPClient
-		httpAdapter := &httpClientAdapter{client: httpClient}
-		cmd := filesystem.NewInstallSkillCommand(httpAdapter, fileProvider, skillProvider)
-		return cmd.Execute(cmdArgs)
-	case "uninstall-skill":
-		skillProvider := c.ContextEngine.GetProvider("skills")
-		if skillProvider == nil {
-			return fmt.Errorf("skill provider not available")
-		}
-		fileProvider := c.ContextEngine.GetProvider("files")
-		if fileProvider == nil {
-			return fmt.Errorf("file provider not available")
-		}
-		// Create adapter for HTTPClient
-		httpAdapter := &httpClientAdapter{client: httpClient}
-		fileProv, _ := fileProvider.(*filesystem.FileProvider)
-		cmd := filesystem.NewUninstallSkillCommand(httpAdapter, skillProvider, fileProv)
-		return cmd.Execute(cmdArgs)
 	default:
 		return fmt.Errorf("unknown filesystem command: %s", cmdType)
 	}
@@ -432,96 +365,6 @@ func (c *CLI) printFilesystemResult(result *filesystem.Result, cmdType filesyste
 		// Cat output is handled differently - it returns []byte, not *Result
 		// This case should not be reached in normal flow since Cat returns []byte directly
 		fmt.Println("Content retrieved")
-	}
-}
-
-// printSkillSearchResults prints skill search results with full details
-func (c *CLI) printSkillSearchResults(result *filesystem.Result, format OutputFormat) {
-	if result == nil || len(result.Nodes) == 0 {
-		if format == OutputFormatJSON {
-			fmt.Println("[]")
-		} else {
-			fmt.Println("No skills found")
-		}
-		return
-	}
-
-	// Skill search result structure
-	type skillSearchResult struct {
-		SkillID     string  `json:"skill_id"`
-		Name        string  `json:"name"`
-		Description string  `json:"description"`
-		Tags        string  `json:"tags"`
-		Score       float64 `json:"score"`
-		BM25Score   float64 `json:"bm25_score"`
-		VectorScore float64 `json:"vector_score"`
-	}
-
-	results := make([]skillSearchResult, 0, len(result.Nodes))
-	for _, node := range result.Nodes {
-		// Extract metadata
-		skillID := ""
-		if id, ok := node.Metadata["skill_id"].(string); ok {
-			skillID = id
-		}
-		description := ""
-		if desc, ok := node.Metadata["description"].(string); ok {
-			description = desc
-		}
-		tags := ""
-		if t, ok := node.Metadata["tags"].([]string); ok {
-			tags = strings.Join(t, ", ")
-		}
-		var score, bm25Score, vectorScore float64
-		if s, ok := node.Metadata["score"].(float64); ok {
-			score = s
-		}
-		if b, ok := node.Metadata["bm25_score"].(float64); ok {
-			bm25Score = b
-		}
-		if v, ok := node.Metadata["vector_score"].(float64); ok {
-			vectorScore = v
-		}
-
-		results = append(results, skillSearchResult{
-			SkillID:     skillID,
-			Name:        node.Name,
-			Description: description,
-			Tags:        tags,
-			Score:       score,
-			BM25Score:   bm25Score,
-			VectorScore: vectorScore,
-		})
-	}
-
-	if format == OutputFormatJSON {
-		jsonData, err := json.MarshalIndent(results, "", "  ")
-		if err != nil {
-			fmt.Printf("Error marshaling JSON: %v\n", err)
-			return
-		}
-		fmt.Println(string(jsonData))
-	} else if format == OutputFormatPlain {
-		fmt.Printf("Found %d skill(s):\n", len(results))
-		for _, sr := range results {
-			fmt.Printf("\nName: %s\n", sr.Name)
-			fmt.Printf("Skill ID: %s\n", sr.SkillID)
-			fmt.Printf("Description: %s\n", sr.Description)
-			fmt.Printf("Tags: %s\n", sr.Tags)
-			fmt.Printf("Score: %.6f (BM25: %.6f, Vector: %.6f)\n", sr.Score, sr.BM25Score, sr.VectorScore)
-		}
-	} else {
-		// Table format
-		fmt.Printf("Found %d skill(s):\n", len(results))
-		fmt.Println()
-		for _, sr := range results {
-			fmt.Printf("Name:        %s\n", sr.Name)
-			fmt.Printf("Skill ID:    %s\n", sr.SkillID)
-			fmt.Printf("Description: %s\n", sr.Description)
-			fmt.Printf("Tags:        %s\n", sr.Tags)
-			fmt.Printf("Score:       %.6f (BM25: %.6f, Vector: %.6f)\n", sr.Score, sr.BM25Score, sr.VectorScore)
-			fmt.Println()
-		}
 	}
 }
 

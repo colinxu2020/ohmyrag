@@ -19,6 +19,5 @@
 export const ListDeletionKey = {
   KnowledgeList: 'knowledgeList',
   SearchList: 'searchList',
-  MemoryList: 'memoryList',
   FileList: 'fileList',
 } as const;

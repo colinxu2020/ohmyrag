@@ -36,8 +36,7 @@ const SkeletonCardCount = 3;
 
 export function Recents() {
   const { t } = useTranslation();
-  const { navigateToDataset, navigateToMemory, navigateToSearch } =
-    useNavigatePage();
+  const { navigateToDataset, navigateToSearch } = useNavigatePage();
   const { recentApps, isLoading } = useFetchRecentApps();
 
   const handleOpen = useCallback(
@@ -46,15 +45,12 @@ export function Recents() {
         case RecentAppType.Dataset:
           navigateToDataset(recent.id)();
           break;
-        case RecentAppType.Memory:
-          navigateToMemory(recent.id)();
-          break;
         case RecentAppType.Search:
           navigateToSearch(recent.id)();
           break;
       }
     },
-    [navigateToDataset, navigateToMemory, navigateToSearch],
+    [navigateToDataset, navigateToSearch],
   );
 
   return (

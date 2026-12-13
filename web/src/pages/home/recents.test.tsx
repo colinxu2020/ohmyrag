@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 const mockNavigateToDataset = jest.fn();
-const mockNavigateToMemory = jest.fn();
 const mockNavigateToSearch = jest.fn();
 
 const mockUseFetchRecentApps = jest.fn();
@@ -13,7 +12,6 @@ jest.mock('react-i18next', () => ({
 jest.mock('@/hooks/logic-hooks/navigate-hooks', () => ({
   useNavigatePage: () => ({
     navigateToDataset: (id: string) => () => mockNavigateToDataset(id),
-    navigateToMemory: (id: string) => () => mockNavigateToMemory(id),
     navigateToSearch: (id: string) => () => mockNavigateToSearch(id),
   }),
 }));
@@ -32,12 +30,6 @@ const RecentApps = [
     type: RecentAppType.Dataset,
     name: 'Dataset',
     update_time: 50,
-  },
-  {
-    id: 'memory-1',
-    type: RecentAppType.Memory,
-    name: 'Memory',
-    update_time: 40,
   },
   {
     id: 'search-1',
@@ -84,11 +76,9 @@ describe('Recents', () => {
     expect(screen.getByText('home.recents')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Dataset'));
-    fireEvent.click(screen.getByText('Memory'));
     fireEvent.click(screen.getByText('Search'));
 
     expect(mockNavigateToDataset).toHaveBeenCalledWith('dataset-1');
-    expect(mockNavigateToMemory).toHaveBeenCalledWith('memory-1');
     expect(mockNavigateToSearch).toHaveBeenCalledWith('search-1');
   });
 

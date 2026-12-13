@@ -22,7 +22,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/engine"
-	"ragflow/internal/engine/kvrocks"
 	"ragflow/internal/ingestion/task"
 	_ "ragflow/internal/ingestion/wire"
 	"ragflow/internal/service"
@@ -35,7 +34,6 @@ import (
 // Services holds the production dependencies shared by API and ingestion.
 type Services struct {
 	MetadataService  *service.MetadataService
-	MemoryService    *service.MemoryService
 	ModelFactory     *service.ModelFactory
 	ModelCallService *service.ModelCallService
 }
@@ -62,7 +60,6 @@ func InitializeTokenizer() (func(), error) {
 func NewServices() *Services {
 	services := &Services{
 		MetadataService:  service.NewMetadataService(),
-		MemoryService:    service.NewMemoryService(dao.DB, engine.Get(), service.WithMemoryKvrocks(kvrocks.Get()), service.WithMemoryMQEngine(engine.GetMessageQueueEngine())),
 		ModelFactory:     service.NewModelFactory(),
 		ModelCallService: service.NewModelCallService(),
 	}

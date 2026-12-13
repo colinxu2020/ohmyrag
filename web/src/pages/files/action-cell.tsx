@@ -56,7 +56,6 @@ export function ActionCell({
 
   const { downloadFile } = useDownloadFile();
   const isFolder = isFolderType(record.type);
-  const isSkillsFolder = isFolder && record.name.toLowerCase() === 'skills';
   const extension = getExtension(record.name);
   const isKnowledgeBase = isKnowledgeBaseType(record.source_type);
 
@@ -93,10 +92,6 @@ export function ActionCell({
       });
     }
   }, [handleRemoveFile, documentId, setRowSelection]);
-
-  if (isSkillsFolder) {
-    return null;
-  }
 
   return (
     <section className="flex gap-2 items-center text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity">

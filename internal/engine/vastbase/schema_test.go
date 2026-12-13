@@ -62,47 +62,6 @@ func expectIndexProvision(mock sqlmock.Sqlmock, table, indexName, ddl string) {
 	expectCount(mock, indexCountQuery(), table, indexName)
 }
 
-// TestCreateMemoryStoreDDLGolden pins the memory table's CREATE TABLE and
-// companion DDL.
-func TestCreateMemoryStoreDDLGolden(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatPG}, db)
-
-	createTable := `CREATE TABLE IF NOT EXISTS "memory_t1" (` +
-		`"id" varchar(256) NOT NULL PRIMARY KEY, "message_id" varchar(256) DEFAULT '', ` +
-		`"message_type_kwd" varchar(64) DEFAULT '', "source_id" text DEFAULT '', ` +
-		`"memory_id" varchar(256) DEFAULT '', "user_id" varchar(256) DEFAULT '', ` +
-		`"agent_id" varchar(256) DEFAULT '', "session_id" varchar(256) DEFAULT '', ` +
-		`"zone_id" integer DEFAULT 0, "valid_at" varchar(64) DEFAULT '', ` +
-		`"invalid_at" varchar(64) DEFAULT '', "forget_at" varchar(64) DEFAULT '', ` +
-		`"status_int" integer DEFAULT 1, "content_ltks" text DEFAULT '', ` +
-		`"tokenized_content_ltks" text DEFAULT '')`
-
-	// ensureTable: absent probe, DDL, existence confirmation.
-	mock.ExpectQuery(regexp.QuoteMeta(tableCountQuery())).WithArgs("memory_t1").
-		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-	mock.ExpectExec(regexp.QuoteMeta(createTable)).WillReturnResult(sqlmock.NewResult(0, 0))
-	expectCount(mock, tableCountQuery(), "memory_t1")
-
-	for _, column := range memoryIndexColumns {
-		expectIndexProvision(mock, "memory_t1", regularIndexName("memory_t1", column),
-			fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON "memory_t1" (%s)`,
-				quoteIdent(regularIndexName("memory_t1", column)), quoteIdent(column)))
-	}
-	// vectorSize 0: no vector column or index is created.
-
-	if err := engine.CreateChunkStore(context.Background(), "memory_t1", "mem-1", 0, "", ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestCreateChunkStoreBModeProvisionsFullTextPerColumn checks that B mode
 // provisions one full-text index per indexed chunk column.
 func TestCreateChunkStoreBModeProvisionsFullTextPerColumn(t *testing.T) {
@@ -301,20 +260,8 @@ func TestDropChunkStoreDeletesDatasetRowsButKeepsSharedTable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	expectCount(mock, tableCountQuery(), "memory_t1")
-	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "memory_t1" WHERE "memory_id" = $1`)).
-		WithArgs("mem-1").WillReturnResult(sqlmock.NewResult(0, 3))
-	if err := engine.DropChunkStore(context.Background(), "memory_t1", "mem-1"); err != nil {
-		t.Fatal(err)
-	}
-
-	// Unscoped and skill drops remove the whole table.
 	mock.ExpectExec(regexp.QuoteMeta(`DROP TABLE IF EXISTS "t1"`)).WillReturnResult(sqlmock.NewResult(0, 0))
 	if err := engine.DropChunkStore(context.Background(), "t1", ""); err != nil {
-		t.Fatal(err)
-	}
-	mock.ExpectExec(regexp.QuoteMeta(`DROP TABLE IF EXISTS "skill_t1"`)).WillReturnResult(sqlmock.NewResult(0, 0))
-	if err := engine.DropChunkStore(context.Background(), "skill_t1", "skill"); err != nil {
 		t.Fatal(err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -354,30 +301,6 @@ func TestChunkStoreExistsRequiresStaticIndexes(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	exists, err = engine.ChunkStoreExists(context.Background(), "t1", "kb-1")
 	if err != nil || exists {
-		t.Fatalf("exists = %v err = %v", exists, err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// In B mode a skill table's full-text contract is skillFullTextFields —
-// probing the chunk fields would always miss and re-run CreateChunkStore on
-// every skill write.
-func TestChunkStoreExistsSkillBModeProbesSkillFullTextFields(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB(config.VastbaseConfig{DBCompatibility: compatB}, db)
-
-	expectCount(mock, tableCountQuery(), "skill_t1")
-	for _, field := range skillFullTextFields {
-		expectCount(mock, indexCountQuery(), "skill_t1", regularIndexName("skill_t1", field+"_fulltext"))
-	}
-	exists, err := engine.ChunkStoreExists(context.Background(), "skill_t1", "skill")
-	if err != nil || !exists {
 		t.Fatalf("exists = %v err = %v", exists, err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

@@ -82,13 +82,6 @@ func (b *filterBuilder) join() string {
 //     every column,
 //   - exists on a text column excludes DEFAULT ” rows, because unwritten text
 //     columns hold ” rather than NULL; must_not.exists is the mirror image.
-//
-// Memory tables skip the keyword translation: their keyword-named columns
-// (message_type_kwd, source_id) store plain scalars.
-//
-// Unlike the Python connector, kb_id is NOT skipped: Go tables are shared per
-// baseName with kb_id/memory_id as row-level dataset discriminators, so the
-// scope condition must reach the SQL.
 func buildFilter(condition map[string]interface{}, kind string, columns map[string]columnMeta) (string, []interface{}, error) {
 	if _, ok := condition["_id"]; ok {
 		return "", nil, fmt.Errorf("vastbase: _id is not a filterable column, use id")
@@ -96,16 +89,11 @@ func buildFilter(condition map[string]interface{}, kind string, columns map[stri
 	filter := &filterBuilder{}
 	for _, rawKey := range slices.Sorted(maps.Keys(condition)) {
 		key := rawKey
-		if kind == "memory" {
-			key = mapMemoryField(key)
-		} else if kind == "skill" && key == "id" {
-			key = "skill_id"
-		}
 		value := condition[rawKey]
 		if isEmptyFilterValue(value) {
 			continue
 		}
-		if fieldKeyword(key) && kind != "memory" {
+		if fieldKeyword(key) {
 			filter.appendKeywordTerms(key, value, columns)
 			continue
 		}
@@ -114,9 +102,6 @@ func buildFilter(condition map[string]interface{}, kind string, columns map[stri
 			column, ok := value.(string)
 			if !ok {
 				continue
-			}
-			if kind == "memory" {
-				column = mapMemoryField(column)
 			}
 			filter.appendExists(column, columns)
 		case "must_not":
@@ -127,9 +112,6 @@ func buildFilter(condition map[string]interface{}, kind string, columns map[stri
 			column, ok := object["exists"].(string)
 			if !ok {
 				continue
-			}
-			if kind == "memory" {
-				column = mapMemoryField(column)
 			}
 			meta, known := columns[column]
 			if !known {

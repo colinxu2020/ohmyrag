@@ -104,31 +104,6 @@ func getEnvDuration(key string, def time.Duration) time.Duration {
 	return v
 }
 
-// SandboxArtifactBucket is the object-storage bucket that holds
-// code-exec sandbox artifacts, served back through
-// /api/v1/documents/artifact/<name>.
-func SandboxArtifactBucket() string {
-	if bucket := GetEnv(EnvSandboxArtifactBucket); bucket != "" {
-		return bucket
-	}
-	return "sandbox-artifacts"
-}
-
-// SandboxArtifactContentTypes maps the sandbox-artifact file extensions
-// the /api/v1/documents/artifact route serves to response content
-// types. Artifact publication derives storage-name extensions from the
-// same table so every published URL resolves to a servable type.
-var SandboxArtifactContentTypes = map[string]string{
-	".png":  "image/png",
-	".jpg":  "image/jpeg",
-	".jpeg": "image/jpeg",
-	".svg":  "image/svg+xml",
-	".pdf":  "application/pdf",
-	".csv":  "text/csv",
-	".json": "application/json",
-	".html": "text/html",
-}
-
 // IsLLMDebugEnabled reports whether LLM_DEBUG is set to a true boolean. Kept as
 // a named entry point so call sites read by intent; it is a thin wrapper over
 // GetEnvBool(EnvLLMDebug, false).
@@ -139,7 +114,6 @@ func IsLLMDebugEnabled() bool {
 // environment variables
 const (
 	EnvTensorrtDLAServer                 = "TENSORRT_DLA_SVR"
-	EnvRAGFlowTTSCacheTTLSeconds         = "RAGFLOW_TTS_CACHE_TTL_SECONDS"
 	EnvRerankTokenLimitMode              = "RERANK_TOKEN_LIMIT_MODE"
 	EnvComponentExecTimeout              = "COMPONENT_EXEC_TIMEOUT"
 	EnvDocEngine                         = "DOC_ENGINE"
@@ -181,26 +155,6 @@ const (
 	EnvKosa8NodeTemplate                 = "KOSA8_NODE_TEMPLATE"
 	EnvKosa8Timeout                      = "KOSA8_TIMEOUT"
 	EnvKosa8AllowInternet                = "KOSA8_ALLOW_INTERNET"
-	EnvUCloudSandboxAPIKey               = "UCLOUD_SANDBOX_API_KEY"
-	EnvUCloudSandboxRegion               = "UCLOUD_SANDBOX_REGION"
-	EnvUCloudSandboxDomain               = "UCLOUD_SANDBOX_DOMAIN"
-	EnvUCloudSandboxAPIURL               = "UCLOUD_SANDBOX_API_URL"
-	EnvUCloudSandboxTemplate             = "UCLOUD_SANDBOX_TEMPLATE"
-	EnvUCloudSandboxAllowInternetAccess  = "UCLOUD_SANDBOX_ALLOW_INTERNET_ACCESS"
-	EnvUCloudSandboxInsecureHTTP         = "UCLOUD_SANDBOX_INSECURE_HTTP"
-	EnvUCloudSandboxExecutionTimeout     = "UCLOUD_SANDBOX_EXECUTION_TIMEOUT"
-	EnvUCloudSandboxTimeout              = "UCLOUD_SANDBOX_TIMEOUT"
-	EnvUCloudSandboxMaxOutputBytes       = "UCLOUD_SANDBOX_MAX_OUTPUT_BYTES"
-	EnvUCloudSandboxMaxArtifacts         = "UCLOUD_SANDBOX_MAX_ARTIFACTS"
-	EnvUCloudSandboxMaxArtifactBytes     = "UCLOUD_SANDBOX_MAX_ARTIFACT_BYTES"
-	EnvLocalPythonBin                    = "LOCAL_PYTHON_BIN"
-	EnvLocalNodeBin                      = "LOCAL_NODE_BIN"
-	EnvLocalWorkDir                      = "LOCAL_WORK_DIR"
-	EnvLocalTimeout                      = "LOCAL_TIMEOUT"
-	EnvLocalMaxMemoryMB                  = "LOCAL_MAX_MEMORY_MB"
-	EnvLocalMaxOutputBytes               = "LOCAL_MAX_OUTPUT_BYTES"
-	EnvLocalMaxArtifacts                 = "LOCAL_MAX_ARTIFACTS"
-	EnvLocalMaxArtifactBytes             = "LOCAL_MAX_ARTIFACT_BYTES"
 	EnvPath                              = "PATH"
 	EnvOMPNumThreads                     = "OMP_NUM_THREADS"
 	EnvOpenBLASNumThreads                = "OPENBLAS_NUM_THREADS"
@@ -212,13 +166,6 @@ const (
 	EnvOpenAIBaseURL                     = "OPENAI_BASE_URL"
 	EnvOpenAIModel                       = "OPENAI_MODEL"
 	EnvLLMDebug                          = "LLM_DEBUG"
-	EnvSandboxProviderType               = "SANDBOX_PROVIDER_TYPE"
-	EnvSandboxExecutorManagerURL         = "SANDBOX_EXECUTOR_MANAGER_URL"
-	EnvSandboxExecutorManagerTimeout     = "SANDBOX_EXECUTOR_MANAGER_TIMEOUT"
-	EnvSandboxExecutorManagerAPIToken    = "SANDBOX_EXECUTOR_MANAGER_API_TOKEN"
-	EnvSandboxBasePythonImage            = "SANDBOX_BASE_PYTHON_IMAGE"
-	EnvSandboxBaseNodeJSImage            = "SANDBOX_BASE_NODEJS_IMAGE"
-	EnvSandboxArtifactBucket             = "SANDBOX_ARTIFACT_BUCKET"
 	EnvSSHHost                           = "SSH_HOST"
 	EnvSSHPort                           = "SSH_PORT"
 	EnvSSHUsername                       = "SSH_USERNAME"

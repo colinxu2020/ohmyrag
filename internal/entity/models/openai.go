@@ -17,10 +17,8 @@
 package models
 
 import (
-	"bufio"
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -36,9 +34,6 @@ import (
 // OpenAIModel implements ModelDriver for OpenAI (GPT models).
 type OpenAIModel struct {
 	baseModel BaseModel
-	// skipTTSVoiceValidation delegates voice selection and validation to the
-	// model backend when this driver is reused by a local provider.
-	skipTTSVoiceValidation bool
 	// detectEmbeddedAudioErrors treats a 200 response whose JSON body carries an
 	// error status as a failure, for backends that report errors that way.
 	detectEmbeddedAudioErrors bool
@@ -467,87 +462,6 @@ func decodeOpenAIASRResponse(respBody []byte, responseFormat string) (*ASRRespon
 	return &ASRResponse{Text: result.Text}, nil
 }
 
-// AudioSpeech convert text to audio
-func (o *OpenAIModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, nonStreamCallTimeout)
-	defer cancel()
-
-	req, _, err := o.newOpenAITTSRequest(ctx, modelName, audioContent, apiConfig, ttsConfig, false)
-	if err != nil {
-		return nil, err
-	}
-
-	resp, err := o.baseModel.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, err := readModelErrorBody(resp.Body)
-		if err != nil {
-			return nil, fmt.Errorf("OpenAI TTS API error: %s, failed to read error response body: %w", resp.Status, err)
-		}
-		return nil, fmt.Errorf("OpenAI TTS API error: %s, body: %s", resp.Status, string(body))
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	if o.detectEmbeddedAudioErrors {
-		if err := embeddedAudioError(body); err != nil {
-			return nil, err
-		}
-	}
-
-	return &TTSResponse{Audio: body}, nil
-}
-
-func (o *OpenAIModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	if sender == nil {
-		return fmt.Errorf("sender is required")
-	}
-
-	req, streamFormat, err := o.newOpenAITTSRequest(ctx, modelName, audioContent, apiConfig, ttsConfig, true)
-	if err != nil {
-		return err
-	}
-	if streamFormat == "sse" {
-		req.Header.Set("Accept", "text/event-stream")
-	}
-
-	resp, err := o.baseModel.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, err := readModelErrorBody(resp.Body)
-		if err != nil {
-			return fmt.Errorf("OpenAI TTS stream API error: %s, failed to read error response body: %w", resp.Status, err)
-		}
-		return fmt.Errorf("OpenAI TTS stream API error: %s, body: %s", resp.Status, string(body))
-	}
-
-	if streamFormat == "sse" || strings.Contains(resp.Header.Get("Content-Type"), "text/event-stream") {
-		return readOpenAITTSSSEStream(resp.Body, sender)
-	}
-	if o.detectEmbeddedAudioErrors && strings.Contains(resp.Header.Get("Content-Type"), "application/json") {
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return fmt.Errorf("failed to read response body: %w", err)
-		}
-		if err := embeddedAudioError(body); err != nil {
-			return err
-		}
-		return readOpenAITTSRawStream(bytes.NewReader(body), sender)
-	}
-	return readOpenAITTSRawStream(resp.Body, sender)
-}
-
 func (o *OpenAIModel) newOpenAIASRRequest(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, stream bool) (*http.Request, string, error) {
 	if err := o.baseModel.APIConfigCheck(apiConfig); err != nil {
 		return nil, "", err
@@ -620,137 +534,6 @@ func (o *OpenAIModel) newOpenAIASRRequest(ctx context.Context, modelName *string
 	o.baseModel.applyAuth(req, apiConfig)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	return req, responseFormat, nil
-}
-
-func (o *OpenAIModel) newOpenAITTSRequest(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, stream bool) (*http.Request, string, error) {
-	if err := o.baseModel.APIConfigCheck(apiConfig); err != nil {
-		return nil, "", err
-	}
-	if modelName == nil || *modelName == "" {
-		return nil, "", fmt.Errorf("model name is required")
-	}
-	if audioContent == nil || *audioContent == "" {
-		return nil, "", fmt.Errorf("audio content is empty")
-	}
-	if strings.TrimSpace(o.baseModel.URLSuffix.TTS) == "" {
-		return nil, "", fmt.Errorf("openai TTS URL suffix is required")
-	}
-
-	url, err := o.baseModel.EndpointURL(apiConfig, o.baseModel.URLSuffix.TTS)
-	if err != nil {
-		return nil, "", err
-	}
-
-	reqBody := map[string]interface{}{
-		"model": *modelName,
-		"input": *audioContent,
-	}
-
-	if ttsConfig != nil && ttsConfig.Params != nil {
-		for key, value := range ttsConfig.Params {
-			reqBody[key] = value
-		}
-	}
-	if ttsConfig != nil && ttsConfig.Format != "" {
-		reqBody["response_format"] = ttsConfig.Format
-	}
-	if stream {
-		if _, ok := reqBody["stream_format"]; !ok {
-			reqBody["stream_format"] = "audio"
-		}
-	}
-
-	if !o.skipTTSVoiceValidation {
-		voice, ok := reqBody["voice"]
-		if !ok || voice == nil {
-			return nil, "", fmt.Errorf("voice is required")
-		}
-		voiceString, ok := voice.(string)
-		if !ok || strings.TrimSpace(voiceString) == "" {
-			return nil, "", fmt.Errorf("voice is required")
-		}
-	}
-
-	streamFormat := ""
-	if value, ok := reqBody["stream_format"].(string); ok {
-		streamFormat = value
-	}
-
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	o.baseModel.applyAuth(req, apiConfig)
-	return req, streamFormat, nil
-}
-
-func readOpenAITTSSSEStream(body io.Reader, sender func(*string, *string) error) error {
-	scanner := bufio.NewScanner(body)
-	scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
-
-	for scanner.Scan() {
-		line := scanner.Text()
-		if !strings.HasPrefix(line, "data: ") {
-			continue
-		}
-
-		dataStr := strings.TrimSpace(line[6:])
-		if dataStr == "" || dataStr == "[DONE]" {
-			continue
-		}
-
-		var event struct {
-			Type  string `json:"type"`
-			Audio string `json:"audio"`
-		}
-		if err := json.Unmarshal([]byte(dataStr), &event); err != nil {
-			continue
-		}
-
-		if event.Type == "speech.audio.delta" && event.Audio != "" {
-			audioBytes, err := base64.StdEncoding.DecodeString(event.Audio)
-			if err == nil && len(audioBytes) > 0 {
-				chunk := string(audioBytes)
-				if errSend := sender(&chunk, nil); errSend != nil {
-					return errSend
-				}
-			}
-		}
-		if event.Type == "speech.audio.done" {
-			break
-		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("error reading OpenAI TTS stream: %w", err)
-	}
-	return nil
-}
-
-func readOpenAITTSRawStream(body io.Reader, sender func(*string, *string) error) error {
-	buf := make([]byte, 32*1024)
-	for {
-		n, err := body.Read(buf)
-		if n > 0 {
-			chunk := string(buf[:n])
-			if errSend := sender(&chunk, nil); errSend != nil {
-				return errSend
-			}
-		}
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("error reading OpenAI TTS stream: %w", err)
-		}
-	}
 }
 
 func writeOpenAIMultipartField(writer *multipart.Writer, key string, value interface{}) error {

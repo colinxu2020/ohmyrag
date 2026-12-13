@@ -6,8 +6,7 @@
   "url_suffix": {
     "chat": "chat/completions",
     "models": "models",
-    "asr": "audio/transcriptions",
-    "tts": "audio/speech"
+    "asr": "audio/transcriptions"
   },
   "class": "groq",
   "models": [
@@ -87,18 +86,6 @@
       "tools": {
         "support": true
       }
-    },
-    {
-      "name": "canopylabs/orpheus-v1-english",
-      "model_types": [
-        "tts"
-      ]
-    },
-    {
-      "name": "canopylabs/orpheus-arabic-saudi",
-      "model_types": [
-        "tts"
-      ]
     },
     {
       "name": "whisper-large-v3-turbo",

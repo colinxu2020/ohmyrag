@@ -52,7 +52,7 @@ func collectGoogleModelNames(ctx context.Context, listPage func(context.Context,
 }
 
 // googleUsableActions lists the Gemini supportedActions RAGFlow can serve:
-// generateContent covers chat/vision/tts, embedContent covers embedding.
+// generateContent covers chat/vision, embedContent covers embedding.
 var googleUsableActions = []string{"generateContent", "embedContent", "batchEmbedContents"}
 
 // googleSupportsUsableAction reports whether the model supports at least one
@@ -703,15 +703,6 @@ func (g *GoogleModel) TranscribeAudio(ctx context.Context, modelName *string, fi
 
 func (g *GoogleModel) TranscribeAudioWithSender(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", g.Name())
-}
-
-// AudioSpeech convert text to audio
-func (g *GoogleModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", g.Name())
-}
-
-func (g *GoogleModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", g.Name())
 }
 
 // OCRFile OCR file

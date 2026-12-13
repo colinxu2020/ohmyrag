@@ -24,7 +24,6 @@ import (
 	"testing"
 
 	"ragflow/internal/common"
-	"ragflow/internal/engine/types"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
@@ -91,43 +90,6 @@ func TestDeleteMetadataKeysPreservesInvalidJSONRow(t *testing.T) {
 	}
 	if err = mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestSkillFilterSearchCountsPhysicalPrimaryKey(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	engine := newEngineWithDB("seekdb", "legacy_doc", db)
-	engine.flags = featureFlags{}
-
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT COUNT(`skill_id`) FROM `skill_tenant-1_default` WHERE 1=1")).
-		WillReturnRows(sqlmock.NewRows([]string{"COUNT(skill_id)"}).AddRow(0))
-
-	chunks, total, err := engine.searchTableWithSQL(t.Context(), "skill_tenant-1_default", "skill", map[string]interface{}{}, &types.SearchRequest{Limit: 10}, searchPlan{}, chunkTableSchema{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if total != 0 || len(chunks) != 0 {
-		t.Fatalf("empty skill search total=%d chunks=%#v", total, chunks)
-	}
-	if err = mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestMemorySourceIDUsesScalarSQL(t *testing.T) {
-	where, args, err := buildFilter(map[string]interface{}{"source_id": "source-1"}, "memory", chunkTableSchema{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if where != "`source_id` = ?" {
-		t.Fatalf("memory source_id filter = %q", where)
-	}
-	if len(args) != 1 || args[0] != "source-1" {
-		t.Fatalf("memory source_id args = %#v", args)
 	}
 }
 

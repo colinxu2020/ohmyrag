@@ -28,10 +28,9 @@ import (
 // common.ContainsFold. Needle-already-normalized callers elsewhere are
 // deliberately out of scope.
 var legacyContainsFoldPatterns = map[string]string{
-	"../service/metadata_filter.go":                                    "strings.Contains(strings.ToLower(val), strings.ToLower(strValue))",
-	"../agent/canvas/scheduler.go":                                     "strings.Contains(strings.ToLower(text), strings.ToLower(cpnID)+\"@\")",
-	"../harness/core/middlewares/dynamictool/toolsearch/toolsearch.go": "strings.Contains(strings.ToLower(part), kw)",
-	"../dao/model_migration.go":                                        "strings.Contains(strings.ToLower(columnType.DatabaseTypeName()), \"int\")",
+	"../service/metadata_filter.go": "strings.Contains(strings.ToLower(val), strings.ToLower(strValue))",
+	"../agent/canvas/scheduler.go":  "strings.Contains(strings.ToLower(text), strings.ToLower(cpnID)+\"@\")",
+	"../dao/model_migration.go":     "strings.Contains(strings.ToLower(columnType.DatabaseTypeName()), \"int\")",
 }
 
 // legacyTruncateRunesPatterns are the exact inline rune-slicing forms
@@ -39,7 +38,6 @@ var legacyContainsFoldPatterns = map[string]string{
 // byte-limit logic are intentionally out of scope.
 var legacyTruncateRunesPatterns = map[string]string{
 	"../service/ingestion_task_service.go": "string([]rune(marker)[:limits.MaxMessageChars])",
-	"../agent/sandbox/probe.go":            "string(runes[:min(200, len(runes))])",
 }
 
 func readHelperConvergenceAFile(t *testing.T, path string) string {

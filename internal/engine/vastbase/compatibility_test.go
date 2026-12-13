@@ -183,11 +183,6 @@ func TestTextColumnsCarryEmptyStringDefault(t *testing.T) {
 			t.Fatalf("column %s lost its DEFAULT clause", column.name)
 		}
 	}
-	for _, column := range memoryColumns {
-		if column.defaultSQL == "" {
-			t.Fatalf("memory column %s lost its DEFAULT clause", column.name)
-		}
-	}
 	if metadataColumns[len(metadataColumns)-1].defaultSQL != "'{}'" {
 		t.Fatalf("meta_fields must DEFAULT '{}', got %q", metadataColumns[len(metadataColumns)-1].defaultSQL)
 	}

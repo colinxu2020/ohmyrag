@@ -619,16 +619,6 @@ func (m *UnlimitedOCRModel) TranscribeAudioWithSender(ctx context.Context, model
 	return fmt.Errorf("%s no such method", m.Name())
 }
 
-// AudioSpeech reports unsupported operation for this provider.
-func (m *UnlimitedOCRModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s no such method", m.Name())
-}
-
-// AudioSpeechWithSender reports unsupported operation for this provider.
-func (m *UnlimitedOCRModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s no such method", m.Name())
-}
-
 // Decide reports unsupported operation for this provider.
 func (m *UnlimitedOCRModel) Decide(ctx context.Context, modelName *string, request *DecideRequest, apiConfig *APIConfig, modelUsage *common.ModelUsage) (*DecideResponse, error) {
 	return nil, fmt.Errorf("%s no such method", m.Name())

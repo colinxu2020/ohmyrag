@@ -2025,8 +2025,6 @@ func (p *Parser) parseAdminSetRoleDefaultModel() (*Command, error) {
 		modelType = "rerank"
 	case TokenASR:
 		modelType = "asr"
-	case TokenTTS:
-		modelType = "tts"
 	case TokenOCR:
 		modelType = "ocr"
 	default:
@@ -2128,8 +2126,6 @@ func (p *Parser) parseAdminResetCommand() (*Command, error) {
 		modelType = "rerank"
 	case TokenASR:
 		modelType = "asr"
-	case TokenTTS:
-		modelType = "tts"
 	case TokenOCR:
 		modelType = "ocr"
 	default:

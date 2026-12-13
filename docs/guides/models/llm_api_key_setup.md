@@ -60,7 +60,7 @@ Use short-term Bedrock API keys for production whenever possible. Long-term keys
 
 ## Add Models to an Instance
 
-In the provider instance card, add and configure the models required by your business, such as large language models (LLMs), embedding models, vision-language models (VLMs), automatic speech recognition models (ASR), rerank models, and text-to-speech models (TTS).
+In the provider instance card, add and configure the models required by your business, such as large language models (LLMs), embedding models, vision-language models (VLMs), automatic speech recognition models (ASR), and rerank models.
 
 After adding models, you can set them as the default models for the corresponding model types.
 
@@ -110,7 +110,7 @@ At minimum, set the following defaults:
 1. Default LLM.
 2. Default embedding model.
 
-If you have configured a rerank model, it is also recommended to set a default rerank model. Configure VLM, ASR, and TTS defaults as required by your business.
+If you have configured a rerank model, it is also recommended to set a default rerank model. Configure VLM and ASR defaults as required by your business.
 
 ![Set default models](https://raw.githubusercontent.com/infiniflow/ragflow-docs/main/images/set_default_models.jpg)
 
@@ -133,7 +133,6 @@ For a particular Chat, you can select its decision model under **Chat setting > 
 | Rerank | Rerank model | Scores and reorders initially retrieved candidate results by relevance | Query text and candidate text | Relevance scores and ranking results | Optimizing retrieval results and improving Dataset Q&A accuracy |
 | VLM | Vision-Language Model | Understands images and the text, objects, and scene information in them | Images, text, or images with text | Text | Image Q&A, chart understanding, and visual content analysis |
 | ASR | Automatic Speech Recognition model | Converts speech into text | Audio | Text | Speech transcription, meeting records, and real-time captions |
-| TTS | Text-to-Speech model | Converts text into speech | Text | Audio | Voice playback, audio content, and voice interaction |
 | Decision | Decision model | Judges the relevance of retrieved passages before they are passed to the LLM | Query and retrieved content | Relevance decision | Filtering retrieval evidence |
 | OCR | Optical Character Recognition model | Recognizes text in images or scanned documents | Images or scanned documents | Recognized text | Scanned document recognition and receipt recognition |
 
@@ -141,7 +140,7 @@ The following model types serve different parts of retrieval, generation, and mu
 
 1. **Embedding**, **Rerank**, and **LLM**: The embedding model converts queries and knowledge chunks into vectors, and the system recalls candidate chunks based on vector similarity. The rerank model scores and reorders the candidate chunks by relevance. The LLM understands the question based on the selected knowledge content and generates the answer.
 
-2. **VLM**, **ASR**, **TTS**, and **OCR**: Configure these capabilities individually or combine them according to the multimodal scenario. VLM understands images and image-text information, OCR recognizes text in images or scanned documents, ASR converts speech into text, and TTS converts text into speech.
+2. **VLM**, **ASR**, and **OCR**: Configure these capabilities individually or combine them according to the multimodal scenario. VLM understands images and image-text information, OCR recognizes text in images or scanned documents, and ASR converts speech into text.
 
 ## Decision Models
 

@@ -36,7 +36,6 @@ var tenantDefaultModelColumns = []string{
 	"asr_id", "tenant_asr_id",
 	"img2txt_id", "tenant_img2txt_id",
 	"rerank_id", "tenant_rerank_id",
-	"tts_id", "tenant_tts_id",
 	"ocr_id", "tenant_ocr_id",
 	"decision_id", "tenant_decision_id",
 	"scoring_id", "tenant_scoring_id",
@@ -54,8 +53,6 @@ type tenantDefaultModelsLegacySchema struct {
 	TenantImg2TxtID  *string `gorm:"column:tenant_img2txt_id"`
 	RerankID         string  `gorm:"column:rerank_id"`
 	TenantRerankID   *string `gorm:"column:tenant_rerank_id"`
-	TTSID            *string `gorm:"column:tts_id"`
-	TenantTTSID      *string `gorm:"column:tenant_tts_id"`
 	OCRID            *string `gorm:"column:ocr_id"`
 	TenantOCRID      *string `gorm:"column:tenant_ocr_id"`
 	DecisionID       *string `gorm:"column:decision_id"`

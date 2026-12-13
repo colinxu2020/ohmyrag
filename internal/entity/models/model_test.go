@@ -614,7 +614,6 @@ func TestSiliconFlowProviderConfigLoadsCNAndIntlModelUnion(t *testing.T) {
 		"tencent/Hy4-preview",
 		"XingChenAGI/XingChenASR-V3.2",
 		"Qwen/Qwen3-Reranker-8B",
-		"IndexTeam/IndexTTS-2",
 	} {
 		if _, err := pm.GetModelByName("SILICONFLOW", modelName); err != nil {
 			t.Errorf("GetModelByName %q: %v", modelName, err)
@@ -635,14 +634,6 @@ func TestSiliconFlowProviderConfigLoadsCNAndIntlModelUnion(t *testing.T) {
 	}
 	if !rerankModel.ModelTypeMap["rerank"] {
 		t.Errorf("Qwen3-Reranker model types=%v, want rerank", rerankModel.ModelTypes)
-	}
-
-	ttsModel, err := pm.GetModelByName("SILICONFLOW", "IndexTeam/IndexTTS-2")
-	if err != nil {
-		t.Fatalf("GetModelByName IndexTTS: %v", err)
-	}
-	if !ttsModel.ModelTypeMap["tts"] {
-		t.Errorf("IndexTTS model types=%v, want tts", ttsModel.ModelTypes)
 	}
 
 	visionModel, err := pm.GetModelByName("SILICONFLOW", "Qwen/Qwen3.6-27B")

@@ -379,8 +379,6 @@ func (l *Lexer) lookupIdent(ident string) Token {
 		return Token{Type: TokenConcurrency, Value: ident}
 	case "MEMORY":
 		return Token{Type: TokenMemory, Value: ident}
-	case "MEMORIES":
-		return Token{Type: TokenMemories, Value: ident}
 	case "RETRIEVE":
 		return Token{Type: TokenRetrieve, Value: ident}
 	case "CURRENT":
@@ -399,8 +397,6 @@ func (l *Lexer) lookupIdent(ident string) Token {
 		return Token{Type: TokenRerank, Value: ident}
 	case "ASR":
 		return Token{Type: TokenASR, Value: ident}
-	case "TTS":
-		return Token{Type: TokenTTS, Value: ident}
 	case "EMBED":
 		return Token{Type: TokenEmbed, Value: ident}
 	case "TEXT":

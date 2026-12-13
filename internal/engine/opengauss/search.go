@@ -108,7 +108,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 	var mergedOrderFields map[string]bool
 	result := &types.SearchResult{Chunks: []map[string]interface{}{}}
 	for _, name := range tableNames {
-		tableName := physicalTableName(name)
+		tableName := name
 		if err := validateIdentifier(tableName); err != nil {
 			return nil, err
 		}
@@ -119,8 +119,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		if len(columns) == 0 {
 			continue
 		}
-		kind := tableKind(tableName, req.KbIDs...)
-		orderSkillHits := kind == "skill" && plan.dense == nil && req.OrderBy != nil && len(req.OrderBy.Fields) > 0
+		kind := tableKind(tableName)
 		fields := req.SelectFields
 		if len(fields) == 0 {
 			switch {
@@ -135,18 +134,13 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 						}
 					}
 				}
-			case kind == "skill":
-				fields = []string{"*"}
 			}
 		}
 		var hiddenSortFields []string
-		if mergeTables || (scored && orderSkillHits) {
+		if mergeTables {
 			hiddenSortFields = searchHiddenSortFields(req.OrderBy, fields)
 		}
 		vectorColumn := ""
-		if kind == "memory" && plan.dense != nil {
-			vectorColumn = plan.dense.VectorColumnName
-		}
 		output := buildSearchOutput(fields, kind, columns, scored, hiddenSortFields, vectorColumn)
 		if scored && kind == "chunk" && !slices.Contains(output, "*") && !slices.Contains(output, "kb_id") {
 			output = append(output, "kb_id")
@@ -155,18 +149,11 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 			continue
 		}
 		condition := copyMap(req.Filter)
-		if kind == "memory" {
-			if len(req.KbIDs) > 0 {
-				condition["memory_id"] = req.KbIDs
-			}
-			if _, present := condition["must_not"]; !present {
-				condition["must_not"] = map[string]interface{}{"exists": "forget_at"}
-			}
-		} else if kind == "chunk" && len(req.KbIDs) > 0 {
+		if kind == "chunk" && len(req.KbIDs) > 0 {
 			condition["kb_id"] = req.KbIDs
 		}
 		var orderSQL string
-		if !scored || orderSkillHits {
+		if !scored {
 			if mergeTables && req.OrderBy != nil && mergedOrderFields == nil {
 				mergedOrderFields = make(map[string]bool)
 			}
@@ -185,9 +172,6 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 				keys := make([]any, len(req.OrderBy.Fields))
 				for j, order := range req.OrderBy.Fields {
 					column := order.Field
-					if kind == "memory" {
-						column = mapMemoryField(column)
-					}
 					if numericOrderField(kind, column) {
 						if n, ok := numberToInt64(chunks[i][column]); ok {
 							keys[j] = n
@@ -212,7 +196,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 		if len(hiddenSortFields) > 0 && !slices.Contains(output, "*") {
 			var hidden []string
 			for _, field := range hiddenSortFields {
-				if field != identifierColumn(kind) && !(scored && kind == "chunk" && (field == "pagerank_fea" || field == "kb_id")) {
+				if field != "id" && !(scored && kind == "chunk" && (field == "pagerank_fea" || field == "kb_id")) {
 					hidden = append(hidden, field)
 				}
 			}
@@ -303,23 +287,7 @@ func buildSearchOutput(selectFields []string, kind string, columns map[string]co
 		return []string{"*"}
 	}
 	fields = append(fields, hiddenSortFields...)
-	if kind == "memory" {
-		for i, field := range fields {
-			if field == "content_embed" {
-				fields[i] = vectorColumn
-				if vectorColumn == "" {
-					for column := range columns {
-						if vectorColumnPattern.MatchString(column) {
-							fields = append(fields, column)
-						}
-					}
-				}
-				continue
-			}
-			fields[i] = mapMemoryField(field)
-		}
-	}
-	fields = append(fields, identifierColumn(kind))
+	fields = append(fields, "id")
 	if scored && kind == "chunk" {
 		fields = append(fields, "pagerank_fea")
 	}
@@ -396,9 +364,6 @@ func (e *Engine) searchVector(ctx context.Context, tableName, kind string, outpu
 	if err != nil {
 		return nil, 0, err
 	}
-	if kind == "skill" {
-		cte = "SELECT knn.*, _score AS \"SIMILARITY\" FROM (" + cte + ") AS knn"
-	}
 	return e.dataVecPage(ctx, kind, cte, args.values, "", offset, limit, plan.topN(), false)
 }
 
@@ -418,7 +383,7 @@ func (e *Engine) vectorCTE(tableName, kind string, output []string, filterSQL st
 		// The distance-only ordering can use HNSW. Keep its boundary peers
 		// until the primary key can break the tie in the enclosing query.
 		inner += fmt.Sprintf(" ORDER BY %s <=> $%d FETCH FIRST %d ROWS WITH TIES", column, args.add(vector), topn)
-		order := "_score DESC, " + identifierColumn(kind)
+		order := "_score DESC, id"
 		if kind == "chunk" {
 			order += ", kb_id"
 		}
@@ -481,10 +446,7 @@ func (e *Engine) searchFusion(ctx context.Context, tableName, kind string, outpu
 		projection = append(projection, fmt.Sprintf("COALESCE(a.%s, b.%s) AS %s", quoteIdent(field), quoteIdent(field), quoteIdent(field)))
 	}
 	projection = append(projection, fused+" AS _score")
-	if kind == "skill" {
-		projection = append(projection, `a._score AS "SCORE", b._score AS "SIMILARITY"`)
-	}
-	idColumn := quoteIdent(identifierColumn(kind))
+	idColumn := quoteIdent("id")
 	join := fmt.Sprintf("a.%s = b.%s", idColumn, idColumn)
 	if kind == "chunk" {
 		join += " AND a.kb_id = b.kb_id"
@@ -500,7 +462,7 @@ func (e *Engine) searchFusion(ctx context.Context, tableName, kind string, outpu
 // searchFilterOnly serves requests with no text or vector expression: one
 // COUNT for the total plus one filtered, ordered select for the page.
 func (e *Engine) searchFilterOnly(ctx context.Context, tableName, kind string, output []string, filterSQL string, filterArgs []interface{}, orderSQL string, offset, limit int) ([]map[string]interface{}, int64, error) {
-	identifier := quoteIdent(identifierColumn(kind))
+	identifier := quoteIdent("id")
 	tx, err := e.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 	if err != nil {
 		return nil, 0, err
@@ -525,13 +487,13 @@ func (e *Engine) searchFilterOnly(ctx context.Context, tableName, kind string, o
 }
 
 func numericOrderField(kind, column string) bool {
-	return (kind == "memory" && column == "message_id") || (kind == "chunk" && (column == "outlinks_int" || column == "inlinks_int"))
+	return (kind == "chunk" && (column == "outlinks_int" || column == "inlinks_int"))
 }
 
 // A missing sort column is NULL throughout that table. For a merge, record the
 // fields seen across tables so the caller can still reject unknown sort fields.
 func buildOrderBy(orderBy *types.OrderByExpr, kind string, columns map[string]columnMeta, mergedFields map[string]bool) (string, error) {
-	keys := []string{identifierColumn(kind)}
+	keys := []string{"id"}
 	if kind == "chunk" {
 		keys = append(keys, "kb_id")
 	}
@@ -541,9 +503,6 @@ func buildOrderBy(orderBy *types.OrderByExpr, kind string, columns map[string]co
 	parts := make([]string, 0, len(orderBy.Fields)+len(keys))
 	for _, order := range orderBy.Fields {
 		column := order.Field
-		if kind == "memory" {
-			column = mapMemoryField(column)
-		}
 		if _, exists := columns[column]; !exists {
 			if kind == "chunk" && (column == "outlinks_int" || column == "inlinks_int" || column == "title_kwd") {
 				if mergedFields != nil {
@@ -870,7 +829,7 @@ func (e *Engine) dataVecPage(ctx context.Context, kind, scan string, args []inte
 		}
 	}
 	if orderSQL == "" {
-		orderSQL = " ORDER BY " + dataVecRank(kind) + " DESC, " + identifierColumn(kind)
+		orderSQL = " ORDER BY " + dataVecRank(kind) + " DESC, id"
 		if kind == "chunk" {
 			orderSQL += ", kb_id"
 		}
@@ -891,7 +850,7 @@ func (e *Engine) dataVecPage(ctx context.Context, kind, scan string, args []inte
 	if !ok {
 		return nil, 0, fmt.Errorf("opengauss: unexpected count type %T", rows[0]["__total"])
 	}
-	if rows[0][identifierColumn(kind)] == nil {
+	if rows[0]["id"] == nil {
 		return nil, total, nil
 	}
 	for _, row := range rows {

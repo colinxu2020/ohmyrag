@@ -131,7 +131,7 @@ func TestNewAPIProviderConfig(t *testing.T) {
 		provider.URLSuffix.Rerank != "rerank" {
 		t.Errorf("URLSuffix=%+v", provider.URLSuffix)
 	}
-	if provider.URLSuffix.TTS != "audio/speech" || provider.URLSuffix.ASR != "audio/transcriptions" {
+	if provider.URLSuffix.ASR != "audio/transcriptions" {
 		t.Errorf("audio URLSuffix=%+v", provider.URLSuffix)
 	}
 	if provider.URLHint == "" {

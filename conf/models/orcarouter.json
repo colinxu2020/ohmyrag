@@ -5,8 +5,7 @@
   },
   "url_suffix": {
     "chat": "v1/chat/completions",
-    "models": "v1/models",
-    "tts": "v1/audio/speech"
+    "models": "v1/models"
   },
   "class": "orcarouter",
   "models": [
@@ -20,12 +19,6 @@
       "tools": {
         "support": true
       }
-    },
-    {
-      "name": "openai/tts-1",
-      "model_types": [
-        "tts"
-      ]
     }
   ]
 }

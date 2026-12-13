@@ -141,11 +141,6 @@ func buildPredicate(condition map[string]any, kind string, columns map[string]co
 		if key == "doc_ids" {
 			key = "doc_id"
 		}
-		if kind == "memory" {
-			key = mapMemoryField(key)
-		} else if kind == "skill" && key == "id" {
-			key = "skill_id"
-		}
 		value := condition[rawKey]
 		// An empty terms filter matches no rows. False and zero remain values
 		// (for example status=false and available_int=0).
@@ -178,18 +173,6 @@ func buildPredicate(condition map[string]any, kind string, columns map[string]co
 			filter.raw("1=0")
 			continue
 		}
-		if kind == "memory" && key == "status_int" {
-			if active, ok := value.(bool); ok {
-				value = 0
-				if active {
-					value = 1
-				}
-			}
-		}
-		if kind == "memory" && key == "session_id_contains" {
-			filter.raw("strpos(session_id, " + filter.placeholder(value) + ") > 0")
-			continue
-		}
 		if kind == "chunk" && key == "id_prefix" {
 			var matches []string
 			for _, prefix := range utility.ConvertToStringSlice(value) {
@@ -204,16 +187,13 @@ func buildPredicate(condition map[string]any, kind string, columns map[string]co
 			}
 			continue
 		}
-		if kind != "memory" && (fieldKeyword(key) || (kind == "chunk" && chunkKeywordField(key))) {
+		if fieldKeyword(key) || (kind == "chunk" && chunkKeywordField(key)) {
 			filter.appendKeywordTerms(key, value, columns, kind == "chunk")
 			continue
 		}
 		switch key {
 		case "exists":
 			column := value.(string)
-			if kind == "memory" {
-				column = mapMemoryField(column)
-			}
 			filter.appendExists(column, columns)
 		case "must_not":
 			clause, args, err := buildPredicate(value.(map[string]any), kind, columns)

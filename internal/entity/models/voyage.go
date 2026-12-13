@@ -280,7 +280,7 @@ func (v *VoyageModel) Balance(ctx context.Context, apiConfig *APIConfig) (map[st
 	return nil, fmt.Errorf("%s: no such method: Balance", v.Name())
 }
 
-// TranscribeAudio / AudioSpeech / OCRFile: Voyage does not host any of
+// TranscribeAudio / OCRFile: Voyage does not host any of
 // these surfaces.
 func (v *VoyageModel) TranscribeAudio(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage) (*ASRResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: TranscribeAudio", v.Name())
@@ -288,14 +288,6 @@ func (v *VoyageModel) TranscribeAudio(ctx context.Context, modelName *string, fi
 
 func (v *VoyageModel) TranscribeAudioWithSender(ctx context.Context, modelName *string, file *string, apiConfig *APIConfig, asrConfig *ASRConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", v.Name())
-}
-
-func (v *VoyageModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", v.Name())
-}
-
-func (v *VoyageModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", v.Name())
 }
 
 func (v *VoyageModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {

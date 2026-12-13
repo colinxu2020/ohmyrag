@@ -114,13 +114,6 @@ func (r *Router) Setup(engine *gin.Engine) http.Handler {
 			protected.GET("/ingestors", r.handler.ListIngestors)
 			protected.DELETE("/ingestors", r.handler.ShutdownIngestor)
 
-			// Sandbox
-			protected.GET("/sandbox/providers", r.handler.ListSandboxProviders)
-			protected.GET("/sandbox/providers/:provider_id/schema", r.handler.GetSandboxProviderSchema)
-			protected.GET("/sandbox/config", r.handler.GetSandboxConfig)
-			protected.POST("/sandbox/config", r.handler.SetSandboxConfig)
-			protected.POST("/sandbox/test", r.handler.TestSandboxConnection)
-
 			protected.GET("/all-models", r.handler.ListAllModels)
 			protected.GET("/all-models/:model_name", r.handler.ShowModel)
 

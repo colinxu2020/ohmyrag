@@ -19,7 +19,7 @@ package models
 // NewAPIModel drives New API (https://github.com/QuantumNous/new-api) and
 // compatible aggregation gateways such as one-api. These gateways expose every
 // upstream model behind a single OpenAI-compatible endpoint, so the embedded
-// OpenAIAPICompatibleModel covers chat, embedding, rerank, TTS and ASR calls as
+// OpenAIAPICompatibleModel covers chat, embedding, rerank and ASR calls as
 // well as dynamic model discovery via /models.
 type NewAPIModel struct {
 	*OpenAIAPICompatibleModel

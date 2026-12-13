@@ -125,7 +125,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 	datasetIDs := make([]string, 0, len(refs))
 	documentIDs := make([]string, 0, len(refs))
 	canvasIDs := make([]string, 0, len(refs))
-	memoryIDs := make([]string, 0, len(refs))
 	fileIDs := make([]string, 0, len(refs))
 	searchAppIDs := make([]string, 0, len(refs))
 	connectorIDs := make([]string, 0, len(refs))
@@ -133,7 +132,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 	modelProviderIDs := make([]string, 0, len(refs))
 	modelInstanceIDs := make([]string, 0, len(refs))
 	tenantModelIDs := make([]string, 0, len(refs))
-	skillSpaceIDs := make([]string, 0, len(refs))
 	for _, ref := range refs {
 		switch ref.Kind {
 		case ResourceKindDataset:
@@ -142,8 +140,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 			documentIDs = append(documentIDs, ref.ID)
 		case ResourceKindCanvas:
 			canvasIDs = append(canvasIDs, ref.ID)
-		case ResourceKindMemory:
-			memoryIDs = append(memoryIDs, ref.ID)
 		case ResourceKindFile, ResourceKindFolder:
 			fileIDs = append(fileIDs, ref.ID)
 		case ResourceKindSearchApp:
@@ -158,8 +154,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 			modelInstanceIDs = append(modelInstanceIDs, ref.ID)
 		case ResourceKindModel:
 			tenantModelIDs = append(tenantModelIDs, ref.ID)
-		case ResourceKindSkillSpace:
-			skillSpaceIDs = append(skillSpaceIDs, ref.ID)
 		default:
 			return nil, fmt.Errorf("%w: unsupported resource kind %q", ErrInvalidPermission, ref.Kind)
 		}
@@ -182,10 +176,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 		}
 	}
 	canvasesByID, err := s.loadCanvases(ctx, canvasIDs)
-	if err != nil {
-		return nil, err
-	}
-	memoriesByID, err := s.loadMemories(ctx, memoryIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -260,24 +250,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 	if err != nil {
 		return nil, err
 	}
-	skillSpacesByID, err := s.loadSkillSpaces(ctx, skillSpaceIDs)
-	if err != nil {
-		return nil, err
-	}
-	skillSpaceFolderIDs := make([]string, 0, len(skillSpacesByID))
-	integrationTenantIDs := make([]string, 0, len(skillSpacesByID))
-	for _, space := range skillSpacesByID {
-		skillSpaceFolderIDs = append(skillSpaceFolderIDs, space.FolderID)
-		integrationTenantIDs = append(integrationTenantIDs, space.TenantID)
-	}
-	skillSpaceFoldersByID, err := s.loadSkillSpaceFolders(ctx, skillSpaceFolderIDs)
-	if err != nil {
-		return nil, err
-	}
-	integrationOwnerIDsByTenant, err := s.loadTenantOwnerIDs(ctx, integrationTenantIDs)
-	if err != nil {
-		return nil, err
-	}
 	resources := make([]Resource, 0, len(refs))
 	for _, ref := range refs {
 		switch ref.Kind {
@@ -294,10 +266,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 		case ResourceKindCanvas:
 			if canvas, ok := canvasesByID[ref.ID]; ok {
 				resources = append(resources, canvasResource(canvas))
-			}
-		case ResourceKindMemory:
-			if memory, ok := memoriesByID[ref.ID]; ok {
-				resources = append(resources, memoryResource(memory))
 			}
 		case ResourceKindFile, ResourceKindFolder:
 			file, ok := filesByID[ref.ID]
@@ -361,20 +329,6 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 				return nil, fmt.Errorf("%w: model provider %q has no owner user_id", ErrInvalidPermission, provider.ID)
 			}
 			resources = append(resources, tenantModelResource(model, provider))
-		case ResourceKindSkillSpace:
-			space, ok := skillSpacesByID[ref.ID]
-			if !ok {
-				continue
-			}
-			folder, ok := skillSpaceFoldersByID[space.FolderID]
-			if !ok || folder.TenantID != space.TenantID || folder.Type != "folder" {
-				continue
-			}
-			ownerUserID := integrationOwnerIDsByTenant[space.TenantID]
-			if ownerUserID == "" {
-				return nil, fmt.Errorf("%w: tenant %q has no active owner", ErrInvalidPermission, space.TenantID)
-			}
-			resources = append(resources, skillSpaceResource(space.ID, space.TenantID, ownerUserID))
 		}
 	}
 	return resources, nil
@@ -427,23 +381,6 @@ func (s *databaseSource) ListResourceRefs(ctx context.Context, kind ResourceKind
 		ownerIDs := append(append(make([]string, 0, len(tenantIDs)+1), tenantIDs...), userID)
 		if err := s.db.WithContext(ctx).Model(&entity.UserCanvas{}).
 			Where("user_id IN ? OR tenant_id IN ?", ownerIDs, tenantIDs).
-			Pluck("id", &ids).Error; err != nil {
-			return nil, err
-		}
-	case ResourceKindMemory:
-		if parent.ID != "" || parent.Kind != "" {
-			return nil, fmt.Errorf("%w: memories cannot have a parent scope", ErrInvalidPermission)
-		}
-		var tenantIDs []string
-		if err := s.db.WithContext(ctx).Model(&entity.UserTenant{}).
-			Distinct("tenant_id").
-			Where("user_id = ? AND status = ?", userID, string(entity.StatusValid)).
-			Pluck("tenant_id", &tenantIDs).Error; err != nil {
-			return nil, err
-		}
-		ownerIDs := append(tenantIDs, userID)
-		if err := s.db.WithContext(ctx).Model(&entity.Memory{}).
-			Where("tenant_id IN ?", ownerIDs).
 			Pluck("id", &ids).Error; err != nil {
 			return nil, err
 		}
@@ -574,22 +511,6 @@ func (s *databaseSource) ListResourceRefs(ctx context.Context, kind ResourceKind
 				Where("tenant_model_provider.tenant_id IN ?", tenantIDs)
 		}
 		if err := query.Pluck("tenant_model.id", &ids).Error; err != nil {
-			return nil, err
-		}
-	case ResourceKindSkillSpace:
-		if parent.ID != "" || parent.Kind != "" {
-			return nil, fmt.Errorf("%w: %s resources cannot have a parent scope", ErrInvalidPermission, kind)
-		}
-		tenantIDs, err := s.tenantIDsForCurrentUser(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if len(tenantIDs) == 0 {
-			return []ResourceRef{}, nil
-		}
-		query := s.db.WithContext(ctx).Model(&entity.SkillSpace{}).
-			Where("tenant_id IN ? AND status = ?", tenantIDs, entity.SpaceStatusActive)
-		if err := query.Pluck("id", &ids).Error; err != nil {
 			return nil, err
 		}
 	default:
@@ -743,22 +664,6 @@ func (s *databaseSource) loadCanvases(ctx context.Context, ids []string) (map[st
 	return canvasesByID, nil
 }
 
-func (s *databaseSource) loadMemories(ctx context.Context, ids []string) (map[string]*entity.Memory, error) {
-	memoriesByID := make(map[string]*entity.Memory)
-	if len(ids) == 0 {
-		return memoriesByID, nil
-	}
-	query := s.db.WithContext(ctx).Model(&entity.Memory{}).Where("id IN ?", ids)
-	var memories []*entity.Memory
-	if err := query.Find(&memories).Error; err != nil {
-		return nil, err
-	}
-	for _, memory := range memories {
-		memoriesByID[memory.ID] = memory
-	}
-	return memoriesByID, nil
-}
-
 func (s *databaseSource) loadDocuments(ctx context.Context, ids []string) (map[string]*entity.Document, error) {
 	documentsByID := make(map[string]*entity.Document)
 	if len(ids) == 0 {
@@ -875,27 +780,6 @@ func canvasResource(canvas *entity.UserCanvas) Resource {
 	}
 }
 
-func memoryResource(memory *entity.Memory) Resource {
-	visibility := VisibilityPrivate
-	if memory.Permissions == string(entity.TenantPermissionTeam) {
-		visibility = VisibilityTenant
-	}
-	ownerUserID := memory.UserID
-	if ownerUserID == "" {
-		ownerUserID = memory.TenantID
-	}
-	return Resource{
-		Ref:               ResourceRef{Kind: ResourceKindMemory, ID: memory.ID},
-		TenantID:          memory.TenantID,
-		OwnerUserID:       ownerUserID,
-		Visibility:        visibility,
-		TenantRequirement: TenantMember,
-		OwnerOperations:   []Operation{OperationRead, OperationCreate, OperationUpdate, OperationDelete, OperationShare, OperationRun, OperationUse},
-		TenantOperations:  []Operation{OperationRead, OperationUpdate, OperationDelete, OperationRun, OperationUse},
-		Active:            true,
-	}
-}
-
 func searchAppResource(searchApp *entity.Search) Resource {
 	ownerUserID := strings.TrimSpace(searchApp.UserID)
 	if ownerUserID == "" {
@@ -1002,19 +886,6 @@ func fileResource(kind ResourceKind, file *entity.File, datasetIDs []string, dat
 		SharedWithUserIDs:   sharedWithUserIDs,
 		SharedWithTenantIDs: sharedWithTenantIDs,
 		Active:              true,
-	}
-}
-
-func skillSpaceResource(id, tenantID, ownerUserID string) Resource {
-	return Resource{
-		Ref:               ResourceRef{Kind: ResourceKindSkillSpace, ID: id},
-		TenantID:          tenantID,
-		OwnerUserID:       ownerUserID,
-		Visibility:        VisibilityTenant,
-		TenantRequirement: TenantMember,
-		OwnerOperations:   []Operation{OperationRead, OperationCreate, OperationUpdate, OperationDelete, OperationUse},
-		TenantOperations:  []Operation{OperationRead, OperationUse},
-		Active:            true,
 	}
 }
 

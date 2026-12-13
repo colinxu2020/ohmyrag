@@ -72,14 +72,6 @@ func (m *MinerUModel) TranscribeAudioWithSender(ctx context.Context, modelName *
 	return fmt.Errorf("%s: no such method: TranscribeAudioWithSender", m.Name())
 }
 
-func (m *MinerUModel) AudioSpeech(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage) (*TTSResponse, error) {
-	return nil, fmt.Errorf("%s: no such method: AudioSpeech", m.Name())
-}
-
-func (m *MinerUModel) AudioSpeechWithSender(ctx context.Context, modelName *string, audioContent *string, apiConfig *APIConfig, ttsConfig *TTSConfig, modelUsage *common.ModelUsage, sender func(*string, *string) error) error {
-	return fmt.Errorf("%s: no such method: AudioSpeechWithSender", m.Name())
-}
-
 func (m *MinerUModel) OCRFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
 	// MinerU.net is a document-parsing API: it accepts document URLs via
 	// ParseFile, not image OCR requests. OCRFile is exercised during model

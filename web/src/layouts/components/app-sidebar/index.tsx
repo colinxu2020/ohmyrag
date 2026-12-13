@@ -7,7 +7,6 @@ import { useVisibleNavItems } from '@/ee/hooks/use-visible-nav-items';
 import { useCompilationTemplateSidebarCollapse } from '@/hooks/use-compilation-template-sidebar-collapse';
 import { useDatasetSidebarCollapse } from '@/hooks/use-dataset-sidebar-collapse';
 import { useFilesSidebarCollapse } from '@/hooks/use-files-sidebar-collapse';
-import { useMemorySidebarCollapse } from '@/hooks/use-memory-sidebar-collapse';
 import { useSearchSidebarCollapse } from '@/hooks/use-search-sidebar-collapse';
 import { cn } from '@/lib/utils';
 import { Routes } from '@/routes';
@@ -38,10 +37,6 @@ function AppSidebarContent() {
     collapsed: compilationTemplateSidebarCollapsed,
     toggleCollapsed: toggleCompilationTemplateSidebar,
   } = useCompilationTemplateSidebarCollapse();
-  const {
-    collapsed: memorySidebarCollapsed,
-    toggleCollapsed: toggleMemorySidebar,
-  } = useMemorySidebarCollapse();
   const { pathname } = useLocation();
   const visibleNavItems = useVisibleNavItems(NavItems);
   const primaryNavItems = visibleNavItems.filter(
@@ -72,11 +67,6 @@ function AppSidebarContent() {
             route: Routes.CompilationTemplatesEditNext,
             collapsed: compilationTemplateSidebarCollapsed,
             onExpand: toggleCompilationTemplateSidebar,
-          },
-          {
-            route: Routes.Memory,
-            collapsed: memorySidebarCollapsed,
-            onExpand: toggleMemorySidebar,
           },
         ].find((sidebar) => matchesPath(pathname, sidebar.route));
   const collapsedSecondarySidebar = activeSecondarySidebar?.collapsed

@@ -50,7 +50,6 @@ export const ModelTypeMap: Record<string, string[]> = {
   img2txt_id: ['vlm'],
   asr_id: ['asr'],
   rerank_id: ['rerank'],
-  tts_id: ['tts'],
   ocr_id: ['ocr'],
 };
 

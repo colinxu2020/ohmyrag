@@ -643,10 +643,6 @@ Configuration File:
 Commands:
   SQL commands (use quotes): "LIST USERS", "CREATE USER 'email' 'password'", etc.
   Filesystem commands (no quotes): ls datasets, search "keyword", cat path, etc.
-  Skill commands:
-    install-skill <space> <path|url> [options]  Install a skill from local path or remote URL
-    uninstall-skill <space> <skill-name>         Remove an installed skill
-    search skills -q <query> [--space space1]   Search skills in a space
   If no command is provided, CLI runs in interactive mode.`)
 }
 
@@ -763,7 +759,6 @@ func (c *CLI) setFilesystemClient(client *HTTPClient) {
 	adapter := &httpClientAdapter{client: client}
 	engine.RegisterProvider(filesystem.NewDatasetProvider(adapter))
 	engine.RegisterProvider(filesystem.NewFileProvider(adapter))
-	engine.RegisterProvider(filesystem.NewSkillProvider(adapter))
 	c.ContextEngine = engine
 }
 
@@ -1202,7 +1197,7 @@ func (c *CLI) GetPublicKeyPEM() ([]byte, error) {
 func printSearchHelp() {
 	help := `Search command usage: search <query> [path] [-n number]
 
-Search for content in datasets or skills.
+Search for content in datasets.
 
 Arguments:
   <query>                Search query (required)
@@ -1211,9 +1206,6 @@ Arguments:
                          Supports:
                            - 'datasets' (all datasets)
                            - 'datasets/<kb_name>' (specific dataset)
-                           - 'skills' (default skill space)
-                           - 'skills/<space_name>' (specific skill space)
-                         Example: skills/space1
 
 Options:
   -n, --number <num>     Number of results to return (default: 10)
@@ -1226,8 +1218,6 @@ Output:
 Examples:
   search "neural networks"                          # Search all datasets
   search "AI" datasets/kb1                          # Search in kb1
-  search "RAG" skills/space1 -n 20                    # Search skills in hub1, return 20 results
-  search "data processing" skills                   # Search skills (default space)
 
 Datasets syntax (full filter set):
   search 'query' on datasets 'kb_names' [with <option> <value> ...] [;]
