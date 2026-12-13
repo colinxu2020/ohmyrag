@@ -10,6 +10,7 @@ import (
 	"ragflow/internal/entity"
 	"ragflow/internal/mcp"
 	"ragflow/internal/permission"
+	"ragflow/internal/server"
 	"ragflow/internal/service"
 	"ragflow/internal/service/document"
 )
@@ -53,6 +54,32 @@ type mcpDocumentService interface {
 	GetDocumentMetadataByIDs(ctx context.Context, kbID string, docIDs []string) (map[string]map[string]interface{}, error)
 }
 
+// mcpKBProvider is the configured cloud model for employee MCP retrieval. Tests replace it.
+var mcpKBProvider = func() string {
+	if cfg := server.GetConfig(); cfg != nil {
+		return cfg.GetAPIServerConfig().MCP.KBProvider
+	}
+	return ""
+}
+
+// errMCPProviderUnset refuses employee retrieval when no model is configured:
+// passages handed to a model must be limited to documents allowed for it.
+var errMCPProviderUnset = fmt.Errorf("knowledge-base model provider is not configured (mcp.kb_provider)")
+
+// withEmployeeModelProvider marks an employee's MCP retrieval as going to the
+// configured cloud model, so only documents allowing that model are searched.
+// The model is fixed by the server, never chosen by the caller.
+func withEmployeeModelProvider(ctx context.Context) (context.Context, error) {
+	if _, employee := permission.PrincipalsFromContext(ctx); !employee {
+		return ctx, nil
+	}
+	provider := mcpKBProvider()
+	if provider == "" {
+		return nil, errMCPProviderUnset
+	}
+	return permission.WithModelProvider(ctx, provider), nil
+}
+
 // mcpRetrieval executes a retrieval request on behalf of the MCP tool handler.
 // It translates the mcp.RetrievalRequest into a service.SearchDatasetsRequest
 // and calls DatasetService.SearchDatasets. The result is serialized as JSON.
@@ -63,6 +90,10 @@ func mcpRetrieval(ctx context.Context, ds mcpDatasetService, req mcp.RetrievalRe
 func mcpRetrievalWithDocs(ctx context.Context, ds mcpDatasetService, docs mcpDocumentService, req mcp.RetrievalRequest) (string, error) {
 	if permission.UserIDFromContext(ctx) == "" {
 		return "", permission.ErrUnauthenticated
+	}
+	ctx, err := withEmployeeModelProvider(ctx)
+	if err != nil {
+		return "", err
 	}
 
 	if err := validateRetrievalWindow(req.Page, req.PageSize); err != nil {

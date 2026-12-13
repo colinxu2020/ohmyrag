@@ -42,11 +42,21 @@ type AuthHandler struct {
 // are rejected: they are embedded in share links and must not grant the full
 // identity that MCP tools act with.
 func (h *AuthHandler) ResolveMCPUser(ctx context.Context, authorization string) (*entity.User, error) {
+	identity, err := h.ResolveMCPIdentity(ctx, authorization)
+	if err != nil {
+		return nil, err
+	}
+	return identity.User, nil
+}
+
+// ResolveMCPIdentity is ResolveMCPUser returning the whole identity, so company
+// employees (phase1-server tokens, tried last) keep their principals.
+func (h *AuthHandler) ResolveMCPIdentity(ctx context.Context, authorization string) (*service.AuthIdentity, error) {
 	if authorization == "" {
 		return nil, fmt.Errorf("missing authorization header")
 	}
 	if identity, code, err := h.userService.ResolveAccessToken(ctx, authorization); err == nil && code == common.CodeSuccess {
-		return identity.User, nil
+		return identity, nil
 	}
 	if identity, code, err := h.userService.ResolveAPIToken(ctx, authorization); err == nil && code == common.CodeSuccess {
 		if allowed, err := billing.Get().APIAuthAllowed(ctx, identity.TenantID); !allowed {
@@ -55,9 +65,23 @@ func (h *AuthHandler) ResolveMCPUser(ctx context.Context, authorization string) 
 			}
 			return nil, err
 		}
-		return identity.User, nil
+		return identity, nil
+	}
+	if identity, err := h.resolveEmployee(ctx, authorization); err == nil {
+		return identity, nil
+	} else if errors.Is(err, phase1.ErrUnavailable) {
+		return nil, err
 	}
 	return nil, fmt.Errorf("invalid authorization")
+}
+
+// withAuthIdentity attaches an identity to ctx the way AuthMiddleware does for HTTP requests.
+func withAuthIdentity(ctx context.Context, identity *service.AuthIdentity) context.Context {
+	ctx = permission.WithIdentity(ctx, identity.User.ID, identity.TenantID)
+	if identity.Principals != nil {
+		ctx = permission.WithPrincipals(ctx, *identity.Principals)
+	}
+	return ctx
 }
 
 // userTokenResolver is the subset of UserService the auth
@@ -163,10 +187,8 @@ func setAuthIdentity(c *gin.Context, identity *service.AuthIdentity) {
 	c.Set("user", identity.User)
 	c.Set("user_id", identity.User.ID)
 	c.Set("tenant_id", identity.TenantID)
-	ctx := permission.WithIdentity(c.Request.Context(), identity.User.ID, identity.TenantID)
 	if identity.Principals != nil {
-		ctx = permission.WithPrincipals(ctx, *identity.Principals)
 		c.Set("employee_id", identity.Principals.EmployeeID)
 	}
-	c.Request = c.Request.WithContext(ctx)
+	c.Request = c.Request.WithContext(withAuthIdentity(c.Request.Context(), identity))
 }

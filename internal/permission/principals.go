@@ -50,3 +50,22 @@ func PrincipalsFromContext(ctx context.Context) (Principals, bool) {
 	principals, ok := ctx.Value(principalsContextKey{}).(Principals)
 	return principals, ok
 }
+
+type modelProviderContextKey struct{}
+
+// WithModelProvider marks the request as retrieving passages that will be sent
+// to the given cloud model (e.g. "deepseek"). For employees, documents whose
+// allowed providers do not include it are then not readable at all.
+func WithModelProvider(ctx context.Context, provider string) context.Context {
+	return context.WithValue(ctx, modelProviderContextKey{}, provider)
+}
+
+// ModelProviderFromContext returns the cloud model the request's passages go
+// to, and false when they are only shown to the employee.
+func ModelProviderFromContext(ctx context.Context) (string, bool) {
+	if ctx == nil {
+		return "", false
+	}
+	provider, ok := ctx.Value(modelProviderContextKey{}).(string)
+	return provider, ok
+}
