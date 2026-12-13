@@ -57,6 +57,9 @@ func (c *Config) ParseAPIServerConfig(v *viper.Viper) error {
 	if err := c.parseCodexConfig(v); err != nil {
 		return err
 	}
+	if err := c.parsePhase1Config(v); err != nil {
+		return err
+	}
 
 	// Defaults; each is overridden from the ROOT viper using the FULL dotted
 	// key. The previous guard `if !v.IsSet("ragflow") { return }` checked the
