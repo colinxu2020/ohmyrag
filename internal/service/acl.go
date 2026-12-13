@@ -71,6 +71,8 @@ type ACLPolicy struct {
 
 // ACLView is a dataset's or a document's grants.
 type ACLView struct {
+	Name             string     `json:"name"`
+	Status           string     `json:"status"`
 	Revision         string     `json:"revision"`
 	Effective        ACLPolicy  `json:"effective"`
 	Inherited        *ACLPolicy `json:"inherited,omitempty"`
@@ -327,6 +329,7 @@ func validateDepartment(ctx context.Context, principals permission.Principals, d
 // aclSnapshot holds only fields that affect access. Its revision also covers
 // the parent, so an editor never saves a stale preview after a dataset change.
 type aclSnapshot struct {
+	Name, Status, DatasetName                                    string
 	Kind, ID, DatasetID, Owner, Mode, Providers, ParentProviders string
 	Tags, ParentTags                                             []string
 }
@@ -351,27 +354,32 @@ func (s aclSnapshot) auditFields() map[string]any {
 }
 
 // readACL checks management in the same transaction as the read. For
-// writes, lock the parent first, then the child, before comparing revisions.
+// writes, lock the document first, then the dataset, like physical deletion.
+// Under repeatable read, no plain SELECT may create a snapshot before both
+// locks are held. In particular, do not pre-read the document’s dataset ID.
 func readACL(ctx context.Context, tx *gorm.DB, kind, id string, lock bool) (aclSnapshot, error) {
 	s := aclSnapshot{Kind: kind, ID: id, DatasetID: id}
 	if _, err := employeeAdmin(ctx); err != nil {
 		return s, err
 	}
+	query := func() *gorm.DB {
+		if lock {
+			return tx.Clauses(clause.Locking{Strength: "UPDATE"})
+		}
+		return tx
+	}
+	var doc entity.Document
 	if kind == entity.GrantResourceDocument {
-		var doc entity.Document
-		if err := tx.Select("kb_id").Take(&doc, "id = ?", id).Error; err != nil {
+		if err := query().Select("id", "kb_id", "name", "status", "acl_mode", "allowed_providers").Take(&doc, "id = ?", id).Error; err != nil {
 			return s, err
 		}
 		s.DatasetID = doc.KbID
 	}
-	query := tx
-	if lock {
-		query = tx.Clauses(clause.Locking{Strength: "UPDATE"})
-	}
 	var dataset entity.Knowledgebase
-	if err := query.Take(&dataset, "id = ? AND status = ? AND tenant_id = ?", s.DatasetID, string(entity.StatusValid), permission.TenantIDFromContext(ctx)).Error; err != nil {
+	if err := query().Select("id", "name", "status", "owner_department_id", "allowed_providers").Take(&dataset, "id = ? AND status = ? AND tenant_id = ?", s.DatasetID, string(entity.StatusValid), permission.TenantIDFromContext(ctx)).Error; err != nil {
 		return s, err
 	}
+	s.Name, s.Status, s.DatasetName = dataset.Name, *dataset.Status, dataset.Name
 	if err := permission.NewDatabaseChecker(tx).CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: s.DatasetID}, permission.OperationShare); err != nil {
 		return s, err
 	}
@@ -383,13 +391,12 @@ func readACL(ctx context.Context, tx *gorm.DB, kind, id string, lock bool) (aclS
 		return tx.Model(&entity.ResourceGrant{}).Where("resource_kind = ? AND resource_id = ?", kind, id).Order("principal_tag").Pluck("principal_tag", out).Error
 	}
 	if kind == entity.GrantResourceDocument {
-		var doc entity.Document
-		child := tx
-		if lock {
-			child = tx.Clauses(clause.Locking{Strength: "UPDATE"})
+		s.Name, s.Status = "", ""
+		if doc.Name != nil {
+			s.Name = *doc.Name
 		}
-		if err := child.Take(&doc, "id = ? AND kb_id = ?", id, s.DatasetID).Error; err != nil {
-			return s, err
+		if doc.Status != nil {
+			s.Status = *doc.Status
 		}
 		s.Mode = doc.ACLMode
 		s.ParentProviders = s.Providers
@@ -433,7 +440,11 @@ func (s aclSnapshot) view(ctx context.Context) (*ACLView, error) {
 	if len(labels) != len(tags) {
 		return nil, fmt.Errorf("invalid grant in database")
 	}
-	view := &ACLView{Revision: s.revision(), ResourceKind: s.Kind, ResourceID: s.ID, ACLMode: s.Mode, Grants: labels[:len(s.Tags)], AllowedProviders: splitProviders(s.Providers), NamesUnavailable: unavailable}
+	view := &ACLView{
+		Name: s.Name, Status: s.Status, Revision: s.revision(),
+		ResourceKind: s.Kind, ResourceID: s.ID, ACLMode: s.Mode,
+		Grants: labels[:len(s.Tags)], AllowedProviders: splitProviders(s.Providers), NamesUnavailable: unavailable,
+	}
 	if s.Owner != "" {
 		view.OwnerDepartment = &labels[len(labels)-1]
 	}
@@ -517,14 +528,13 @@ func updateACL(ctx context.Context, kind, id string, req UpdateACLRequest) (*ACL
 			updates["acl_mode"] = mode
 		}
 		if mode == entity.ACLModeInherit {
-			if (req.Grants != nil && len(*req.Grants) > 0) || (req.AllowedProviders != nil && len(*req.AllowedProviders) > 0) {
+			if req.Grants != nil || req.AllowedProviders != nil {
 				return aclFail(common.CodeArgumentError, "choose override before assigning document grants or model destinations")
 			}
-			if req.ACLMode != nil || req.Grants != nil || req.AllowedProviders != nil {
+			if req.ACLMode != nil {
 				// Inherited documents must not hide a second policy that can later reappear.
 				req.Grants = &[]ACLGrant{}
 				updates["allowed_providers"] = nil
-				req.AllowedProviders = nil
 			}
 		} else if original.Mode == entity.ACLModeInherit {
 			if req.Grants == nil {

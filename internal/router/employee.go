@@ -26,6 +26,7 @@ func employeeAccess(c *gin.Context) {
 			"GET /api/v1/datasets/:dataset_id/acl", "PUT /api/v1/datasets/:dataset_id/acl",
 			"GET /api/v1/documents/:id/acl", "PUT /api/v1/documents/:id/acl",
 			"POST /api/v1/datasets", "POST /api/v1/datasets/:dataset_id/documents",
+			"POST /api/v1/datasets/:dataset_id/documents/parse",
 			"POST /api/v1/datasets/:dataset_id/documents/batch-update-status":
 			return
 		}

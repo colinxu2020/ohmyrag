@@ -347,3 +347,73 @@ func TestAccessPickerShowsOnlyManagedResources(t *testing.T) {
 		t.Fatalf("transferred documents %+v %v", page, err)
 	}
 }
+
+func TestInheritedDocumentRejectsExplicitEmptyGrantsAndModels(t *testing.T) {
+	setupACL(t)
+	svc := NewACLService()
+	readers := []ACLGrant{{Type: "group", ID: finGroup}}
+	if _, _, err := svc.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &readers}); err != nil {
+		t.Fatal(err)
+	}
+	for _, req := range []UpdateACLRequest{
+		{Grants: &[]ACLGrant{}},
+		{AllowedProviders: &[]string{}},
+		{ACLMode: strp("inherit"), AllowedProviders: &[]string{}},
+	} {
+		if _, code, _ := svc.UpdateDocumentACL(finAdmin, "doc-1", req); code != common.CodeArgumentError {
+			t.Fatalf("accepted ignored update: %v", code)
+		}
+	}
+	view, _, err := svc.GetDocumentACL(finAdmin, "doc-1")
+	if err != nil || len(view.Effective.Grants) != 1 || !slices.Equal(view.Effective.AllowedProviders, []string{"deepseek"}) {
+		t.Fatalf("unexpected policy: %v %v", view, err)
+	}
+}
+
+func TestDocumentACLTracksRenameAndReactivation(t *testing.T) {
+	db := setupACL(t)
+	svc := NewACLService()
+	update := func(name, status string) {
+		t.Helper()
+		if err := db.Model(&entity.Document{}).Where("id = ?", "doc-1").Updates(map[string]any{"name": name, "status": status}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	update("old", "0")
+	for _, change := range [][2]string{{"new", "0"}, {"new", "1"}} {
+		view, _, err := svc.GetDocumentACL(finAdmin, "doc-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		update(change[0], change[1])
+		if _, code, _ := svc.UpdateDocumentACL(finAdmin, "doc-1", UpdateACLRequest{Revision: view.Revision, ACLMode: strp("override")}); code != common.CodeConflict {
+			t.Fatalf("accepted stale edit after %v: %v", change, code)
+		}
+		reloaded, _, err := svc.GetDocumentACL(finAdmin, "doc-1")
+		if err != nil || reloaded.Name != change[0] || reloaded.Status != change[1] {
+			t.Fatalf("reload %v: %+v %v", change, reloaded, err)
+		}
+	}
+}
+
+func TestACLWritesLockInDeleteOrderBeforeReadingGrants(t *testing.T) {
+	db := setupACL(t)
+	var queries []string
+	err := db.Callback().Query().Before("gorm:query").Register("test:record_access_lock", func(q *gorm.DB) {
+		lock := ""
+		if _, ok := q.Statement.Clauses["FOR"]; ok {
+			lock = " locked"
+		}
+		queries = append(queries, q.Statement.Table+lock)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.Transaction(func(tx *gorm.DB) error {
+		_, err := readACL(finAdmin, tx, entity.GrantResourceDocument, "doc-1", true)
+		return err
+	})
+	if err != nil || len(queries) < 2 || queries[0] != "document locked" || queries[1] != "knowledgebase locked" {
+		t.Fatalf("first queries %v, error %v", queries, err)
+	}
+}

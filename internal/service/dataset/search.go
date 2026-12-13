@@ -416,7 +416,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 			common.Warn("use_kg is not yet implemented in Go - skipping KG retrieval")
 		}
 
-		filteredChunks = nlp.RetrievalByChildren(filteredChunks, tenantIDs, d.docEngine, ctx)
+		filteredChunks = d.searchPassages(ctx, filteredChunks, tenantIDs)
 		docAggs := retrievalResult.DocAggs
 		if _, employee := permission.PrincipalsFromContext(ctx); employee {
 			if _, toModel := permission.ModelProviderFromContext(ctx); toModel {
@@ -496,6 +496,15 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		return nil, err
 	}
 	return result, nil
+}
+
+// Native search can promote child hits to a hidden parent. Employee tools
+// must only return individually readable passages whose citations can reopen.
+func (d *DatasetService) searchPassages(ctx context.Context, hits []map[string]any, tenantIDs []string) []map[string]any {
+	if _, employee := permission.PrincipalsFromContext(ctx); employee {
+		return hits
+	}
+	return nlp.RetrievalByChildren(hits, tenantIDs, d.docEngine, ctx)
 }
 
 // formatDatasetSearchChunks applies API field names and compilation visibility after parent promotion.

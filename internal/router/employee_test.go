@@ -15,6 +15,7 @@ func TestCompanyRoutesAreExplicit(t *testing.T) {
 	}{
 		{"POST", "/api/v1/mcp", "/api/v1/mcp", true, true},
 		{"GET", "/api/v1/acl/resources", "/api/v1/acl/resources", true, false},
+		{"POST", "/api/v1/datasets/:dataset_id/documents/parse", "/api/v1/datasets/ds/documents/parse", true, false},
 		{"PUT", "/api/v1/documents/:id/acl", "/api/v1/documents/doc/acl", true, false},
 		{"GET", "/api/v1/datasets/:dataset_id/ingestions", "/api/v1/datasets/ds/ingestions", false, false},
 		{"POST", "/api/v1/retrieval", "/api/v1/retrieval", false, false},
