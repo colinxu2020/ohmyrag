@@ -175,6 +175,12 @@ type CreateDatasetRequest struct {
 	// ParseType indicates pipeline selection mode: 1 = BuiltIn (parser_id),
 	// 2 = Pipeline (pipeline_id). nil means unspecified.
 	ParseType *int `json:"parse_type,omitempty"`
+	// OwnerDepartmentID is the company department that manages the dataset.
+	// Required when a department admin creates it; see NewDatasetOwnership.
+	OwnerDepartmentID *string `json:"owner_department_id,omitempty"`
+	// AllowedProviders lists the cloud models passages may go to; omitted means
+	// the default ("deepseek"), an empty list means none.
+	AllowedProviders []string `json:"allowed_providers,omitempty"`
 }
 
 // DatasetConnectorRequest represents a connector link request.

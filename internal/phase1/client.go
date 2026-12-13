@@ -145,3 +145,119 @@ func serviceCredentialProblem(detail string) bool {
 	}
 	return false
 }
+
+// ErrInvalidRequest means phase1-server rejected the input (e.g. a malformed ID).
+var ErrInvalidRequest = errors.New("phase1: invalid request")
+
+// Principal types, and the tag prefix each one uses.
+const (
+	PrincipalUser       = "user"
+	PrincipalGroup      = "group"
+	PrincipalDepartment = "department"
+)
+
+var tagPrefixes = map[string]string{PrincipalUser: "u", PrincipalGroup: "g", PrincipalDepartment: "d"}
+
+// Tag returns the principal tag (u:/g:/d:<id>) grants are stored as, or "" for an unknown type.
+func Tag(principalType, id string) string {
+	prefix, ok := tagPrefixes[principalType]
+	if !ok {
+		return ""
+	}
+	return prefix + ":" + id
+}
+
+// ParseTag splits a principal tag back into its type and ID.
+func ParseTag(tag string) (principalType, id string, ok bool) {
+	prefix, id, found := strings.Cut(tag, ":")
+	if !found || id == "" {
+		return "", "", false
+	}
+	for principalType, p := range tagPrefixes {
+		if p == prefix {
+			return principalType, id, true
+		}
+	}
+	return "", "", false
+}
+
+// PrincipalRef names a user, group or department.
+type PrincipalRef struct {
+	Type string `json:"type"`
+	ID   string `json:"id"`
+}
+
+// Principal is a user, group or department as phase1-server describes it.
+type Principal struct {
+	Type   string `json:"type"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Detail string `json:"detail"`
+	// OwnerDepartmentID is set for groups: the department whose admins manage it.
+	OwnerDepartmentID *string `json:"owner_department_id"`
+	Active            bool    `json:"active"`
+}
+
+// SearchPrincipals finds active users, groups and departments whose name contains q.
+// principalType "" searches every type.
+func (c *Client) SearchPrincipals(ctx context.Context, q, principalType string, limit int) ([]Principal, error) {
+	body := map[string]any{"q": q, "limit": limit}
+	if principalType != "" {
+		body["type"] = principalType
+	}
+	var out struct {
+		Principals []Principal `json:"principals"`
+	}
+	if err := c.post(ctx, "/internal/v1/authz/principals/search", body, &out); err != nil {
+		return nil, err
+	}
+	return out.Principals, nil
+}
+
+// ResolvePrincipals returns the given principals that exist, in input order.
+func (c *Client) ResolvePrincipals(ctx context.Context, refs []PrincipalRef) ([]Principal, error) {
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	var out struct {
+		Principals []Principal `json:"principals"`
+	}
+	if err := c.post(ctx, "/internal/v1/authz/principals/resolve", map[string]any{"principals": refs}, &out); err != nil {
+		return nil, err
+	}
+	return out.Principals, nil
+}
+
+// post sends a JSON request with this service's token and decodes a 200 answer.
+func (c *Client) post(ctx context.Context, path string, in, out any) error {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	req.Header.Set("Authorization", "Bearer "+c.serviceToken)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	defer resp.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	switch resp.StatusCode {
+	case http.StatusOK:
+		if err := json.Unmarshal(payload, out); err != nil {
+			return fmt.Errorf("%w: malformed response from %s: %v", ErrUnavailable, path, err)
+		}
+		return nil
+	case http.StatusUnprocessableEntity:
+		return ErrInvalidRequest
+	default:
+		return fmt.Errorf("%w: %s answered HTTP %d (%s)", ErrUnavailable, path, resp.StatusCode, errorDetail(payload))
+	}
+}

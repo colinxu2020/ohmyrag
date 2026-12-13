@@ -48,8 +48,12 @@ var errNotEmployeeUser = stderrors.New("user id is held by a non-employee accoun
 // shadow user: ohmyrag refuses it even while phase1-server still accepts the employee.
 var errEmployeeUserDisabled = stderrors.New("employee account is disabled in ohmyrag")
 
+// employeeIntrospector is the phase1-server API ohmyrag uses: introspect for
+// sign-in, principal search and resolve for managing grants.
 type employeeIntrospector interface {
 	Introspect(ctx context.Context, accessToken string) (*phase1.Employee, error)
+	SearchPrincipals(ctx context.Context, q, principalType string, limit int) ([]phase1.Principal, error)
+	ResolvePrincipals(ctx context.Context, refs []phase1.PrincipalRef) ([]phase1.Principal, error)
 }
 
 var (

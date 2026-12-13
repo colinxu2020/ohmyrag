@@ -122,3 +122,52 @@ func TestIntrospectNeverSendsEmptyOrOversizedTokens(t *testing.T) {
 		t.Fatalf("phase1-server was called %d times, want 0", len(*seen))
 	}
 }
+
+func TestPrincipalSearchAndResolve(t *testing.T) {
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.Header.Get("Authorization") != "Bearer svc" {
+			t.Errorf("missing service token on %s", r.URL.Path)
+		}
+		var in map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/internal/v1/authz/principals/resolve" && in["principals"] == nil {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+		_, _ = w.Write([]byte(`{"principals":[{"type":"group","id":"g1","name":"项目组","detail":"","owner_department_id":"d1","active":true}]}`))
+	}))
+	defer srv.Close()
+	client := NewClient(srv.URL, "svc", time.Second)
+
+	found, err := client.SearchPrincipals(context.Background(), "项目", PrincipalGroup, 10)
+	if err != nil || len(found) != 1 || *found[0].OwnerDepartmentID != "d1" {
+		t.Fatalf("search: %+v %v", found, err)
+	}
+	resolved, err := client.ResolvePrincipals(context.Background(), []PrincipalRef{{Type: PrincipalGroup, ID: "g1"}})
+	if err != nil || len(resolved) != 1 || resolved[0].Name != "项目组" {
+		t.Fatalf("resolve: %+v %v", resolved, err)
+	}
+	if got, err := client.ResolvePrincipals(context.Background(), nil); got != nil || err != nil {
+		t.Fatalf("empty resolve must not call phase1-server: %v %v", got, err)
+	}
+	if len(paths) != 2 {
+		t.Fatalf("calls %v", paths)
+	}
+}
+
+func TestTags(t *testing.T) {
+	if Tag(PrincipalDepartment, "x") != "d:x" || Tag("robot", "x") != "" {
+		t.Fatal("Tag")
+	}
+	if typ, id, ok := ParseTag("g:abc"); !ok || typ != PrincipalGroup || id != "abc" {
+		t.Fatal("ParseTag")
+	}
+	for _, bad := range []string{"x:abc", "g:", "nocolon"} {
+		if _, _, ok := ParseTag(bad); ok {
+			t.Fatalf("ParseTag(%q) accepted", bad)
+		}
+	}
+}
