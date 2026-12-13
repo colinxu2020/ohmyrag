@@ -172,4 +172,3 @@ func TestDisabledShadowUserIsRefused(t *testing.T) {
 		}
 	}
 }
-
