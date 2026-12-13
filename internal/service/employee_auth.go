@@ -44,6 +44,10 @@ var ErrEmployeeAuthDisabled = stderrors.New("employee sign-in is not configured"
 // already holds the ID an employee maps to.
 var errNotEmployeeUser = stderrors.New("user id is held by a non-employee account")
 
+// errEmployeeUserDisabled means an ohmyrag operator disabled the employee's
+// shadow user: ohmyrag refuses it even while phase1-server still accepts the employee.
+var errEmployeeUserDisabled = stderrors.New("employee account is disabled in ohmyrag")
+
 type employeeIntrospector interface {
 	Introspect(ctx context.Context, accessToken string) (*phase1.Employee, error)
 }
@@ -89,7 +93,7 @@ func (s *UserService) ResolveEmployeeToken(ctx context.Context, authorization st
 	}
 	user, err := ensureEmployeeUser(ctx, dao.DB, employee, tenantID)
 	if err != nil {
-		if stderrors.Is(err, errNotEmployeeUser) {
+		if stderrors.Is(err, errNotEmployeeUser) || stderrors.Is(err, errEmployeeUserDisabled) {
 			return nil, common.CodeUnauthorized, err
 		}
 		return nil, common.CodeServerError, err
@@ -140,6 +144,9 @@ func ensureEmployeeUser(ctx context.Context, db *gorm.DB, employee *phase1.Emplo
 	}
 	if user.LoginChannel == nil || *user.LoginChannel != EmployeeLoginChannel {
 		return nil, errNotEmployeeUser
+	}
+	if user.IsActive != "1" || (user.Status != nil && *user.Status != string(entity.StatusValid)) {
+		return nil, errEmployeeUserDisabled
 	}
 	if user.Nickname != nickname {
 		if err := db.WithContext(ctx).Model(&entity.User{}).Where("id = ?", userID).

@@ -332,7 +332,7 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 		}
 	}
 	if principals, employee := PrincipalsFromContext(ctx); employee {
-		return s.shapeForEmployee(ctx, principals, resources, datasetsByID, documentsByID)
+		return s.shapeForEmployee(ctx, principals, resources, datasetsByID, documentsByID, fileDatasetIDs, linkedDatasetsByID)
 	}
 	return resources, nil
 }

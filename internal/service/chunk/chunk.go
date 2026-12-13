@@ -489,11 +489,20 @@ func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.Retrieval
 			hydrateChunkVectors(ctx, s.docEngine, filteredChunks, req.Datasets, tenantIDs)
 		}
 
+		docAggs := retrievalResult.DocAggs
+		if _, employee := permission.PrincipalsFromContext(ctx); employee {
+			var recheckErr error
+			filteredChunks, docAggs, recheckErr = service.RecheckReadableHits(ctx, []string(req.Datasets), filteredChunks, docAggs)
+			if recheckErr != nil {
+				return nil, fmt.Errorf("recheck readable documents: %w", recheckErr)
+			}
+		}
+
 		common.Info("RetrievalTest completed", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets), zap.String("question", req.Question), zap.Int64("chunkCount", int64(len(filteredChunks))))
 
 		return &service.RetrievalTestResponse{
 			Chunks:  filteredChunks,
-			DocAggs: retrievalResult.DocAggs,
+			DocAggs: docAggs,
 			Labels:  &labels,
 			Total:   retrievalResult.Total,
 		}, nil

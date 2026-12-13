@@ -556,6 +556,10 @@ func (h *DatasetArtifactHandler) ListNavigation(c *gin.Context) {
 	if tenantID == "" {
 		return
 	}
+	if err := service.RequireWholeDatasetAccess(c.Request.Context(), c.Param("dataset_id")); err != nil {
+		respondPermissionError(c, err, false)
+		return
+	}
 	keywords := strings.TrimSpace(c.Query("keywords"))
 	items, total, err := h.svc.ListNavClusters(c.Request.Context(), tenantID, c.Param("dataset_id"), keywords)
 	if err != nil {
@@ -572,6 +576,10 @@ func (h *DatasetArtifactHandler) ListNavigation(c *gin.Context) {
 func (h *DatasetArtifactHandler) ListNavigationChildren(c *gin.Context) {
 	_, tenantID, _ := h.datasetOwner(c, c.Param("dataset_id"))
 	if tenantID == "" {
+		return
+	}
+	if err := service.RequireWholeDatasetAccess(c.Request.Context(), c.Param("dataset_id")); err != nil {
+		respondPermissionError(c, err, false)
 		return
 	}
 	keywords := strings.TrimSpace(c.Query("keywords"))
