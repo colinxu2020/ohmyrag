@@ -155,3 +155,21 @@ func TestEmployeeCannotTakeOverANativeUser(t *testing.T) {
 		t.Fatalf("collision: code=%v err=%v", code, err)
 	}
 }
+
+func TestDisabledShadowUserIsRefused(t *testing.T) {
+	directory := &stubDirectory{employees: map[string]*phase1.Employee{"tok": alice()}}
+	db := setupEmployeeAuth(t, directory)
+	svc := &UserService{}
+	if _, _, err := svc.ResolveEmployeeToken(context.Background(), "tok"); err != nil {
+		t.Fatal(err)
+	}
+	for column, value := range map[string]string{"is_active": "0", "status": "0"} {
+		db.Model(&entity.User{}).Where("id = ?", EmployeeUserID(testEmployeeID)).Updates(map[string]any{"is_active": "1", "status": "1"})
+		db.Model(&entity.User{}).Where("id = ?", EmployeeUserID(testEmployeeID)).Update(column, value)
+		if _, code, err := svc.ResolveEmployeeToken(context.Background(), "tok"); !errors.Is(err, errEmployeeUserDisabled) ||
+			code != common.CodeUnauthorized {
+			t.Fatalf("%s=%s: code=%v err=%v", column, value, code, err)
+		}
+	}
+}
+
