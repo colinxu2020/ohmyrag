@@ -89,6 +89,10 @@ func (d *DatasetService) CreateDataset(ctx context.Context, req *service.CreateD
 		code, permissionErr := permissionresponse.Normalize(err)
 		return nil, code, permissionErr
 	}
+	ownerDepartmentID, allowedProviders, code, err := service.NewDatasetOwnership(ctx, req.OwnerDepartmentID, req.AllowedProviders)
+	if err != nil {
+		return nil, code, err
+	}
 
 	// parse_type is required on dataset creation: it explicitly selects BuiltIn
 	// (1) or Pipeline (2) mode. This replaces the previous silent default to
@@ -312,6 +316,8 @@ func (d *DatasetService) CreateDataset(ctx context.Context, req *service.CreateD
 		EmbdID:            embdID,
 		TenantEmbdID:      stringPtrIfNotEmpty(tenantEmbdID),
 		Status:            &status,
+		OwnerDepartmentID: ownerDepartmentID,
+		AllowedProviders:  allowedProviders,
 	}
 
 	if err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

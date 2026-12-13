@@ -47,6 +47,7 @@ type Router struct {
 	compilationTemplateHandler      *handler.CompilationTemplateHandler
 	compilationTemplateGroupHandler *handler.CompilationTemplateGroupHandler
 	datasetArtifactHandler          *handler.DatasetArtifactHandler
+	aclHandler                      *handler.ACLHandler
 }
 
 // NewRouter create router
@@ -73,6 +74,7 @@ func NewRouter(
 	compilationTemplateHandler *handler.CompilationTemplateHandler,
 	compilationTemplateGroupHandler *handler.CompilationTemplateGroupHandler,
 	datasetArtifactHandler *handler.DatasetArtifactHandler,
+	aclHandler *handler.ACLHandler,
 ) *Router {
 	return &Router{
 		authHandler:          authHandler,
@@ -98,6 +100,7 @@ func NewRouter(
 		compilationTemplateHandler:      compilationTemplateHandler,
 		compilationTemplateGroupHandler: compilationTemplateGroupHandler,
 		datasetArtifactHandler:          datasetArtifactHandler,
+		aclHandler:                      aclHandler,
 	}
 }
 
@@ -225,7 +228,13 @@ func (r *Router) Setup(engine *gin.Engine) {
 				documents.PUT("/:id", r.documentHandler.UpdateDocument)
 				documents.DELETE("/:id", r.documentHandler.DeleteDocument)
 				documents.POST("/ingest", r.documentHandler.Ingest)
+				// Company document grants (employees who manage the dataset).
+				documents.GET("/:id/acl", r.aclHandler.GetDocumentACL)
+				documents.PUT("/:id/acl", r.aclHandler.UpdateDocumentACL)
 			}
+
+			// Who can be granted access (company users, groups, departments).
+			v1.GET("/acl/principals", r.aclHandler.SearchPrincipals)
 
 			// Dataset routes
 			datasets := v1.Group("/datasets", ToggleDataset())
@@ -234,6 +243,8 @@ func (r *Router) Setup(engine *gin.Engine) {
 				datasets.GET("/tags/aggregation", r.datasetsHandler.AggregateTags)
 				datasets.GET("/:dataset_id", r.datasetsHandler.GetDataset)
 				datasets.PUT("/:dataset_id", r.datasetsHandler.UpdateDataset)
+				datasets.GET("/:dataset_id/acl", r.aclHandler.GetDatasetACL)
+				datasets.PUT("/:dataset_id/acl", r.aclHandler.UpdateDatasetACL)
 				datasets.GET("/:dataset_id/graph", r.datasetsHandler.GetKnowledgeGraph)
 				datasets.POST("/:dataset_id/embedding/check", r.datasetsHandler.CheckEmbedding)
 				datasets.POST("/:dataset_id/documents/batch-update-status", r.documentHandler.BatchUpdateDocumentStatus)
