@@ -1,0 +1,278 @@
+//
+//  Copyright 2026 The ohmyrag Authors. All Rights Reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
+package service
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
+
+	"ragflow/internal/common"
+	"ragflow/internal/dao"
+	"ragflow/internal/entity"
+	"ragflow/internal/permission"
+	"ragflow/internal/phase1"
+	"ragflow/internal/testutil"
+)
+
+const (
+	deptRoot  = "00000000-0000-4000-8000-000000000001"
+	deptSales = "00000000-0000-4000-8000-000000000002"
+	deptFin   = "00000000-0000-4000-8000-000000000003"
+	finGroup  = "00000000-0000-4000-8000-000000000010"
+	salesTeam = "00000000-0000-4000-8000-000000000011"
+	userAlice = "00000000-0000-4000-8000-000000000020"
+	userGone  = "00000000-0000-4000-8000-000000000021"
+	userBob   = "00000000-0000-4000-8000-000000000022"
+	nobody    = "00000000-0000-4000-8000-000000000099"
+	aclTenant = "acl-tenant"
+)
+
+// aclDirectory answers like phase1-server for a fixed set of principals.
+type aclDirectory struct{ principals []phase1.Principal }
+
+func (d *aclDirectory) Introspect(context.Context, string) (*phase1.Employee, error) {
+	return nil, phase1.ErrInvalidToken
+}
+
+func (d *aclDirectory) ResolvePrincipals(_ context.Context, refs []phase1.PrincipalRef) ([]phase1.Principal, error) {
+	var out []phase1.Principal
+	for _, ref := range refs {
+		for _, p := range d.principals {
+			if p.Type == ref.Type && p.ID == ref.ID {
+				out = append(out, p)
+			}
+		}
+	}
+	return out, nil
+}
+
+func (d *aclDirectory) SearchPrincipals(_ context.Context, q, principalType string, _ int) ([]phase1.Principal, error) {
+	var out []phase1.Principal
+	for _, p := range d.principals {
+		if p.Active && strings.Contains(p.Name, q) && (principalType == "" || p.Type == principalType) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func strp(s string) *string { return &s }
+
+func setupACL(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"),
+		&gorm.Config{Logger: testutil.NewDBLogger()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}, &entity.ResourceGrant{}); err != nil {
+		t.Fatal(err)
+	}
+	valid := string(entity.StatusValid)
+	for _, row := range []any{
+		&entity.Knowledgebase{ID: "ds-fin", UserID: "ops", CreatedBy: "ops", TenantID: aclTenant, Name: "finance",
+			EmbdID: "e", Permission: "me", Status: &valid, OwnerDepartmentID: strp(deptFin), AllowedProviders: "deepseek"},
+		&entity.Document{ID: "doc-1", KbID: "ds-fin", CreatedBy: "ops", Status: &valid, ParserConfig: entity.JSONMap{}, ACLMode: entity.ACLModeInherit},
+		&entity.UserTenant{ID: "m-ops", UserID: "ops", TenantID: aclTenant, Role: "owner", Status: &valid},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	directory := &aclDirectory{principals: []phase1.Principal{
+		{Type: "department", ID: deptRoot, Name: "总公司", Active: true},
+		{Type: "department", ID: deptSales, Name: "销售部", Active: true},
+		{Type: "department", ID: deptFin, Name: "财务部", Active: true},
+		{Type: "group", ID: finGroup, Name: "财务小组", OwnerDepartmentID: strp(deptFin), Active: true},
+		{Type: "group", ID: salesTeam, Name: "销售小组", OwnerDepartmentID: strp(deptSales), Active: true},
+		{Type: "user", ID: userAlice, Name: "Alice", Active: true},
+		{Type: "user", ID: userBob, Name: "Bob", Active: true},
+		{Type: "user", ID: userGone, Name: "Gone", Active: false},
+	}}
+	origDB, origDirectory := dao.DB, employeeDirectory
+	dao.DB = db
+	employeeDirectory = func() (employeeIntrospector, string) { return directory, aclTenant }
+	t.Cleanup(func() { dao.DB, employeeDirectory = origDB, origDirectory })
+	return db
+}
+
+func employeeCtx(user string, p permission.Principals) context.Context {
+	return permission.WithPrincipals(permission.WithIdentity(context.Background(), user, aclTenant), p)
+}
+
+var (
+	finAdmin = employeeCtx("fin-admin", permission.Principals{EmployeeID: "fa", Tags: []string{"u:fa", "d:" + deptFin},
+		ManagedDepartmentIDs: []string{deptFin}})
+	superAdmin = employeeCtx("boss", permission.Principals{EmployeeID: "boss", Tags: []string{"u:boss"}, SuperAdmin: true})
+	reader     = employeeCtx("alice", permission.Principals{EmployeeID: userAlice, Tags: []string{"u:" + userAlice}})
+)
+
+func grantsOf(view *ACLView) []string {
+	var out []string
+	for _, g := range view.Grants {
+		out = append(out, g.Type+":"+g.Name)
+	}
+	return out
+}
+
+func TestDepartmentAdminManagesDatasetGrants(t *testing.T) {
+	setupACL(t)
+	acl := NewACLService()
+
+	view, code, err := acl.GetDatasetACL(finAdmin, "ds-fin")
+	if err != nil || code != common.CodeSuccess {
+		t.Fatalf("get: %v %v", code, err)
+	}
+	if view.OwnerDepartment == nil || view.OwnerDepartment.Name != "财务部" || len(view.Grants) != 0 ||
+		!slices.Equal(view.AllowedProviders, []string{"deepseek"}) {
+		t.Fatalf("initial view %+v", view)
+	}
+
+	grants := []ACLGrant{{"user", userAlice}, {"department", deptSales}, {"group", finGroup}, {"user", userAlice}}
+	providers := []string{"OpenAI", "deepseek", "deepseek"}
+	view, code, err = acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &grants, AllowedProviders: &providers})
+	if err != nil {
+		t.Fatalf("update: %v %v", code, err)
+	}
+	// Sorted by tag (d:, g:, u:), duplicates dropped.
+	if got := grantsOf(view); !slices.Equal(got, []string{"department:销售部", "group:财务小组", "user:Alice"}) {
+		t.Fatalf("grants %v", got)
+	}
+	if !slices.Equal(view.AllowedProviders, []string{"deepseek", "openai"}) {
+		t.Fatalf("providers %v", view.AllowedProviders)
+	}
+
+	// The grant takes effect for the reader at once.
+	if err := permission.NewDatabaseChecker(dao.DB).CheckResource(reader,
+		permission.ResourceRef{Kind: permission.ResourceKindDocument, ID: "doc-1"}, permission.OperationRead); err != nil {
+		t.Fatalf("alice should now read doc-1: %v", err)
+	}
+
+	// A group outside the admin's scope needs a super admin...
+	withSales := append(slices.Clone(grants), ACLGrant{"group", salesTeam})
+	if _, code, _ := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &withSales}); code != common.CodeForbidden {
+		t.Fatalf("outside group: code %v, want forbidden", code)
+	}
+	if _, _, err := acl.UpdateDatasetACL(superAdmin, "ds-fin", UpdateACLRequest{Grants: &withSales}); err != nil {
+		t.Fatalf("super admin adds it: %v", err)
+	}
+	// ...but once there, the department admin may keep it when saving.
+	if _, _, err := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &withSales}); err != nil {
+		t.Fatalf("re-saving an existing outside group: %v", err)
+	}
+
+	for name, bad := range map[string][]ACLGrant{
+		"unknown":       {{"user", nobody}},
+		"disabled user": {{"user", userGone}},
+		"not a uuid":    {{"user", "alice"}},
+		"bad type":      {{"robot", userAlice}},
+	} {
+		if _, code, _ := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &bad}); code != common.CodeArgumentError {
+			t.Errorf("%s: code %v, want argument error", name, code)
+		}
+	}
+	kimi := []string{"kimi"}
+	if _, code, _ := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{AllowedProviders: &kimi}); code != common.CodeArgumentError {
+		t.Errorf("unknown provider: code %v", code)
+	}
+	if _, code, _ := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{OwnerDepartmentID: strp(deptSales)}); code != common.CodeForbidden {
+		t.Errorf("moving the dataset out of the admin's scope: code %v", code)
+	}
+}
+
+func TestOnlyManagersSeeGrants(t *testing.T) {
+	setupACL(t)
+	acl := NewACLService()
+	if _, code, _ := acl.GetDatasetACL(reader, "ds-fin"); code != common.CodeForbidden && code != common.CodeNotFound {
+		t.Fatalf("reader: code %v", code)
+	}
+	native := permission.WithIdentity(context.Background(), "ops", aclTenant)
+	if _, code, _ := acl.GetDatasetACL(native, "ds-fin"); code != common.CodeForbidden {
+		t.Fatalf("native user: code %v", code)
+	}
+	if _, code, _ := acl.SearchPrincipals(reader, "部", "", 10); code != common.CodeForbidden {
+		t.Fatalf("ordinary employees cannot search principals: code %v", code)
+	}
+}
+
+func TestDocumentOverride(t *testing.T) {
+	setupACL(t)
+	acl := NewACLService()
+	override := entity.ACLModeOverride
+	grants := []ACLGrant{{"user", userBob}}
+	none := []string{}
+	view, _, err := acl.UpdateDocumentACL(finAdmin, "doc-1", UpdateACLRequest{ACLMode: &override, Grants: &grants, AllowedProviders: &none})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.ACLMode != entity.ACLModeOverride || view.DatasetID != "ds-fin" || len(view.AllowedProviders) != 0 ||
+		len(view.Grants) != 1 || view.Grants[0].Name != "Bob" {
+		t.Fatalf("view %+v", view)
+	}
+	bob := employeeCtx("bob", permission.Principals{EmployeeID: userBob, Tags: []string{"u:" + userBob}})
+	if err := permission.NewDatabaseChecker(dao.DB).CheckResource(bob,
+		permission.ResourceRef{Kind: permission.ResourceKindDocument, ID: "doc-1"}, permission.OperationRead); err != nil {
+		t.Fatalf("bob reads the overriding document: %v", err)
+	}
+	bad := "private"
+	if _, code, _ := acl.UpdateDocumentACL(finAdmin, "doc-1", UpdateACLRequest{ACLMode: &bad}); code != common.CodeArgumentError {
+		t.Fatalf("bad mode: code %v", code)
+	}
+	if _, code, _ := acl.UpdateDocumentACL(finAdmin, "doc-1", UpdateACLRequest{OwnerDepartmentID: strp(deptFin)}); code != common.CodeArgumentError {
+		t.Fatalf("owner on a document: code %v", code)
+	}
+}
+
+func TestSearchOffersOnlyManageableGroups(t *testing.T) {
+	setupACL(t)
+	acl := NewACLService()
+	found, _, err := NewACLService().SearchPrincipals(finAdmin, "小组", "", 10)
+	if err != nil || len(found) != 1 || found[0].ID != finGroup {
+		t.Fatalf("department admin sees %+v (%v)", found, err)
+	}
+	all, _, err := acl.SearchPrincipals(superAdmin, "小组", "group", 10)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("super admin sees %+v (%v)", all, err)
+	}
+}
+
+func TestNewDatasetOwnership(t *testing.T) {
+	setupACL(t)
+	if _, _, code, _ := NewDatasetOwnership(finAdmin, nil, nil); code != common.CodeArgumentError {
+		t.Fatalf("department admin without owner: code %v", code)
+	}
+	if _, _, code, _ := NewDatasetOwnership(finAdmin, strp(deptSales), nil); code != common.CodeForbidden {
+		t.Fatalf("department admin naming another department: code %v", code)
+	}
+	owner, providers, _, err := NewDatasetOwnership(finAdmin, strp(deptFin), nil)
+	if err != nil || owner == nil || *owner != deptFin || providers != entity.DefaultAllowedProviders {
+		t.Fatalf("owner=%v providers=%q err=%v", owner, providers, err)
+	}
+	if owner, providers, _, err := NewDatasetOwnership(superAdmin, nil, []string{}); err != nil || owner != nil || providers != "" {
+		t.Fatalf("super admin, no owner, no providers: %v %q %v", owner, providers, err)
+	}
+	native := permission.WithIdentity(context.Background(), "ops", aclTenant)
+	if _, _, code, _ := NewDatasetOwnership(native, strp(deptFin), nil); code != common.CodeArgumentError {
+		t.Fatalf("native user setting an owner: code %v", code)
+	}
+}

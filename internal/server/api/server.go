@@ -106,6 +106,7 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	compilationTemplateHandler := handler.NewCompilationTemplateHandler(service.NewCompilationTemplateService())
 	compilationTemplateGroupHandler := handler.NewCompilationTemplateGroupHandler(service.NewCompilationTemplateGroupService())
 	datasetArtifactHandler := handler.NewDatasetArtifactHandler(datasetartifact.NewDatasetArtifactService(), datasetsService)
+	aclHandler := handler.NewACLHandler(service.NewACLService())
 
 	// Initialize router
 	r := router.NewRouter(authHandler,
@@ -129,7 +130,8 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 		pipelineHandler,
 		compilationTemplateHandler,
 		compilationTemplateGroupHandler,
-		datasetArtifactHandler)
+		datasetArtifactHandler,
+		aclHandler)
 
 	// Create Gin engine
 	ginEngine := gin.New()

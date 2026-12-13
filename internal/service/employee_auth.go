@@ -44,8 +44,12 @@ var ErrEmployeeAuthDisabled = stderrors.New("employee sign-in is not configured"
 // already holds the ID an employee maps to.
 var errNotEmployeeUser = stderrors.New("user id is held by a non-employee account")
 
+// employeeIntrospector is the phase1-server API ohmyrag uses: introspect for
+// sign-in, principal search and resolve for managing grants.
 type employeeIntrospector interface {
 	Introspect(ctx context.Context, accessToken string) (*phase1.Employee, error)
+	SearchPrincipals(ctx context.Context, q, principalType string, limit int) ([]phase1.Principal, error)
+	ResolvePrincipals(ctx context.Context, refs []phase1.PrincipalRef) ([]phase1.Principal, error)
 }
 
 var (

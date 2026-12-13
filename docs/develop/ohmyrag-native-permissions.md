@@ -86,6 +86,17 @@ ohmyrag 的权限包已经有可替换的策略（`newPolicy` → `communityPoli
 - MCP 检索工具：员工调用时，模型由配置 `mcp.kb_provider`（或 `RAGFLOW_MCP_KB_PROVIDER`，只能是 `deepseek` / `openai`）固定，调用方不能指定；没配置时拒绝员工通过 MCP 检索。ohmyrag 自己的用户不受影响。
 - 单独端口的 MCP 服务也接受员工令牌，并保留员工的授权标签（新增 `mcp.NewIdentityHandler`，解析身份后返回完整的请求上下文）。
 
+**第 5 批（接口）已实现**，网页界面另开 PR：
+
+| 接口 | 说明 |
+|---|---|
+| `POST /api/v1/datasets` | 新增可选字段 `owner_department_id`、`allowed_providers`。部门管理员必须填自己管理范围内的部门；超级管理员可以不填；不填 `allowed_providers` 时默认 `["deepseek"]`，填空数组表示不发给任何模型。 |
+| `GET` / `PUT /api/v1/datasets/:dataset_id/acl` | 读取 / 修改数据集的归属部门、允许的模型、授权列表。只有能管理该数据集的员工可用；`PUT` 里没给的字段保持不变，`grants` 给了就整体替换。 |
+| `GET` / `PUT /api/v1/documents/:id/acl` | 读取 / 修改文档的 `acl_mode`（`inherit` / `override`）、自己的模型列表和授权列表。要求能管理文档所在的数据集。 |
+| `GET /api/v1/acl/principals?q=&type=&limit=` | 搜索可以授权的人员、组、部门（给选人界面用）。只有管理员可用；部门管理员只会看到归属在自己范围内的组。 |
+
+规则：授权对象必须在 phase1-server 里存在（员工须在职）；部门管理员新加的组必须归属在自己范围内（超级管理员加的保留不受影响）；数据集归属部门只能改成自己管理的部门；模型只能是 `deepseek`、`openai`。返回的授权列表带名称，phase1-server 里已经不存在的对象标 `missing`。授权变更的审计记录放在第 6 批。
+
 ## 6. 各个入口
 
 | 入口 | 规则 |
