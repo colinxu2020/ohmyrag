@@ -264,7 +264,8 @@ func (s *databaseSource) loadEmployeeGrantFacts(ctx context.Context, principals 
 // community evaluation grants the calling employee exactly what the company
 // grants allow. Other resource kinds are left as they are.
 func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Principals, resources []Resource,
-	datasetsByID map[string]*entity.Knowledgebase, documentsByID map[string]*entity.Document) ([]Resource, error) {
+	datasetsByID map[string]*entity.Knowledgebase, documentsByID map[string]*entity.Document,
+	fileDatasetIDs map[string][]string, linkedDatasetsByID map[string]*entity.Knowledgebase) ([]Resource, error) {
 	userID := strings.TrimSpace(UserIDFromContext(ctx))
 	tenantID := strings.TrimSpace(TenantIDFromContext(ctx))
 	facts, err := s.loadEmployeeGrantFacts(ctx, principals, tenantID, datasetsByID, documentsByID)
@@ -297,21 +298,55 @@ func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Princi
 			}
 			resources[i] = employeeResource(resource, userID, facts.manages[document.KbID], readable)
 		case ResourceKindFile, ResourceKindFolder:
-			// A file linked to a team-visible dataset is shared with the whole
-			// tenant; every employee is a member of the company tenant, so that
-			// would bypass the grants. Employees keep only per-user sharing.
-			resources[i].SharedWithTenantIDs = nil
-			if resource.Visibility == VisibilityShared && len(resources[i].SharedWithUserIDs) == 0 {
-				resources[i].Visibility = VisibilityPrivate
+			linked := fileDatasetIDs[resource.Ref.ID]
+			if len(linked) == 0 {
+				// Not part of any dataset: a personal file. Keep its own owner,
+				// but never the tenant-wide share (every employee is a tenant member).
+				resources[i].SharedWithTenantIDs = nil
+				if resource.Visibility == VisibilityShared && len(resources[i].SharedWithUserIDs) == 0 {
+					resources[i].Visibility = VisibilityPrivate
+				}
+				continue
 			}
+			// The raw file of a dataset document holds every passage of it, so
+			// it follows the dataset, not who uploaded it: only employees who
+			// manage one of the linked datasets may open it (readers use the
+			// document APIs, which follow the grants).
+			manages := false
+			for _, datasetID := range linked {
+				if dataset := linkedDatasetsByID[datasetID]; dataset != nil && dataset.TenantID == tenantID {
+					owner := ""
+					if dataset.OwnerDepartmentID != nil {
+						owner = strings.TrimSpace(*dataset.OwnerDepartmentID)
+					}
+					if principals.SuperAdmin || (owner != "" && slices.Contains(principals.ManagedDepartmentIDs, owner)) {
+						manages = true
+						break
+					}
+				}
+			}
+			shaped := resource
+			shaped.SharedWithUserIDs, shaped.SharedWithTenantIDs = nil, nil
+			shaped.Visibility = VisibilityPrivate
+			if manages {
+				shaped.OwnerUserID = userID
+			} else {
+				shaped.OwnerUserID = grantOwnerPlaceholder
+			}
+			resources[i] = shaped
 		}
 	}
 	return resources, nil
 }
 
+// readerOperations are what a grant gives: read the resource and use it in a
+// search (ohmyrag requires "use" on every searched dataset). Searches are still
+// scoped to readable documents; whole-dataset operations need manage rights.
+var readerOperations = []Operation{OperationRead, OperationUse}
+
 // employeeResource expresses one employee's rights over a dataset or document
-// in the community model: owner (manage), shared read-only, or private to
-// nobody the employee can be.
+// in the community model: owner (manage), shared reader, or private to nobody
+// the employee can be.
 func employeeResource(resource Resource, userID string, manages, readable bool) Resource {
 	shaped := Resource{
 		Ref:               resource.Ref,
@@ -330,6 +365,7 @@ func employeeResource(resource Resource, userID string, manages, readable bool) 
 	case readable:
 		shaped.Visibility = VisibilityShared
 		shaped.SharedWithUserIDs = []string{userID}
+		shaped.OwnerOperations = readerOperations
 	}
 	return shaped
 }

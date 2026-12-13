@@ -785,6 +785,11 @@ func (h *DatasetsHandler) GetKnowledgeGraph(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	// The graph is built from every document of the dataset.
+	if err := service.RequireWholeDatasetAccess(ctx, datasetID); err != nil {
+		respondPermissionError(c, err, false)
+		return
+	}
 	datasetInstance, code, err := h.datasetsService.GetDataset(ctx, datasetID)
 	if err != nil {
 		common.RespondError(c, code, err.Error())

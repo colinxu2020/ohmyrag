@@ -267,3 +267,52 @@ func TestNativeUsersKeepCommunityRules(t *testing.T) {
 		}
 	}
 }
+
+// Searching needs "use" on every dataset; readers have it, managing does not come with it.
+func TestReadersMaySearchButNotManage(t *testing.T) {
+	w := newGrantWorld(t)
+	reader := as("alice", alice)
+	for _, id := range []string{"ds-sales", "ds-finance"} {
+		if err := w.checker.CheckResource(reader, ResourceRef{Kind: ResourceKindDataset, ID: id}, OperationUse); err != nil {
+			t.Errorf("alice must be able to search %s: %v", id, err)
+		}
+	}
+	for _, op := range []Operation{OperationUpdate, OperationDelete, OperationShare, OperationCreate} {
+		if err := w.checker.CheckResource(reader, ResourceRef{Kind: ResourceKindDataset, ID: "ds-sales"}, op); err == nil {
+			t.Errorf("a reader must not %s the dataset", op)
+		}
+	}
+	if err := w.checker.CheckResource(as("eve", eve), ResourceRef{Kind: ResourceKindDataset, ID: "ds-sales"}, OperationUse); err == nil {
+		t.Error("an employee without grants must not search the dataset")
+	}
+}
+
+// A dataset document's raw file follows the dataset, not its uploader.
+func TestDatasetFilesFollowManagement(t *testing.T) {
+	w := newGrantWorld(t)
+	if err := w.db.AutoMigrate(&entity.File{}, &entity.File2Document{}); err != nil {
+		t.Fatal(err)
+	}
+	rows := []any{
+		&entity.File{ID: "raw-fin-1", ParentID: "alice-root", TenantID: company, CreatedBy: "alice", Name: "fin-1.pdf", Type: "pdf"},
+		&entity.File{ID: "alice-notes", ParentID: "alice-root", TenantID: company, CreatedBy: "alice", Name: "notes.txt", Type: "txt"},
+		&entity.File2Document{ID: "map-1", FileID: ptr("raw-fin-1"), DocumentID: ptr("fin-1")},
+	}
+	for _, row := range rows {
+		if err := w.db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w.readable(as("alice", alice), ResourceKindFile, "raw-fin-1") {
+		t.Error("the uploader no longer managing ds-finance must not open its raw file")
+	}
+	if !w.readable(as("bob", bob), ResourceKindFile, "raw-fin-1") {
+		t.Error("ds-finance's manager opens its raw files")
+	}
+	if !w.readable(as("alice", alice), ResourceKindFile, "alice-notes") {
+		t.Error("a personal file stays with its owner")
+	}
+	if w.readable(as("bob", bob), ResourceKindFile, "alice-notes") {
+		t.Error("nobody else opens a personal file")
+	}
+}

@@ -92,19 +92,10 @@ func CheckDocumentManage(ctx context.Context, documentID, datasetID string, data
 	return checker.CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDocument, ID: documentID}, documentOperation)
 }
 
-// CheckDatasetRole has no role restrictions for ohmyrag's own users. Company
-// employees (requests with Principals) may only change datasets when they are
-// super admins or administer at least one department; which datasets they may
-// change is then decided per dataset by the document-grant policy.
+// CheckDatasetRole has no role restrictions for ohmyrag's own users; company
+// employees follow employeeDatasetRole.
 func CheckDatasetRole(ctx context.Context, action permission.Action) error {
-	principals, employee := permission.PrincipalsFromContext(ctx)
-	if !employee || action == permission.ActionRead {
-		return nil
-	}
-	if principals.SuperAdmin || len(principals.ManagedDepartmentIDs) > 0 {
-		return nil
-	}
-	return permission.ErrPermissionDenied
+	return employeeDatasetRole(ctx, action)
 }
 
 // configExtras is empty in the community edition.
