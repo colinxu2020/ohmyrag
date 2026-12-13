@@ -18,7 +18,9 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"ragflow/internal/common"
@@ -67,7 +69,7 @@ func TestStandaloneMCPResolvesEmployeesWithPrincipals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := withAuthIdentity(context.Background(), identity)
+	ctx := identity.Context(context.Background())
 	principals, ok := permission.PrincipalsFromContext(ctx)
 	if !ok || principals.EmployeeID != "e-1" || permission.UserIDFromContext(ctx) != "shadow" ||
 		permission.TenantIDFromContext(ctx) != "company" {
@@ -75,5 +77,19 @@ func TestStandaloneMCPResolvesEmployeesWithPrincipals(t *testing.T) {
 	}
 	if _, err := auth.ResolveMCPIdentity(context.Background(), "Bearer nope"); err == nil {
 		t.Fatal("an unknown token must be refused")
+	}
+}
+
+func TestEmployeeResponseOnlyContainsPassageAndCitation(t *testing.T) {
+	result, err := renderEmployeePassages([]map[string]any{
+		{"document_id": "d", "id": "c", "document_keyword": "Title", "content": "Body", "location": "private", "meta_fields": "private", "dataset_id": "private", "thumbnail": "private"},
+		{"id": "ignored", "content": "private"},
+	})
+	if err != nil || strings.Contains(result, "private") {
+		t.Fatalf("response: %s %v", result, err)
+	}
+	var data struct{ Passages []employeePassage }
+	if err = json.Unmarshal([]byte(result), &data); err != nil || len(data.Passages) != 1 || data.Passages[0] != (employeePassage{"d", "c", "Title", "Body"}) {
+		t.Fatalf("passages: %s %v", result, err)
 	}
 }

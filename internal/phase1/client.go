@@ -146,6 +146,9 @@ func serviceCredentialProblem(detail string) bool {
 	return false
 }
 
+// ErrAdminRequired means the actor is no longer an active administrator.
+var ErrAdminRequired = errors.New("phase1: admin required")
+
 // ErrInvalidRequest means phase1-server rejected the input (e.g. a malformed ID).
 var ErrInvalidRequest = errors.New("phase1: invalid request")
 
@@ -200,8 +203,8 @@ type Principal struct {
 
 // SearchPrincipals finds active users, groups and departments whose name contains q.
 // principalType "" searches every type.
-func (c *Client) SearchPrincipals(ctx context.Context, q, principalType string, limit int) ([]Principal, error) {
-	body := map[string]any{"q": q, "limit": limit}
+func (c *Client) SearchPrincipals(ctx context.Context, q, principalType string, limit int, actingUserID string) ([]Principal, error) {
+	body := map[string]any{"q": q, "limit": limit, "acting_user_id": actingUserID}
 	if principalType != "" {
 		body["type"] = principalType
 	}
@@ -255,6 +258,11 @@ func (c *Client) post(ctx context.Context, path string, in, out any) error {
 			return fmt.Errorf("%w: malformed response from %s: %v", ErrUnavailable, path, err)
 		}
 		return nil
+	case http.StatusForbidden:
+		if errorDetail(payload) == "admin_required" {
+			return ErrAdminRequired
+		}
+		return ErrUnavailable
 	case http.StatusUnprocessableEntity:
 		return ErrInvalidRequest
 	default:

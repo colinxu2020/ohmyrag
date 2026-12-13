@@ -24,6 +24,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	stderrors "errors"
 	"fmt"
 	"slices"
@@ -32,6 +34,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
@@ -60,10 +63,22 @@ type ACLPrincipal struct {
 	Missing bool `json:"missing,omitempty"`
 }
 
+// ACLPolicy pairs readers and model destinations. A document overrides both together.
+type ACLPolicy struct {
+	Grants           []ACLPrincipal `json:"grants"`
+	AllowedProviders []string       `json:"allowed_providers"`
+}
+
 // ACLView is a dataset's or a document's grants.
 type ACLView struct {
-	ResourceKind string `json:"resource_kind"`
-	ResourceID   string `json:"resource_id"`
+	Name             string     `json:"name"`
+	Status           string     `json:"status"`
+	Revision         string     `json:"revision"`
+	Effective        ACLPolicy  `json:"effective"`
+	Inherited        *ACLPolicy `json:"inherited,omitempty"`
+	NamesUnavailable bool       `json:"names_unavailable,omitempty"`
+	ResourceKind     string     `json:"resource_kind"`
+	ResourceID       string     `json:"resource_id"`
 	// DatasetID is the dataset a document belongs to.
 	DatasetID string `json:"dataset_id,omitempty"`
 	// OwnerDepartment is the department that manages a dataset.
@@ -83,6 +98,7 @@ type ACLGrant struct {
 // UpdateACLRequest changes grants. Omitted fields keep their value; Grants,
 // when present, replaces the whole list.
 type UpdateACLRequest struct {
+	Revision          string      `json:"revision,omitempty"`
 	OwnerDepartmentID *string     `json:"owner_department_id,omitempty"` // datasets only
 	ACLMode           *string     `json:"acl_mode,omitempty"`            // documents only
 	AllowedProviders  *[]string   `json:"allowed_providers,omitempty"`
@@ -112,10 +128,14 @@ func fromErr(err error) (common.ErrorCode, error) {
 	switch {
 	case stderrors.As(err, &aclErr):
 		return aclErr.code, err
+	case stderrors.Is(err, gorm.ErrRecordNotFound):
+		return common.CodeNotFound, permission.ErrResourceNotFound
 	case permissionresponse.IsPermissionError(err):
 		return permissionresponse.Normalize(err)
 	case stderrors.Is(err, phase1.ErrUnavailable), stderrors.Is(err, ErrEmployeeAuthDisabled):
 		return common.CodeServerError, fmt.Errorf("identity service unavailable")
+	case stderrors.Is(err, phase1.ErrAdminRequired), stderrors.Is(err, phase1.ErrInvalidToken):
+		return common.CodeForbidden, err
 	case stderrors.Is(err, phase1.ErrInvalidRequest):
 		return common.CodeArgumentError, fmt.Errorf("invalid principal")
 	}
@@ -158,6 +178,13 @@ func normalizeProviders(providers []string) (string, error) {
 	return strings.Join(list, ","), nil
 }
 
+func providerValue(list *string) string {
+	if list == nil {
+		return ""
+	}
+	return *list
+}
+
 func splitProviders(list string) []string {
 	providers := []string{}
 	for _, provider := range strings.Split(list, ",") {
@@ -170,37 +197,6 @@ func splitProviders(list string) []string {
 
 func manages(principals permission.Principals, departmentID string) bool {
 	return principals.SuperAdmin || (departmentID != "" && slices.Contains(principals.ManagedDepartmentIDs, departmentID))
-}
-
-func loadDataset(ctx context.Context, datasetID string) (*entity.Knowledgebase, error) {
-	var dataset entity.Knowledgebase
-	err := dao.DB.WithContext(ctx).Take(&dataset, "id = ? AND status = ?", datasetID, string(entity.StatusValid)).Error
-	if stderrors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, permission.ErrResourceNotFound
-	}
-	return &dataset, err
-}
-
-func loadDocument(ctx context.Context, documentID string) (*entity.Document, error) {
-	var document entity.Document
-	err := dao.DB.WithContext(ctx).Take(&document, "id = ?", documentID).Error
-	if stderrors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, permission.ErrResourceNotFound
-	}
-	return &document, err
-}
-
-// requireManage checks the caller may change the dataset (and its documents' grants).
-func requireManage(ctx context.Context, datasetID string) error {
-	return permission.NewDatabaseChecker(dao.DB).CheckResource(ctx,
-		permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: datasetID}, permission.OperationShare)
-}
-
-func grantTags(ctx context.Context, kind, id string) ([]string, error) {
-	var tags []string
-	err := dao.DB.WithContext(ctx).Model(&entity.ResourceGrant{}).
-		Where("resource_kind = ? AND resource_id = ?", kind, id).Order("principal_tag").Pluck("principal_tag", &tags).Error
-	return tags, err
 }
 
 // describe resolves tags to named principals; unknown ones are marked missing.
@@ -330,36 +326,277 @@ func validateDepartment(ctx context.Context, principals permission.Principals, d
 	return departmentID, nil
 }
 
-// aclState is what the grant audit compares: a resource's grant-related fields.
-func aclState(tx *gorm.DB, kind, id string) (map[string]any, error) {
-	var tags []string
-	if err := tx.Model(&entity.ResourceGrant{}).Where("resource_kind = ? AND resource_id = ?", kind, id).
-		Order("principal_tag").Pluck("principal_tag", &tags).Error; err != nil {
-		return nil, err
+// aclSnapshot holds only fields that affect access. Its revision also covers
+// the parent, so an editor never saves a stale preview after a dataset change.
+type aclSnapshot struct {
+	Name, Status, DatasetName                                    string
+	Kind, ID, DatasetID, Owner, Mode, Providers, ParentProviders string
+	Tags, ParentTags                                             []string
+}
+
+func (s aclSnapshot) revision() string {
+	// The snapshot contains only strings and string slices.
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
 	}
-	state := map[string]any{"grants": strings.Join(tags, ",")}
+	return fmt.Sprintf("%x", sha256.Sum256(encoded))
+}
+
+func (s aclSnapshot) auditFields() map[string]any {
+	fields := map[string]any{"grants": strings.Join(s.Tags, ","), "allowed_providers": s.Providers}
+	if s.Kind == entity.GrantResourceDocument {
+		fields["acl_mode"] = s.Mode
+	} else {
+		fields["owner_department_id"] = s.Owner
+	}
+	return fields
+}
+
+// readACL checks management in the same transaction as the read. For
+// writes, lock the document first, then the dataset, like physical deletion.
+// Under repeatable read, no plain SELECT may create a snapshot before both
+// locks are held. In particular, do not pre-read the document’s dataset ID.
+func readACL(ctx context.Context, tx *gorm.DB, kind, id string, lock bool) (aclSnapshot, error) {
+	s := aclSnapshot{Kind: kind, ID: id, DatasetID: id}
+	if _, err := employeeAdmin(ctx); err != nil {
+		return s, err
+	}
+	query := func() *gorm.DB {
+		if lock {
+			return tx.Clauses(clause.Locking{Strength: "UPDATE"})
+		}
+		return tx
+	}
+	var doc entity.Document
+	if kind == entity.GrantResourceDocument {
+		if err := query().Select("id", "kb_id", "name", "status", "acl_mode", "allowed_providers").Take(&doc, "id = ?", id).Error; err != nil {
+			return s, err
+		}
+		s.DatasetID = doc.KbID
+	}
+	var dataset entity.Knowledgebase
+	if err := query().Select("id", "name", "status", "owner_department_id", "allowed_providers").Take(&dataset, "id = ? AND status = ? AND tenant_id = ?", s.DatasetID, string(entity.StatusValid), permission.TenantIDFromContext(ctx)).Error; err != nil {
+		return s, err
+	}
+	s.Name, s.Status, s.DatasetName = dataset.Name, *dataset.Status, dataset.Name
+	if err := permission.NewDatabaseChecker(tx).CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: s.DatasetID}, permission.OperationShare); err != nil {
+		return s, err
+	}
+	if dataset.OwnerDepartmentID != nil {
+		s.Owner = *dataset.OwnerDepartmentID
+	}
+	s.Providers = providerValue(dataset.AllowedProviders)
+	tags := func(kind, id string, out *[]string) error {
+		return tx.Model(&entity.ResourceGrant{}).Where("resource_kind = ? AND resource_id = ?", kind, id).Order("principal_tag").Pluck("principal_tag", out).Error
+	}
+	if kind == entity.GrantResourceDocument {
+		s.Name, s.Status = "", ""
+		if doc.Name != nil {
+			s.Name = *doc.Name
+		}
+		if doc.Status != nil {
+			s.Status = *doc.Status
+		}
+		s.Mode = doc.ACLMode
+		s.ParentProviders = s.Providers
+		s.Providers = providerValue(doc.AllowedProviders)
+		if err := tags(entity.GrantResourceDataset, s.DatasetID, &s.ParentTags); err != nil {
+			return s, err
+		}
+	}
+	err := tags(kind, id, &s.Tags)
+	return s, err
+}
+
+func aclForEdit(ctx context.Context, kind, id string) (s aclSnapshot, err error) {
+	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var e error
+		s, e = readACL(ctx, tx, kind, id, false)
+		return e
+	})
+	return s, err
+}
+
+// Names are presentation data. After a successful write the directory can
+// become unavailable; return the committed IDs instead of reporting a failed save.
+func (s aclSnapshot) view(ctx context.Context) (*ACLView, error) {
+	tags := slices.Concat(s.Tags, s.ParentTags)
+	if s.Owner != "" {
+		tags = append(tags, phase1.Tag(phase1.PrincipalDepartment, s.Owner))
+	}
+	labels, err := describe(ctx, tags)
+	unavailable := err != nil
+	if unavailable {
+		labels = make([]ACLPrincipal, 0, len(tags))
+		for _, tag := range tags {
+			kind, id, ok := phase1.ParseTag(tag)
+			if !ok {
+				return nil, fmt.Errorf("invalid grant in database")
+			}
+			labels = append(labels, ACLPrincipal{Type: kind, ID: id})
+		}
+	}
+	if len(labels) != len(tags) {
+		return nil, fmt.Errorf("invalid grant in database")
+	}
+	view := &ACLView{
+		Name: s.Name, Status: s.Status, Revision: s.revision(),
+		ResourceKind: s.Kind, ResourceID: s.ID, ACLMode: s.Mode,
+		Grants: labels[:len(s.Tags)], AllowedProviders: splitProviders(s.Providers), NamesUnavailable: unavailable,
+	}
+	if s.Owner != "" {
+		view.OwnerDepartment = &labels[len(labels)-1]
+	}
+	view.Effective = ACLPolicy{Grants: view.Grants, AllowedProviders: view.AllowedProviders}
+	if s.Kind == entity.GrantResourceDocument {
+		view.DatasetID = s.DatasetID
+		view.Inherited = &ACLPolicy{Grants: labels[len(s.Tags) : len(s.Tags)+len(s.ParentTags)], AllowedProviders: splitProviders(s.ParentProviders)}
+		if s.Mode == entity.ACLModeInherit {
+			view.Effective = *view.Inherited
+		}
+	}
+	return view, nil
+}
+
+func aclResult(ctx context.Context, s aclSnapshot, err error) (*ACLView, common.ErrorCode, error) {
+	if err == nil {
+		var view *ACLView
+		view, err = s.view(ctx)
+		if err == nil {
+			return view, common.CodeSuccess, nil
+		}
+	}
+	code, err := fromErr(err)
+	return nil, code, err
+}
+
+func (s *ACLService) GetDatasetACL(ctx context.Context, id string) (*ACLView, common.ErrorCode, error) {
+	a, err := aclForEdit(ctx, entity.GrantResourceDataset, id)
+	return aclResult(ctx, a, err)
+}
+
+func (s *ACLService) GetDocumentACL(ctx context.Context, id string) (*ACLView, common.ErrorCode, error) {
+	a, err := aclForEdit(ctx, entity.GrantResourceDocument, id)
+	return aclResult(ctx, a, err)
+}
+
+func (s *ACLService) UpdateDatasetACL(ctx context.Context, id string, req UpdateACLRequest) (*ACLView, common.ErrorCode, error) {
+	return updateACL(ctx, entity.GrantResourceDataset, id, req)
+}
+func (s *ACLService) UpdateDocumentACL(ctx context.Context, id string, req UpdateACLRequest) (*ACLView, common.ErrorCode, error) {
+	return updateACL(ctx, entity.GrantResourceDocument, id, req)
+}
+
+func updateACL(ctx context.Context, kind, id string, req UpdateACLRequest) (*ACLView, common.ErrorCode, error) {
+	principals, err := employeeAdmin(ctx)
+	if err != nil {
+		return aclResult(ctx, aclSnapshot{}, err)
+	}
+	original, err := aclForEdit(ctx, kind, id)
+	if err != nil {
+		return aclResult(ctx, original, err)
+	}
+	conflict := &aclError{code: common.CodeConflict, message: "access settings changed; reload before saving"}
+	if req.Revision != "" && req.Revision != original.revision() {
+		return aclResult(ctx, original, conflict)
+	}
+	updates := map[string]any{}
+	var model any = &entity.Knowledgebase{}
 	if kind == entity.GrantResourceDataset {
-		var dataset entity.Knowledgebase
-		if err := tx.Select("owner_department_id", "allowed_providers").Take(&dataset, "id = ?", id).Error; err != nil {
-			return nil, err
+		if req.ACLMode != nil {
+			return aclFail(common.CodeArgumentError, "acl_mode applies to documents only")
 		}
-		owner := ""
-		if dataset.OwnerDepartmentID != nil {
-			owner = *dataset.OwnerDepartmentID
+		if req.OwnerDepartmentID != nil {
+			owner, err := validateDepartment(ctx, principals, *req.OwnerDepartmentID)
+			if err != nil {
+				return aclResult(ctx, original, err)
+			}
+			updates["owner_department_id"] = owner
 		}
-		state["owner_department_id"], state["allowed_providers"] = owner, dataset.AllowedProviders
-		return state, nil
+	} else {
+		model = &entity.Document{}
+		if req.OwnerDepartmentID != nil {
+			return aclFail(common.CodeArgumentError, "owner_department_id applies to datasets only")
+		}
+		mode := original.Mode
+		if req.ACLMode != nil {
+			mode = *req.ACLMode
+			if mode != entity.ACLModeInherit && mode != entity.ACLModeOverride {
+				return aclFail(common.CodeArgumentError, "invalid acl_mode")
+			}
+			updates["acl_mode"] = mode
+		}
+		if mode == entity.ACLModeInherit {
+			if req.Grants != nil || req.AllowedProviders != nil {
+				return aclFail(common.CodeArgumentError, "choose override before assigning document grants or model destinations")
+			}
+			if req.ACLMode != nil {
+				// Inherited documents must not hide a second policy that can later reappear.
+				req.Grants = &[]ACLGrant{}
+				updates["allowed_providers"] = nil
+			}
+		} else if original.Mode == entity.ACLModeInherit {
+			if req.Grants == nil {
+				req.Grants = &[]ACLGrant{}
+			}
+			if req.AllowedProviders == nil {
+				req.AllowedProviders = &[]string{}
+			}
+		}
 	}
-	var document entity.Document
-	if err := tx.Select("acl_mode", "allowed_providers").Take(&document, "id = ?", id).Error; err != nil {
-		return nil, err
+	if req.AllowedProviders != nil {
+		list, err := normalizeProviders(*req.AllowedProviders)
+		if err != nil {
+			return aclResult(ctx, original, err)
+		}
+		updates["allowed_providers"] = list
 	}
-	providers := ""
-	if document.AllowedProviders != nil {
-		providers = *document.AllowedProviders
+	var tags []string
+	if req.Grants != nil {
+		current := original.Tags
+		if original.Mode == entity.ACLModeInherit {
+			current = nil
+		}
+		tags, err = validateGrants(ctx, principals, current, *req.Grants)
+		if err != nil {
+			return aclResult(ctx, original, err)
+		}
 	}
-	state["acl_mode"], state["allowed_providers"] = document.ACLMode, providers
-	return state, nil
+	// Revalidate the actor after directory lookups, before acquiring row locks.
+	if _, bound := ctx.Value(employeeRecheckKey{}).(func(context.Context) error); bound {
+		if err = RecheckEmployee(ctx); err != nil {
+			return aclResult(ctx, original, err)
+		}
+	}
+	// All remote lookups have finished. A concurrent ACL edit (including a
+	// transfer of ownership) invalidates the validated snapshot.
+	var after aclSnapshot
+	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		before, err := readACL(ctx, tx, kind, id, true)
+		if err != nil {
+			return err
+		}
+		if before.revision() != original.revision() {
+			return conflict
+		}
+		if len(updates) > 0 {
+			if err = tx.Model(model).Where("id = ?", id).Updates(updates).Error; err != nil {
+				return err
+			}
+		}
+		if req.Grants != nil && !slices.Equal(tags, before.Tags) {
+			if err = replaceGrants(tx, kind, id, permission.UserIDFromContext(ctx), tags); err != nil {
+				return err
+			}
+		}
+		after, err = readACL(ctx, tx, kind, id, false)
+		if err != nil {
+			return err
+		}
+		return recordGrantChange(ctx, tx, kind, id, before.auditFields(), after.auditFields())
+	})
+	return aclResult(ctx, after, err)
 }
 
 func replaceGrants(tx *gorm.DB, kind, id, createdBy string, tags []string) error {
@@ -375,245 +612,53 @@ func replaceGrants(tx *gorm.DB, kind, id, createdBy string, tags []string) error
 	return nil
 }
 
-// GetDatasetACL returns a dataset's owner department, allowed providers and grants.
-func (s *ACLService) GetDatasetACL(ctx context.Context, datasetID string) (*ACLView, common.ErrorCode, error) {
-	if _, err := employeeAdmin(ctx); err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
-	}
-	if err := requireManage(ctx, datasetID); err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
-	}
-	view, err := s.datasetView(ctx, datasetID)
-	if err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
-	}
-	return view, common.CodeSuccess, nil
+// ACLResource is a row in the management picker. Never return storage or content here.
+type ACLResource struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Mode   string `json:"acl_mode,omitempty"`
+	Status string `json:"status"`
+}
+type ACLResources struct {
+	Items []ACLResource `json:"items"`
+	More  bool          `json:"more"`
 }
 
-func (s *ACLService) datasetView(ctx context.Context, datasetID string) (*ACLView, error) {
-	dataset, err := loadDataset(ctx, datasetID)
-	if err != nil {
-		return nil, err
+// ListACLResources lists only managed datasets, or the documents of one managed
+// dataset, including inactive documents which its manager can restore.
+func ListACLResources(ctx context.Context, datasetID, q string, page int) (*ACLResources, common.ErrorCode, error) {
+	p, err := employeeAdmin(ctx)
+	if err != nil || (!p.SuperAdmin && len(p.ManagedDepartmentIDs) == 0) {
+		return nil, common.CodeForbidden, permission.ErrPermissionDenied
 	}
-	tags, err := grantTags(ctx, entity.GrantResourceDataset, datasetID)
-	if err != nil {
-		return nil, err
+	if page < 1 || page > 1000000 || len([]rune(q)) > 100 {
+		return nil, common.CodeArgumentError, fmt.Errorf("invalid page or search")
 	}
-	if dataset.OwnerDepartmentID != nil && *dataset.OwnerDepartmentID != "" {
-		tags = append(tags, phase1.Tag(phase1.PrincipalDepartment, *dataset.OwnerDepartmentID))
+	datasets := dao.DB.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("tenant_id = ? AND status = ?", permission.TenantIDFromContext(ctx), string(entity.StatusValid))
+	if !p.SuperAdmin {
+		datasets = datasets.Where("owner_department_id IN ?", p.ManagedDepartmentIDs)
 	}
-	described, err := describe(ctx, tags)
-	if err != nil {
-		return nil, err
+	var query *gorm.DB
+	if datasetID == "" {
+		query = datasets.Select("id, name, status")
+	} else {
+		query = dao.DB.WithContext(ctx).Model(&entity.Document{}).Select("id, name, status, acl_mode AS mode").
+			Where("kb_id IN (?)", datasets.Select("id").Where("id = ?", datasetID))
 	}
-	view := &ACLView{ResourceKind: entity.GrantResourceDataset, ResourceID: datasetID,
-		AllowedProviders: splitProviders(dataset.AllowedProviders), Grants: described}
-	if dataset.OwnerDepartmentID != nil && *dataset.OwnerDepartmentID != "" {
-		owner := described[len(described)-1]
-		view.OwnerDepartment = &owner
-		view.Grants = described[:len(described)-1]
+	if q = strings.TrimSpace(q); q != "" {
+		literal := strings.NewReplacer("!", "!!", "_", "!_", "%", "!%").Replace(strings.ToLower(q))
+		query = query.Where("LOWER(name) LIKE ? ESCAPE '!'", "%"+literal+"%")
 	}
-	return view, nil
-}
-
-// UpdateDatasetACL changes a dataset's owner department, allowed providers or grants.
-func (s *ACLService) UpdateDatasetACL(ctx context.Context, datasetID string, req UpdateACLRequest) (*ACLView, common.ErrorCode, error) {
-	principals, err := employeeAdmin(ctx)
-	if err == nil {
-		err = requireManage(ctx, datasetID)
+	const size = 50
+	pageData := &ACLResources{Items: []ACLResource{}}
+	if err := query.Order("name,id").Offset((page - 1) * size).Limit(size + 1).Scan(&pageData.Items).Error; err != nil {
+		return nil, common.CodeServerError, err
 	}
-	if err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
+	if len(pageData.Items) > size {
+		pageData.Items = pageData.Items[:size]
+		pageData.More = true
 	}
-	if req.ACLMode != nil {
-		return aclFail(common.CodeArgumentError, "acl_mode applies to documents, not datasets")
-	}
-	updates := map[string]any{}
-	if req.OwnerDepartmentID != nil {
-		owner, err := validateDepartment(ctx, principals, *req.OwnerDepartmentID)
-		if err != nil {
-			code, err := fromErr(err)
-			return nil, code, err
-		}
-		updates["owner_department_id"] = owner
-	}
-	if req.AllowedProviders != nil {
-		list, err := normalizeProviders(*req.AllowedProviders)
-		if err != nil {
-			code, err := fromErr(err)
-			return nil, code, err
-		}
-		updates["allowed_providers"] = list
-	}
-	var tags []string
-	if req.Grants != nil {
-		current, err := grantTags(ctx, entity.GrantResourceDataset, datasetID)
-		if err == nil {
-			tags, err = validateGrants(ctx, principals, current, *req.Grants)
-		}
-		if err != nil {
-			code, err := fromErr(err)
-			return nil, code, err
-		}
-	}
-	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		before, err := aclState(tx, entity.GrantResourceDataset, datasetID)
-		if err != nil {
-			return err
-		}
-		if len(updates) > 0 {
-			if err := tx.Model(&entity.Knowledgebase{}).Where("id = ?", datasetID).Updates(updates).Error; err != nil {
-				return err
-			}
-		}
-		if req.Grants != nil {
-			if err := replaceGrants(tx, entity.GrantResourceDataset, datasetID, permission.UserIDFromContext(ctx), tags); err != nil {
-				return err
-			}
-		}
-		after, err := aclState(tx, entity.GrantResourceDataset, datasetID)
-		if err != nil {
-			return err
-		}
-		return recordGrantChange(ctx, tx, entity.GrantResourceDataset, datasetID, before, after)
-	})
-	if err == nil {
-		var view *ACLView
-		view, err = s.datasetView(ctx, datasetID)
-		if err == nil {
-			return view, common.CodeSuccess, nil
-		}
-	}
-	code, err := fromErr(err)
-	return nil, code, err
-}
-
-// GetDocumentACL returns a document's ACL mode, own providers and own grants.
-func (s *ACLService) GetDocumentACL(ctx context.Context, documentID string) (*ACLView, common.ErrorCode, error) {
-	document, err := s.manageableDocument(ctx, documentID)
-	if err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
-	}
-	view, err := s.documentView(ctx, document)
-	if err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
-	}
-	return view, common.CodeSuccess, nil
-}
-
-func (s *ACLService) manageableDocument(ctx context.Context, documentID string) (*entity.Document, error) {
-	if _, err := employeeAdmin(ctx); err != nil {
-		return nil, err
-	}
-	document, err := loadDocument(ctx, documentID)
-	if err != nil {
-		return nil, err
-	}
-	if err := requireManage(ctx, document.KbID); err != nil {
-		return nil, err
-	}
-	return document, nil
-}
-
-func (s *ACLService) documentView(ctx context.Context, document *entity.Document) (*ACLView, error) {
-	tags, err := grantTags(ctx, entity.GrantResourceDocument, document.ID)
-	if err != nil {
-		return nil, err
-	}
-	described, err := describe(ctx, tags)
-	if err != nil {
-		return nil, err
-	}
-	mode := document.ACLMode
-	if mode == "" {
-		mode = entity.ACLModeInherit
-	}
-	providers := []string{}
-	if document.AllowedProviders != nil {
-		providers = splitProviders(*document.AllowedProviders)
-	}
-	return &ACLView{ResourceKind: entity.GrantResourceDocument, ResourceID: document.ID, DatasetID: document.KbID,
-		ACLMode: mode, AllowedProviders: providers, Grants: described}, nil
-}
-
-// UpdateDocumentACL changes whether a document inherits its dataset's grants,
-// and its own providers and grants (used while it overrides).
-func (s *ACLService) UpdateDocumentACL(ctx context.Context, documentID string, req UpdateACLRequest) (*ACLView, common.ErrorCode, error) {
-	document, err := s.manageableDocument(ctx, documentID)
-	if err != nil {
-		code, err := fromErr(err)
-		return nil, code, err
-	}
-	principals, _ := permission.PrincipalsFromContext(ctx)
-	if req.OwnerDepartmentID != nil {
-		return aclFail(common.CodeArgumentError, "owner_department_id applies to datasets, not documents")
-	}
-	updates := map[string]any{}
-	if req.ACLMode != nil {
-		switch *req.ACLMode {
-		case entity.ACLModeInherit, entity.ACLModeOverride:
-			updates["acl_mode"] = *req.ACLMode
-		default:
-			return aclFail(common.CodeArgumentError, "acl_mode must be %q or %q", entity.ACLModeInherit, entity.ACLModeOverride)
-		}
-	}
-	if req.AllowedProviders != nil {
-		list, err := normalizeProviders(*req.AllowedProviders)
-		if err != nil {
-			code, err := fromErr(err)
-			return nil, code, err
-		}
-		updates["allowed_providers"] = list
-	}
-	var tags []string
-	if req.Grants != nil {
-		current, err := grantTags(ctx, entity.GrantResourceDocument, document.ID)
-		if err == nil {
-			tags, err = validateGrants(ctx, principals, current, *req.Grants)
-		}
-		if err != nil {
-			code, err := fromErr(err)
-			return nil, code, err
-		}
-	}
-	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		before, err := aclState(tx, entity.GrantResourceDocument, document.ID)
-		if err != nil {
-			return err
-		}
-		if len(updates) > 0 {
-			if err := tx.Model(&entity.Document{}).Where("id = ?", document.ID).Updates(updates).Error; err != nil {
-				return err
-			}
-		}
-		if req.Grants != nil {
-			if err := replaceGrants(tx, entity.GrantResourceDocument, document.ID, permission.UserIDFromContext(ctx), tags); err != nil {
-				return err
-			}
-		}
-		after, err := aclState(tx, entity.GrantResourceDocument, document.ID)
-		if err != nil {
-			return err
-		}
-		return recordGrantChange(ctx, tx, entity.GrantResourceDocument, document.ID, before, after)
-	})
-	if err == nil {
-		document, err = loadDocument(ctx, document.ID)
-	}
-	if err == nil {
-		var view *ACLView
-		if view, err = s.documentView(ctx, document); err == nil {
-			return view, common.CodeSuccess, nil
-		}
-	}
-	code, err := fromErr(err)
-	return nil, code, err
+	return pageData, common.CodeSuccess, nil
 }
 
 // SearchPrincipals finds users, groups and departments to grant to. Only
@@ -638,7 +683,7 @@ func (s *ACLService) SearchPrincipals(ctx context.Context, q, principalType stri
 	if err == nil {
 		var client employeeIntrospector
 		if client, err = directory(); err == nil {
-			found, err = client.SearchPrincipals(ctx, q, principalType, limit)
+			found, err = client.SearchPrincipals(ctx, q, principalType, limit, principals.EmployeeID)
 		}
 	}
 	if err != nil {

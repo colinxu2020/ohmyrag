@@ -59,7 +59,7 @@ func RerankByModel(
 
 	chunkCount := len(chunks)
 
-	common.Info("RerankByModel started", zap.String("query", query), zap.Int("chunkCount", chunkCount), zap.Float64("tkWeight", tkWeight), zap.Float64("vtWeight", vtWeight))
+	common.Info("RerankByModel started", zap.Int("chunkCount", chunkCount), zap.Float64("tkWeight", tkWeight), zap.Float64("vtWeight", vtWeight))
 
 	// Extract keywords from query
 	keywords := []string{}

@@ -90,6 +90,17 @@ const errorHandler = (error: {
   return response ?? ({ data: { code: 1999 } } as unknown as Response);
 };
 
+// Same-origin company sessions are owned by their gateway. Only explicitly
+// opted-in requests handle expiry without touching the RAGFlow login.
+function handlesSessionExpiry(config: unknown) {
+  return (
+    typeof config === 'object' &&
+    config !== null &&
+    'skipLoginRedirect' in config &&
+    config.skipLoginRedirect === true
+  );
+}
+
 // avoid duplicate 401 redirects
 let isRedirecting = false;
 
@@ -147,6 +158,7 @@ request.interceptors.response.use(
     if (data?.code === 100 && !skipErrorNotification) {
       message.error(data?.message);
     } else if (data?.code === 401) {
+      if (handlesSessionExpiry(response.config)) return response;
       if (!isRedirecting) {
         isRedirecting = true;
         notification.error({
@@ -172,6 +184,7 @@ request.interceptors.response.use(
     // Handle HTTP 401 (token expired / invalid)
     const status = error?.response?.status;
     if (status === 401) {
+      if (handlesSessionExpiry(error?.config)) return Promise.reject(error);
       if (!isRedirecting) {
         isRedirecting = true;
         const messageText =

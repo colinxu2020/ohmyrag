@@ -109,6 +109,7 @@ func setupUserDeletionDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	models := []interface{}{
 		&entity.User{}, &entity.Tenant{}, &entity.UserTenant{},
+		&entity.ResourceGrant{}, &entity.GrantAudit{},
 		&entity.Knowledgebase{}, &entity.Document{}, &entity.Task{}, &entity.File{}, &entity.File2Document{},
 		&entity.UserCanvas{}, &entity.UserCanvasVersion{},
 		&entity.Search{},
@@ -175,10 +176,44 @@ func TestDeleteUserRemovesOwnedDataAndJoinedDocuments(t *testing.T) {
 	service := UserDeletionService{}
 	service.engine = docEngine
 	service.storage = store
+	grants := []entity.ResourceGrant{
+		{ID: "own", ResourceKind: "dataset", ResourceID: "own-kb", PrincipalTag: "g:engineering"},
+		{ID: "owned-file", ResourceKind: "document", ResourceID: "own-doc", PrincipalTag: "g:engineering"},
+		{ID: "joined-file", ResourceKind: "document", ResourceID: "joined-doc", PrincipalTag: "g:engineering"},
+		{ID: "other", ResourceKind: "document", ResourceID: "other-doc", PrincipalTag: "g:engineering"},
+		{ID: "kept", ResourceKind: "dataset", ResourceID: "team-kb", PrincipalTag: "g:engineering"},
+	}
+	if err := db.Create(&grants).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&entity.GrantAudit{ID: "history", TenantID: "user-1", UserID: "user-1", ResourceKind: "document", ResourceID: "own-doc", EmployeeID: "employee", Before: entity.JSONMap{}, After: entity.JSONMap{}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	checkGrants := func(tx *gorm.DB, want ...string) {
+		t.Helper()
+		var got []string
+		if err := tx.Model(&entity.ResourceGrant{}).Order("id").Pluck("id", &got).Error; err != nil || !slices.Equal(got, want) {
+			t.Fatalf("active grants %v, want %v (%v)", got, want, err)
+		}
+		var history int64
+		if err := tx.Model(&entity.GrantAudit{}).Count(&history).Error; err != nil || history != 1 {
+			t.Fatalf("audit %d, %v", history, err)
+		}
+	}
+	tx := db.Begin()
+	if _, _, err := service.DeleteTx(t.Context(), tx, &entity.User{ID: "user-1"}); err != nil {
+		t.Fatal(err)
+	}
+	checkGrants(tx, "kept", "other")
+	if err := tx.Rollback().Error; err != nil {
+		t.Fatal(err)
+	}
+	checkGrants(db, "joined-file", "kept", "other", "own", "owned-file")
 	snapshot, result, err := service.DeleteTx(t.Context(), dao.DB, &entity.User{ID: "user-1", Email: "user@example.com"})
 	if err != nil {
 		t.Fatalf("DeleteTx: %v", err)
 	}
+	checkGrants(db, "kept", "other")
 	if warnings := service.CleanupUserExternal(t.Context(), snapshot); len(warnings) != 0 {
 		t.Fatalf("CleanupUserExternal warnings: %v", warnings)
 	}

@@ -101,8 +101,32 @@ func (dao *DocumentDAO) IncrementCounts(ctx context.Context, db *gorm.DB, id str
 
 // Delete hard-deletes document by ID. Returns rows affected.
 func (dao *DocumentDAO) Delete(ctx context.Context, db *gorm.DB, id string) (int64, error) {
-	result := db.WithContext(ctx).Where("id = ?", id).Delete(&entity.Document{})
-	return result.RowsAffected, result.Error
+	var n int64
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var e error
+		n, e = DeleteDocumentRowsTx(tx, []string{id})
+		return e
+	})
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// DeleteDocumentRowsTx removes active grants with their documents. The caller
+// owns the transaction, other references, counters and external cleanup.
+func DeleteDocumentRowsTx(tx *gorm.DB, ids []string) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	result := tx.Where("id IN ?", ids).Delete(&entity.Document{})
+	if result.Error != nil {
+		return 0, result.Error
+	}
+	if err := tx.Where("resource_kind = ? AND resource_id IN ?", entity.GrantResourceDocument, ids).Delete(&entity.ResourceGrant{}).Error; err != nil {
+		return 0, err
+	}
+	return result.RowsAffected, nil
 }
 
 // List documents

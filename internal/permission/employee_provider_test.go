@@ -89,3 +89,25 @@ func TestProviderListMatching(t *testing.T) {
 		}
 	}
 }
+
+func TestModelDatasetIDsExcludeDisplayOnlyDatasets(t *testing.T) {
+	w := newGrantWorld(t)
+	tests := []struct {
+		ctx  context.Context
+		want []string
+	}{
+		{toModel(as("alice", alice), "deepseek"), []string{"ds-sales"}},
+		{toModel(as("alice", alice), "openai"), nil},
+		{toModel(as("eve", eve), "deepseek"), nil},
+		{toModel(as("boss", boss), "deepseek"), []string{"ds-finance", "ds-sales"}},
+	}
+	for _, tc := range tests {
+		got, err := ModelDatasetIDs(tc.ctx, w.db)
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Fatalf("got %v, want %v (%v)", got, tc.want, err)
+		}
+	}
+	if _, err := ModelDatasetIDs(as("alice", alice), w.db); err == nil {
+		t.Fatal("unbound destination accepted")
+	}
+}

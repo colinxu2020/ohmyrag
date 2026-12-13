@@ -290,7 +290,15 @@ func TestDisabledCompilationStillPromotesOrdinaryParent(t *testing.T) {
 		t.Fatalf("initial hits = %#v, want only the ordinary child", hits.Chunks)
 	}
 	hits.Chunks[0]["chunk_id"] = hits.Chunks[0]["id"]
-	chunks := nlp.RetrievalByChildren(hits.Chunks, []string{"tenant-1"}, eng, t.Context())
+	ds := &DatasetService{docEngine: eng}
+	ctx := permission.WithModelProvider(permission.WithPrincipals(t.Context(), permission.Principals{EmployeeID: "e"}), "deepseek")
+	child := map[string]any{"chunk_id": "child-1", "mom_id": "parent-1", "doc_id": "doc-1", "kb_id": "kb-1", "content_with_weight": "child body", "available_int": 1}
+	employeeHits := ds.searchPassages(ctx, []map[string]any{child}, []string{"tenant-1"})
+	formatDatasetSearchChunks(employeeHits, &disabled)
+	if len(employeeHits) != 1 || employeeHits[0]["id"] != "child-1" || employeeHits[0]["content"] != "child body" || employeeHits[0]["document_id"] != "doc-1" {
+		t.Fatalf("employee citation no longer matches the available child: %+v", employeeHits)
+	}
+	chunks := ds.searchPassages(t.Context(), hits.Chunks, []string{"tenant-1"})
 	formatDatasetSearchChunks(chunks, &disabled)
 	if len(chunks) != 1 || chunks[0]["id"] != "parent-1" || chunks[0]["content"] != "parent content" {
 		t.Fatalf("parent promotion changed: %#v", chunks)

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"ragflow/internal/permission"
+
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -44,6 +46,14 @@ func newServer(ctx context.Context, connector Connector) *sdk.Server {
 		Capabilities:              &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
 		SupportedProtocolVersions: []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"},
 	})
+	if _, employee := permission.PrincipalsFromContext(ctx); employee {
+		// Employee discovery is static: never enumerate datasets, even for a
+		// manager using an agent. Only the native read tools are registered.
+		if sc, ok := connector.(*ServiceConnector); ok && sc.Employee != nil {
+			registerEmployeeTools(server, sc.Employee)
+		}
+		return server
+	}
 	var tools []*sdk.Tool
 	if err := json.Unmarshal(toolsJSON, &tools); err != nil {
 		panic(err)

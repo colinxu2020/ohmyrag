@@ -64,7 +64,7 @@ func newGrantWorld(t *testing.T) *grantWorld {
 	dataset := func(id, tenant, ownerDept string) entity.Knowledgebase {
 		return entity.Knowledgebase{ID: id, UserID: "native-owner", CreatedBy: "native-owner", TenantID: tenant,
 			Name: id, EmbdID: "embedding", Permission: string(entity.TenantPermissionTeam), Status: &valid,
-			OwnerDepartmentID: &ownerDept, AllowedProviders: entity.DefaultAllowedProviders}
+			OwnerDepartmentID: &ownerDept, AllowedProviders: ptr(entity.DefaultAllowedProviders)}
 	}
 	document := func(id, datasetID, mode string) entity.Document {
 		return entity.Document{ID: id, KbID: datasetID, UserID: "native-owner", CreatedBy: "native-owner",
@@ -314,5 +314,28 @@ func TestDatasetFilesFollowManagement(t *testing.T) {
 	}
 	if w.readable(as("bob", bob), ResourceKindFile, "alice-notes") {
 		t.Error("nobody else opens a personal file")
+	}
+}
+
+func TestInactiveEmployeeDocumentsAgreeAcrossReadPaths(t *testing.T) {
+	w := newGrantWorld(t)
+	if err := w.db.Model(&entity.Document{}).Where("id = ?", "sales-1").Update("status", string(entity.StatusInvalid)).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, ctx := range []context.Context{as("alice", alice), toModel(as("boss", boss), "deepseek")} {
+		if w.readable(ctx, ResourceKindDocument, "sales-1") || len(w.readableDocuments(ctx, []string{"sales-1"})) != 0 {
+			t.Fatal("inactive document readable")
+		}
+		scope, err := w.checker.QueryScope(ctx, ScopeQuery{Kind: ResourceKindDocument, Parent: ResourceRef{Kind: ResourceKindDataset, ID: "ds-sales"}, Operation: OperationRead})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var n int64
+		if err = scope.Apply(w.db.Table("document")).Where("document.id = ?", "sales-1").Count(&n).Error; err != nil || n != 0 {
+			t.Fatalf("inactive document listed: %d %v", n, err)
+		}
+	}
+	if err := w.checker.CheckResource(as("boss", boss), ResourceRef{Kind: ResourceKindDocument, ID: "sales-1"}, OperationUpdate); err != nil {
+		t.Fatalf("manager must still be able to restore the document: %v", err)
 	}
 }

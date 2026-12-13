@@ -99,6 +99,11 @@ const withLazyRoute = (
 
 const routeConfigOptions = [
   {
+    path: '/knowledge-access',
+    Component: () => import('@/pages/knowledge-access'),
+    layout: false,
+  },
+  {
     path: '/login',
     Component: () => import('@/pages/login-next'),
     layout: false,

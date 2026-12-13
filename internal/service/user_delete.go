@@ -19,6 +19,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"ragflow/internal/common"
@@ -418,6 +419,14 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 		}
 		return deleted.RowsAffected, nil
 	}
+	removeGrants := func(kind string, ids []string) error {
+		for batch := range slices.Chunk(ids, 1000) {
+			if _, err := remove("resource grants", &entity.ResourceGrant{}, "resource_kind = ? AND resource_id IN ?", kind, batch); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	removeIDs := func(label string, model interface{}, column string, ids []string) error {
 		var total int64
 		for start := 0; start < len(ids); start += 1000 {
@@ -525,6 +534,9 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 	if err := removeIDs("documents", &entity.Document{}, "id", data.documentIDs); err != nil {
 		return err
 	}
+	if err := removeGrants(entity.GrantResourceDocument, data.documentIDs); err != nil {
+		return err
+	}
 	if err := deleteFileCommitsEE(ctx, tx, userID, data.fileIDs, data.datasetIDs, result); err != nil {
 		return err
 	}
@@ -562,6 +574,9 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 		return err
 	}
 	if err := removeIDs("datasets", &entity.Knowledgebase{}, "id", data.datasetIDs); err != nil {
+		return err
+	}
+	if err := removeGrants(entity.GrantResourceDataset, data.datasetIDs); err != nil {
 		return err
 	}
 	datasetIDs := make(map[string]struct{}, len(data.datasetIDs))

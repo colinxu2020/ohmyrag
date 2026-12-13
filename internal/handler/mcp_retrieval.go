@@ -74,7 +74,7 @@ func withEmployeeModelProvider(ctx context.Context) (context.Context, error) {
 		return ctx, nil
 	}
 	provider := mcpKBProvider()
-	if provider == "" {
+	if provider != "deepseek" && provider != "openai" {
 		return nil, errMCPProviderUnset
 	}
 	return permission.WithModelProvider(ctx, provider), nil
@@ -91,9 +91,8 @@ func mcpRetrievalWithDocs(ctx context.Context, ds mcpDatasetService, docs mcpDoc
 	if permission.UserIDFromContext(ctx) == "" {
 		return "", permission.ErrUnauthenticated
 	}
-	ctx, err := withEmployeeModelProvider(ctx)
-	if err != nil {
-		return "", err
+	if _, employee := permission.PrincipalsFromContext(ctx); employee {
+		return "", permission.ErrPermissionDenied
 	}
 
 	if err := validateRetrievalWindow(req.Page, req.PageSize); err != nil {
