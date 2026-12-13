@@ -340,6 +340,10 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 			common.Respond(c, http.StatusInternalServerError, common.CodeServerError, nil, recheckErr.Error())
 			return
 		}
+		if auditErr := service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeDisplay, []string{req.KnowledgeID}, req.Query, chunks); auditErr != nil {
+			common.Respond(c, http.StatusInternalServerError, common.CodeServerError, nil, auditErr.Error())
+			return
+		}
 	}
 
 	// KG retrieval (optional)

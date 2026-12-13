@@ -158,3 +158,21 @@ func TestRetrievalAuditIsPurgedAfterRetention(t *testing.T) {
 		t.Fatalf("left %v", left)
 	}
 }
+
+func TestDatasetCreationIsAudited(t *testing.T) {
+	db := setupACL(t)
+	owner := deptFin
+	dataset := &entity.Knowledgebase{ID: "ds-new", OwnerDepartmentID: &owner, AllowedProviders: "deepseek"}
+	if err := RecordDatasetCreatedGrants(finAdmin, db, dataset); err != nil {
+		t.Fatal(err)
+	}
+	if err := RecordDatasetCreatedGrants(permission.WithIdentity(context.Background(), "ops", aclTenant), db, dataset); err != nil {
+		t.Fatal(err)
+	}
+	var rows []entity.GrantAudit
+	db.Find(&rows)
+	if len(rows) != 1 || rows[0].After["created"] != true || rows[0].After["owner_department_id"] != deptFin ||
+		rows[0].After["allowed_providers"] != "deepseek" {
+		t.Fatalf("rows %+v", rows)
+	}
+}

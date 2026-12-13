@@ -113,6 +113,21 @@ func recordGrantChange(ctx context.Context, tx *gorm.DB, kind, id string, before
 	}).Error
 }
 
+// RecordDatasetCreatedGrants records, inside the creating transaction, the
+// owner department and allowed providers an employee gave a new dataset.
+func RecordDatasetCreatedGrants(ctx context.Context, tx *gorm.DB, dataset *entity.Knowledgebase) error {
+	if _, employee := permission.PrincipalsFromContext(ctx); !employee {
+		return nil
+	}
+	owner := ""
+	if dataset.OwnerDepartmentID != nil {
+		owner = *dataset.OwnerDepartmentID
+	}
+	return recordGrantChange(ctx, tx, entity.GrantResourceDataset, dataset.ID,
+		map[string]any{"created": false},
+		map[string]any{"created": true, "owner_department_id": owner, "allowed_providers": dataset.AllowedProviders})
+}
+
 // AuditQuery filters an audit listing. Zero values mean "any".
 type AuditQuery struct {
 	EmployeeID   string
