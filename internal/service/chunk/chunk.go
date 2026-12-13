@@ -167,28 +167,7 @@ func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.Retrieval
 }
 
 func (s *ChunkService) retrievalTest(ctx context.Context, req *service.RetrievalTestRequest) (*service.RetrievalTestResponse, error) {
-	common.Info("RetrievalTest started", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets), zap.String("question", req.Question))
-
-	common.Debug(fmt.Sprintf("RetrievalTest request:\n"+
-		"    kbID=%v\n"+
-		"    question=%s\n"+
-		"    page=%v, size=%v\n"+
-		"    docIDs=%v\n"+
-		"    useKG=%v, topK=%v\n"+
-		"    crossLanguages=%v\n"+
-		"    searchID=%v\n"+
-		"    filter=%v\n"+
-		"    tenantRerankID=%v\n"+
-		"    rerankID=%v\n"+
-		"    keyword=%v\n"+
-		"    similarityThreshold=%v, vectorSimilarityWeight=%v",
-		req.Datasets, req.Question,
-		common.PtrString(req.Page), common.PtrString(req.Size), req.DocIDs,
-		common.PtrString(req.UseKG), common.PtrString(req.TopK), req.CrossLanguages, common.PtrString(req.SearchID),
-		req.Filter,
-		common.PtrString(req.TenantRerankID), common.PtrString(req.RerankID),
-		common.PtrString(req.Keyword),
-		common.PtrString(req.SimilarityThreshold), common.PtrString(req.VectorSimilarityWeight)))
+	common.Info("RetrievalTest started", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets))
 
 	if req.Question == "" {
 		return nil, fmt.Errorf("question is required")
@@ -362,8 +341,6 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 
 	if modifiedQuestion != req.Question {
 		common.Info("Modified question after transformations",
-			zap.String("originalQuestion", req.Question),
-			zap.String("modifiedQuestion", modifiedQuestion),
 			zap.Strings("crossLanguages", req.CrossLanguages),
 			zap.Bool("keywordExtraction", req.Keyword != nil && *req.Keyword))
 	}
@@ -512,7 +489,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 			}
 		}
 
-		common.Info("RetrievalTest completed", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets), zap.String("question", req.Question), zap.Int64("chunkCount", int64(len(filteredChunks))))
+		common.Info("RetrievalTest completed", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets), zap.Int64("chunkCount", int64(len(filteredChunks))))
 
 		return &service.RetrievalTestResponse{
 			Chunks:  filteredChunks,
@@ -707,6 +684,9 @@ func (s *ChunkService) Get(ctx context.Context, req *service.GetChunkRequest) (*
 		return nil, chunkNotFoundError{message: "chunk not found"}
 	}
 	if documentID, _ := chunk["doc_id"].(string); documentID != req.DocumentID {
+		return nil, chunkNotFoundError{message: "chunk not found"}
+	}
+	if _, model := permission.ModelProviderFromContext(ctx); model && chunkSnapshotAvailability(chunk) == 0 {
 		return nil, chunkNotFoundError{message: "chunk not found"}
 	}
 	if !utility.IsEmpty(chunk["compile_kwd"]) {

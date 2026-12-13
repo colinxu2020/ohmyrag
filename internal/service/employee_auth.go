@@ -20,6 +20,7 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -105,6 +106,19 @@ func (s *UserService) ResolveEmployeeToken(ctx context.Context, authorization st
 	return &AuthIdentity{
 		User:     user,
 		TenantID: tenantID,
+		recheck: func(checkCtx context.Context) error {
+			current, err := directory.Introspect(checkCtx, bearerToken(authorization))
+			if err != nil {
+				return err
+			}
+			if current.UserID != employee.UserID || current.DeviceID != employee.DeviceID ||
+				current.IsSuperAdmin != employee.IsSuperAdmin ||
+				!slices.Equal(current.PrincipalTags, employee.PrincipalTags) ||
+				!slices.Equal(current.ManagedDepartmentIDs, employee.ManagedDepartmentIDs) {
+				return permission.ErrPermissionDenied
+			}
+			return nil
+		},
 		Principals: &permission.Principals{
 			EmployeeID:           employee.UserID,
 			Tags:                 employee.PrincipalTags,
@@ -226,4 +240,29 @@ func createEmployeeMembership(tx *gorm.DB, userID, tenantID string) error {
 		Role:     string(permission.RoleNormal),
 		Status:   &status,
 	}).Error
+}
+
+type employeeRecheckKey struct{}
+
+// Context keeps the company employee's authorization bound to this request.
+// Only the identity service knows how to repeat the check.
+func (a *AuthIdentity) Context(ctx context.Context) context.Context {
+	ctx = permission.WithIdentity(ctx, a.User.ID, a.TenantID)
+	if a.Principals != nil {
+		ctx = permission.WithPrincipals(ctx, *a.Principals)
+		if a.recheck != nil {
+			ctx = context.WithValue(ctx, employeeRecheckKey{}, a.recheck)
+		}
+	}
+	return ctx
+}
+
+// RecheckEmployee fails closed when a tool is missing its original session.
+// Never perform this network call while holding a database transaction.
+func RecheckEmployee(ctx context.Context) error {
+	check, ok := ctx.Value(employeeRecheckKey{}).(func(context.Context) error)
+	if !ok {
+		return permission.ErrUnauthenticated
+	}
+	return check(ctx)
 }

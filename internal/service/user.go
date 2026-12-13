@@ -57,6 +57,7 @@ type AuthIdentity struct {
 	// Principals is set when the caller signed in with a phase1-server employee
 	// token; document grants are matched against it.
 	Principals *permission.Principals
+	recheck    func(context.Context) error
 }
 
 // NewUserService create user service
@@ -308,6 +309,9 @@ func (s *UserService) LoginByEmail(ctx context.Context, req *EmailLoginRequest) 
 		return nil, common.CodeAuthenticationError, errInvalidEmailCredentials
 	}
 
+	if user.LoginChannel != nil && *user.LoginChannel == EmployeeLoginChannel {
+		return nil, common.CodeAuthenticationError, errInvalidEmailCredentials
+	}
 	decryptedPassword, err := common.DecryptPassword(req.Password)
 	if err != nil {
 		return nil, common.CodeServerError, fmt.Errorf("fail to crypt password: %w", err)
@@ -546,6 +550,9 @@ func (s *UserService) ResolveAccessToken(ctx context.Context, authorization stri
 		return nil, common.CodeUnauthorized, err
 	}
 
+	if user.LoginChannel != nil && *user.LoginChannel == EmployeeLoginChannel {
+		return nil, common.CodeUnauthorized, fmt.Errorf("employee session required")
+	}
 	tenantID, err := resolveUserAuthTenant(ctx, user, tokenContext.TenantID)
 	if err != nil {
 		return nil, common.CodeUnauthorized, err

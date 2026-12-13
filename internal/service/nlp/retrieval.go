@@ -174,7 +174,7 @@ const (
 // - Build document aggregation if specified
 func (s *RetrievalService) Retrieval(ctx context.Context, req *RetrievalRequest) (result *RetrievalResult, err error) {
 	defer observability.BeginRetrieval("retrieval")(&err)
-	common.InfoCtx(ctx, "Retrieval START", zap.String("question", req.Question), zap.Int("page", req.Page), zap.Int("pageSize", req.PageSize))
+	common.InfoCtx(ctx, "Retrieval START", zap.Int("page", req.Page), zap.Int("pageSize", req.PageSize))
 	if req.Question == "" {
 		return &RetrievalResult{Chunks: []map[string]interface{}{}, DocAggs: []map[string]interface{}{}, Total: 0}, nil
 	}
@@ -1059,20 +1059,8 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 	}
 
 	searchResult := engineResult
-	// The window the engine was asked for vs what it returned, together with what
-	// it was asked FOR: a shortfall is indistinguishable from a narrower query
-	// without both, and it is what a caller sees as a thin candidate pool (the ES
-	// backend is asked for rerankCandidatesCount candidates, see "Retrieval
-	// candidates"). The query is read off MatchExprs — the expressions that
-	// actually went to the engine — so the retries that re-ask with a lower
-	// minimum_should_match are reported as issued.
+	// Keep retrieval diagnostics free of question text, filters and document IDs.
 	if searchResult != nil {
-		engineQuery := ""
-		if len(searchRequest.MatchExprs) > 0 {
-			if mt, ok := searchRequest.MatchExprs[0].(*types.MatchTextExpr); ok && mt != nil {
-				engineQuery = mt.MatchingText
-			}
-		}
 		knnTopN, knnExtra := 0, map[string]interface{}(nil)
 		if len(searchRequest.MatchExprs) > 1 {
 			if de, ok := searchRequest.MatchExprs[1].(*types.MatchDenseExpr); ok && de != nil {
@@ -1084,10 +1072,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 			zap.Int("engineChunks", len(searchResult.Chunks)), zap.Int64("engineTotal", searchResult.Total),
 			zap.Strings("indexNames", searchRequest.IndexNames),
 			zap.Int("matchExprs", len(searchRequest.MatchExprs)),
-			zap.String("query", engineQuery),
-			zap.Any("searchFilters", filters),
-			zap.Any("requestFilter", req.Filter),
-			zap.Strings("docIDs", req.DocIDs),
+			zap.Int("documentCount", len(req.DocIDs)),
 			zap.Int("knnTopN", knnTopN), zap.Any("knnExtra", knnExtra))
 	}
 	hits := searchResult.Chunks

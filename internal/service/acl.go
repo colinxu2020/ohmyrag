@@ -132,7 +132,7 @@ func fromErr(err error) (common.ErrorCode, error) {
 		return permissionresponse.Normalize(err)
 	case stderrors.Is(err, phase1.ErrUnavailable), stderrors.Is(err, ErrEmployeeAuthDisabled):
 		return common.CodeServerError, fmt.Errorf("identity service unavailable")
-	case stderrors.Is(err, phase1.ErrAdminRequired):
+	case stderrors.Is(err, phase1.ErrAdminRequired), stderrors.Is(err, phase1.ErrInvalidToken):
 		return common.CodeForbidden, err
 	case stderrors.Is(err, phase1.ErrInvalidRequest):
 		return common.CodeArgumentError, fmt.Errorf("invalid principal")
@@ -553,6 +553,12 @@ func updateACL(ctx context.Context, kind, id string, req UpdateACLRequest) (*ACL
 			return aclResult(ctx, original, err)
 		}
 	}
+	// Revalidate the actor after directory lookups, before acquiring row locks.
+	if _, bound := ctx.Value(employeeRecheckKey{}).(func(context.Context) error); bound {
+		if err = RecheckEmployee(ctx); err != nil {
+			return aclResult(ctx, original, err)
+		}
+	}
 	// All remote lookups have finished. A concurrent ACL edit (including a
 	// transfer of ownership) invalidates the validated snapshot.
 	var after aclSnapshot
@@ -594,6 +600,55 @@ func replaceGrants(tx *gorm.DB, kind, id, createdBy string, tags []string) error
 		}
 	}
 	return nil
+}
+
+// ACLResource is a row in the management picker. Never return storage or content here.
+type ACLResource struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Mode   string `json:"acl_mode,omitempty"`
+	Status string `json:"status"`
+}
+type ACLResources struct {
+	Items []ACLResource `json:"items"`
+	More  bool          `json:"more"`
+}
+
+// ListACLResources lists only managed datasets, or the documents of one managed
+// dataset, including inactive documents which its manager can restore.
+func ListACLResources(ctx context.Context, datasetID, q string, page int) (*ACLResources, common.ErrorCode, error) {
+	p, err := employeeAdmin(ctx)
+	if err != nil || (!p.SuperAdmin && len(p.ManagedDepartmentIDs) == 0) {
+		return nil, common.CodeForbidden, permission.ErrPermissionDenied
+	}
+	if page < 1 || page > 1000000 || len([]rune(q)) > 100 {
+		return nil, common.CodeArgumentError, fmt.Errorf("invalid page or search")
+	}
+	datasets := dao.DB.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("tenant_id = ? AND status = ?", permission.TenantIDFromContext(ctx), string(entity.StatusValid))
+	if !p.SuperAdmin {
+		datasets = datasets.Where("owner_department_id IN ?", p.ManagedDepartmentIDs)
+	}
+	var query *gorm.DB
+	if datasetID == "" {
+		query = datasets.Select("id, name, status")
+	} else {
+		query = dao.DB.WithContext(ctx).Model(&entity.Document{}).Select("id, name, status, acl_mode AS mode").
+			Where("kb_id IN (?)", datasets.Select("id").Where("id = ?", datasetID))
+	}
+	if q = strings.TrimSpace(q); q != "" {
+		literal := strings.NewReplacer("!", "!!", "_", "!_", "%", "!%").Replace(strings.ToLower(q))
+		query = query.Where("LOWER(name) LIKE ? ESCAPE '!'", "%"+literal+"%")
+	}
+	const size = 50
+	pageData := &ACLResources{Items: []ACLResource{}}
+	if err := query.Order("name,id").Offset((page - 1) * size).Limit(size + 1).Scan(&pageData.Items).Error; err != nil {
+		return nil, common.CodeServerError, err
+	}
+	if len(pageData.Items) > size {
+		pageData.Items = pageData.Items[:size]
+		pageData.More = true
+	}
+	return pageData, common.CodeSuccess, nil
 }
 
 // SearchPrincipals finds users, groups and departments to grant to. Only

@@ -322,3 +322,28 @@ func TestDocumentACLShowsEffectiveGrantsAndRejectsHiddenEdits(t *testing.T) {
 		t.Fatalf("reset: %+v %v", back, err)
 	}
 }
+
+func TestAccessPickerShowsOnlyManagedResources(t *testing.T) {
+	db := setupACL(t)
+	if _, code, _ := ListACLResources(reader, "", "", 1); code != common.CodeForbidden {
+		t.Fatal("reader in admin directory")
+	}
+	page, _, err := ListACLResources(finAdmin, "", "", 1)
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != "ds-fin" {
+		t.Fatalf("datasets %+v %v", page, err)
+	}
+	if err = db.Model(&entity.Document{}).Where("id = ?", "doc-1").Update("name", "one_100%").Error; err != nil {
+		t.Fatal(err)
+	}
+	page, _, err = ListACLResources(finAdmin, "ds-fin", "_100%", 1)
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != "doc-1" || page.Items[0].Mode != "inherit" {
+		t.Fatalf("documents %+v %v", page, err)
+	}
+	if err = db.Model(&entity.Knowledgebase{}).Where("id = ?", "ds-fin").Update("owner_department_id", deptSales).Error; err != nil {
+		t.Fatal(err)
+	}
+	page, _, err = ListACLResources(finAdmin, "ds-fin", "", 1)
+	if err != nil || len(page.Items) > 0 {
+		t.Fatalf("transferred documents %+v %v", page, err)
+	}
+}

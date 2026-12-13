@@ -23,7 +23,6 @@ import (
 	"net/http"
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
-	"ragflow/internal/permission"
 	"ragflow/internal/phase1"
 	"ragflow/internal/server/local"
 	"ragflow/internal/service"
@@ -73,15 +72,6 @@ func (h *AuthHandler) ResolveMCPIdentity(ctx context.Context, authorization stri
 		return nil, err
 	}
 	return nil, fmt.Errorf("invalid authorization")
-}
-
-// withAuthIdentity attaches an identity to ctx the way AuthMiddleware does for HTTP requests.
-func withAuthIdentity(ctx context.Context, identity *service.AuthIdentity) context.Context {
-	ctx = permission.WithIdentity(ctx, identity.User.ID, identity.TenantID)
-	if identity.Principals != nil {
-		ctx = permission.WithPrincipals(ctx, *identity.Principals)
-	}
-	return ctx
 }
 
 // userTokenResolver is the subset of UserService the auth
@@ -190,5 +180,5 @@ func setAuthIdentity(c *gin.Context, identity *service.AuthIdentity) {
 	if identity.Principals != nil {
 		c.Set("employee_id", identity.Principals.EmployeeID)
 	}
-	c.Request = c.Request.WithContext(withAuthIdentity(c.Request.Context(), identity))
+	c.Request = c.Request.WithContext(identity.Context(c.Request.Context()))
 }

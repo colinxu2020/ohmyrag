@@ -86,7 +86,9 @@ func (p *ohmyragPolicy) QueryScope(ctx context.Context, query ScopeQuery) (Query
 		return employeeDatasetReadScope(source.db, principals, tenantID), true, nil
 	case query.Kind == ResourceKindDocument && query.Parent.Kind == ResourceKindDataset && strings.TrimSpace(query.Parent.ID) != "":
 		provider, toModel := ModelProviderFromContext(ctx)
-		scope := employeeDocumentReadScope(source.db, principals, tenantID, []string{strings.TrimSpace(query.Parent.ID)}, toModel)
+		scope := employeeDocumentReadScope(source.db, principals, tenantID, toModel).Intersect(QueryScope{apply: func(q *gorm.DB) *gorm.DB {
+			return q.Where("document.kb_id = ?", strings.TrimSpace(query.Parent.ID))
+		}})
 		if toModel {
 			scope = scope.Intersect(documentProviderScope(source.db, provider))
 		}
@@ -123,9 +125,23 @@ func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID strin
 	}}
 }
 
-// employeeDocumentReadScope limits a document query to documents of datasetIDs
-// the employee may read.
-func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID string, datasetIDs []string, toModel bool) QueryScope {
+// ModelDatasetIDs returns just the datasets with a live document the current
+// employee may send to this model. No names or descriptions go to discovery.
+func ModelDatasetIDs(ctx context.Context, db *gorm.DB) ([]string, error) {
+	p, employee := PrincipalsFromContext(ctx)
+	provider, toModel := ModelProviderFromContext(ctx)
+	tenant := TenantIDFromContext(ctx)
+	if !employee || !toModel || tenant == "" || UserIDFromContext(ctx) == "" {
+		return nil, ErrUnauthenticated
+	}
+	scope := employeeDocumentReadScope(db, p, tenant, true).Intersect(documentProviderScope(db, provider))
+	var ids []string
+	err := scope.Apply(db.WithContext(ctx).Table("document")).Distinct().Order("document.kb_id").Pluck("document.kb_id", &ids).Error
+	return ids, err
+}
+
+// employeeDocumentReadScope limits documents to the employee's company and grants.
+func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID string, toModel bool) QueryScope {
 	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
 		dataset := db.Model(&entity.Knowledgebase{}).Select("1").
 			Where("knowledgebase.id = document.kb_id AND knowledgebase.status = ? AND knowledgebase.tenant_id = ?",
@@ -146,7 +162,7 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 			dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR (document.status = ? AND EXISTS (?)))",
 				orNone(principals.ManagedDepartmentIDs), string(entity.StatusValid), grant)
 		}
-		return query.Where("document.kb_id IN ? AND EXISTS (?)", orNone(datasetIDs), dataset)
+		return query.Where("EXISTS (?)", dataset)
 	}}
 }
 
