@@ -277,3 +277,48 @@ func TestNewDatasetOwnership(t *testing.T) {
 		t.Fatalf("native user setting an owner: code %v", code)
 	}
 }
+
+func TestDocumentACLShowsEffectiveGrantsAndRejectsHiddenEdits(t *testing.T) {
+	setupACL(t)
+	acl := NewACLService()
+	group := []ACLGrant{{Type: "group", ID: finGroup}}
+	ds, _, err := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &group})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _, err := acl.GetDocumentACL(finAdmin, "doc-1")
+	if err != nil || doc.Inherited == nil || len(doc.Grants) != 0 || len(doc.Effective.Grants) != 1 || doc.Effective.Grants[0].ID != finGroup || !slices.Equal(doc.Effective.AllowedProviders, []string{"deepseek"}) {
+		t.Fatalf("inherit: %+v %v", doc, err)
+	}
+	person := []ACLGrant{{Type: "user", ID: userBob}}
+	if _, code, _ := acl.UpdateDocumentACL(finAdmin, "doc-1", UpdateACLRequest{Grants: &person}); code != common.CodeArgumentError {
+		t.Fatalf("hidden grant: %v", code)
+	}
+	empty := []string{}
+	if _, _, err := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Revision: ds.Revision, AllowedProviders: &empty}); err != nil {
+		t.Fatal(err)
+	}
+	req := UpdateACLRequest{Revision: doc.Revision, ACLMode: strp("override"), Grants: &person, AllowedProviders: &empty}
+	if _, code, _ := acl.UpdateDocumentACL(finAdmin, "doc-1", req); code != common.CodeConflict {
+		t.Fatalf("stale parent: %v", code)
+	}
+	if _, code, _ := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Revision: ds.Revision, Grants: &person}); code != common.CodeConflict {
+		t.Fatalf("stale dataset: %v", code)
+	}
+	doc, _, err = acl.GetDocumentACL(finAdmin, "doc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Revision = doc.Revision
+	saved, _, err := acl.UpdateDocumentACL(finAdmin, "doc-1", req)
+	if err != nil || len(saved.Effective.Grants) != 1 || saved.Effective.Grants[0].ID != userBob || len(saved.Effective.AllowedProviders) != 0 || saved.Revision == req.Revision {
+		t.Fatalf("override: %+v %v", saved, err)
+	}
+	if _, code, _ := acl.UpdateDocumentACL(finAdmin, "doc-1", req); code != common.CodeConflict {
+		t.Fatalf("stale document: %v", code)
+	}
+	back, _, err := acl.UpdateDocumentACL(finAdmin, "doc-1", UpdateACLRequest{Revision: saved.Revision, ACLMode: strp("inherit")})
+	if err != nil || len(back.Grants) != 0 || len(back.Effective.Grants) != 1 || back.Effective.Grants[0].ID != finGroup || len(back.Effective.AllowedProviders) != 0 {
+		t.Fatalf("reset: %+v %v", back, err)
+	}
+}
