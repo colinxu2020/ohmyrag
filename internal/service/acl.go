@@ -313,6 +313,38 @@ func validateDepartment(ctx context.Context, principals permission.Principals, d
 	return departmentID, nil
 }
 
+// aclState is what the grant audit compares: a resource's grant-related fields.
+func aclState(tx *gorm.DB, kind, id string) (map[string]any, error) {
+	var tags []string
+	if err := tx.Model(&entity.ResourceGrant{}).Where("resource_kind = ? AND resource_id = ?", kind, id).
+		Order("principal_tag").Pluck("principal_tag", &tags).Error; err != nil {
+		return nil, err
+	}
+	state := map[string]any{"grants": strings.Join(tags, ",")}
+	if kind == entity.GrantResourceDataset {
+		var dataset entity.Knowledgebase
+		if err := tx.Select("owner_department_id", "allowed_providers").Take(&dataset, "id = ?", id).Error; err != nil {
+			return nil, err
+		}
+		owner := ""
+		if dataset.OwnerDepartmentID != nil {
+			owner = *dataset.OwnerDepartmentID
+		}
+		state["owner_department_id"], state["allowed_providers"] = owner, dataset.AllowedProviders
+		return state, nil
+	}
+	var document entity.Document
+	if err := tx.Select("acl_mode", "allowed_providers").Take(&document, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	providers := ""
+	if document.AllowedProviders != nil {
+		providers = *document.AllowedProviders
+	}
+	state["acl_mode"], state["allowed_providers"] = document.ACLMode, providers
+	return state, nil
+}
+
 func replaceGrants(tx *gorm.DB, kind, id, createdBy string, tags []string) error {
 	if err := tx.Where("resource_kind = ? AND resource_id = ?", kind, id).Delete(&entity.ResourceGrant{}).Error; err != nil {
 		return err
@@ -412,15 +444,25 @@ func (s *ACLService) UpdateDatasetACL(ctx context.Context, datasetID string, req
 		}
 	}
 	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		before, err := aclState(tx, entity.GrantResourceDataset, datasetID)
+		if err != nil {
+			return err
+		}
 		if len(updates) > 0 {
 			if err := tx.Model(&entity.Knowledgebase{}).Where("id = ?", datasetID).Updates(updates).Error; err != nil {
 				return err
 			}
 		}
 		if req.Grants != nil {
-			return replaceGrants(tx, entity.GrantResourceDataset, datasetID, permission.UserIDFromContext(ctx), tags)
+			if err := replaceGrants(tx, entity.GrantResourceDataset, datasetID, permission.UserIDFromContext(ctx), tags); err != nil {
+				return err
+			}
 		}
-		return nil
+		after, err := aclState(tx, entity.GrantResourceDataset, datasetID)
+		if err != nil {
+			return err
+		}
+		return recordGrantChange(ctx, tx, entity.GrantResourceDataset, datasetID, before, after)
 	})
 	if err == nil {
 		var view *ACLView
@@ -524,15 +566,25 @@ func (s *ACLService) UpdateDocumentACL(ctx context.Context, documentID string, r
 		}
 	}
 	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		before, err := aclState(tx, entity.GrantResourceDocument, document.ID)
+		if err != nil {
+			return err
+		}
 		if len(updates) > 0 {
 			if err := tx.Model(&entity.Document{}).Where("id = ?", document.ID).Updates(updates).Error; err != nil {
 				return err
 			}
 		}
 		if req.Grants != nil {
-			return replaceGrants(tx, entity.GrantResourceDocument, document.ID, permission.UserIDFromContext(ctx), tags)
+			if err := replaceGrants(tx, entity.GrantResourceDocument, document.ID, permission.UserIDFromContext(ctx), tags); err != nil {
+				return err
+			}
 		}
-		return nil
+		after, err := aclState(tx, entity.GrantResourceDocument, document.ID)
+		if err != nil {
+			return err
+		}
+		return recordGrantChange(ctx, tx, entity.GrantResourceDocument, document.ID, before, after)
 	})
 	if err == nil {
 		document, err = loadDocument(ctx, document.ID)

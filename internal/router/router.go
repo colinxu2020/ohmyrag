@@ -235,6 +235,9 @@ func (r *Router) Setup(engine *gin.Engine) {
 
 			// Who can be granted access (company users, groups, departments).
 			v1.GET("/acl/principals", r.aclHandler.SearchPrincipals)
+			// Company audit: searches (with question text) and grant changes; super admins only.
+			v1.GET("/acl/audit/retrievals", r.aclHandler.ListRetrievalAudit)
+			v1.GET("/acl/audit/grants", r.aclHandler.ListGrantAudit)
 
 			// Dataset routes
 			datasets := v1.Group("/datasets", ToggleDataset())
