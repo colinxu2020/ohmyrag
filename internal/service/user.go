@@ -40,6 +40,7 @@ import (
 	"gorm.io/gorm"
 
 	"ragflow/internal/dao"
+	"ragflow/internal/permission"
 	"ragflow/internal/service/billing"
 )
 
@@ -53,6 +54,9 @@ type AuthIdentity struct {
 	User     *entity.User
 	TenantID string
 	APIToken *entity.APIToken
+	// Principals is set when the caller signed in with a phase1-server employee
+	// token; document grants are matched against it.
+	Principals *permission.Principals
 }
 
 // NewUserService create user service
