@@ -162,7 +162,7 @@ func TestRetrievalAuditIsPurgedAfterRetention(t *testing.T) {
 func TestDatasetCreationIsAudited(t *testing.T) {
 	db := setupACL(t)
 	owner := deptFin
-	dataset := &entity.Knowledgebase{ID: "ds-new", OwnerDepartmentID: &owner, AllowedProviders: "deepseek"}
+	dataset := &entity.Knowledgebase{ID: "ds-new", OwnerDepartmentID: &owner, AllowedProviders: strp("deepseek")}
 	if err := RecordDatasetCreatedGrants(finAdmin, db, dataset); err != nil {
 		t.Fatal(err)
 	}

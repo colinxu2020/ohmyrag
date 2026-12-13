@@ -317,7 +317,7 @@ func (d *DatasetService) CreateDataset(ctx context.Context, req *service.CreateD
 		TenantEmbdID:      stringPtrIfNotEmpty(tenantEmbdID),
 		Status:            &status,
 		OwnerDepartmentID: ownerDepartmentID,
-		AllowedProviders:  allowedProviders,
+		AllowedProviders:  &allowedProviders,
 	}
 
 	if err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

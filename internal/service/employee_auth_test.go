@@ -55,7 +55,7 @@ func (s *stubDirectory) Introspect(_ context.Context, token string) (*phase1.Emp
 	return &copied, nil
 }
 
-func (s *stubDirectory) SearchPrincipals(context.Context, string, string, int) ([]phase1.Principal, error) {
+func (s *stubDirectory) SearchPrincipals(context.Context, string, string, int, string) ([]phase1.Principal, error) {
 	return nil, s.err
 }
 

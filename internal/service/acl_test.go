@@ -66,7 +66,7 @@ func (d *aclDirectory) ResolvePrincipals(_ context.Context, refs []phase1.Princi
 	return out, nil
 }
 
-func (d *aclDirectory) SearchPrincipals(_ context.Context, q, principalType string, _ int) ([]phase1.Principal, error) {
+func (d *aclDirectory) SearchPrincipals(_ context.Context, q, principalType string, _ int, _ string) ([]phase1.Principal, error) {
 	var out []phase1.Principal
 	for _, p := range d.principals {
 		if p.Active && strings.Contains(p.Name, q) && (principalType == "" || p.Type == principalType) {
@@ -92,7 +92,7 @@ func setupACL(t *testing.T) *gorm.DB {
 	valid := string(entity.StatusValid)
 	for _, row := range []any{
 		&entity.Knowledgebase{ID: "ds-fin", UserID: "ops", CreatedBy: "ops", TenantID: aclTenant, Name: "finance",
-			EmbdID: "e", Permission: "me", Status: &valid, OwnerDepartmentID: strp(deptFin), AllowedProviders: "deepseek"},
+			EmbdID: "e", Permission: "me", Status: &valid, OwnerDepartmentID: strp(deptFin), AllowedProviders: strp("deepseek")},
 		&entity.Document{ID: "doc-1", KbID: "ds-fin", CreatedBy: "ops", Status: &valid, ParserConfig: entity.JSONMap{}, ACLMode: entity.ACLModeInherit},
 		&entity.UserTenant{ID: "m-ops", UserID: "ops", TenantID: aclTenant, Role: "owner", Status: &valid},
 	} {

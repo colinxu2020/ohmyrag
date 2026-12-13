@@ -125,7 +125,7 @@ func RecordDatasetCreatedGrants(ctx context.Context, tx *gorm.DB, dataset *entit
 	}
 	return recordGrantChange(ctx, tx, entity.GrantResourceDataset, dataset.ID,
 		map[string]any{"created": false},
-		map[string]any{"created": true, "owner_department_id": owner, "allowed_providers": dataset.AllowedProviders})
+		map[string]any{"created": true, "owner_department_id": owner, "allowed_providers": providerValue(dataset.AllowedProviders)})
 }
 
 // AuditQuery filters an audit listing. Zero values mean "any".

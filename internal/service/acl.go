@@ -116,6 +116,8 @@ func fromErr(err error) (common.ErrorCode, error) {
 		return permissionresponse.Normalize(err)
 	case stderrors.Is(err, phase1.ErrUnavailable), stderrors.Is(err, ErrEmployeeAuthDisabled):
 		return common.CodeServerError, fmt.Errorf("identity service unavailable")
+	case stderrors.Is(err, phase1.ErrAdminRequired):
+		return common.CodeForbidden, err
 	case stderrors.Is(err, phase1.ErrInvalidRequest):
 		return common.CodeArgumentError, fmt.Errorf("invalid principal")
 	}
@@ -156,6 +158,13 @@ func normalizeProviders(providers []string) (string, error) {
 	}
 	sort.Strings(list)
 	return strings.Join(list, ","), nil
+}
+
+func providerValue(list *string) string {
+	if list == nil {
+		return ""
+	}
+	return *list
 }
 
 func splitProviders(list string) []string {
@@ -347,7 +356,7 @@ func aclState(tx *gorm.DB, kind, id string) (map[string]any, error) {
 		if dataset.OwnerDepartmentID != nil {
 			owner = *dataset.OwnerDepartmentID
 		}
-		state["owner_department_id"], state["allowed_providers"] = owner, dataset.AllowedProviders
+		state["owner_department_id"], state["allowed_providers"] = owner, providerValue(dataset.AllowedProviders)
 		return state, nil
 	}
 	var document entity.Document
@@ -410,7 +419,7 @@ func (s *ACLService) datasetView(ctx context.Context, datasetID string) (*ACLVie
 		return nil, err
 	}
 	view := &ACLView{ResourceKind: entity.GrantResourceDataset, ResourceID: datasetID,
-		AllowedProviders: splitProviders(dataset.AllowedProviders), Grants: described}
+		AllowedProviders: splitProviders(providerValue(dataset.AllowedProviders)), Grants: described}
 	if dataset.OwnerDepartmentID != nil && *dataset.OwnerDepartmentID != "" {
 		owner := described[len(described)-1]
 		view.OwnerDepartment = &owner
@@ -638,7 +647,7 @@ func (s *ACLService) SearchPrincipals(ctx context.Context, q, principalType stri
 	if err == nil {
 		var client employeeIntrospector
 		if client, err = directory(); err == nil {
-			found, err = client.SearchPrincipals(ctx, q, principalType, limit)
+			found, err = client.SearchPrincipals(ctx, q, principalType, limit, principals.EmployeeID)
 		}
 	}
 	if err != nil {

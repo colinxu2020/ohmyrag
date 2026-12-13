@@ -45,19 +45,20 @@ func TestSetModelSettingsRejectsInvalidSettingTypesBeforeDatabaseLookup(t *testi
 }
 
 func TestModelSettingUpdatesAllowsNullOnlyForNullableColumns(t *testing.T) {
-	updates, err := modelSettingUpdates(map[string]interface{}{
+	input := map[string]interface{}{
 		"llm_id":             "chat@provider",
 		"tenant_llm_id":      nil,
 		"ocr_id":             nil,
 		"tenant_ocr_id":      nil,
 		"decision_id":        nil,
 		"tenant_decision_id": nil,
-	})
+	}
+	updates, err := modelSettingUpdates(input)
 	if err != nil {
 		t.Fatalf("modelSettingUpdates() error = %v", err)
 	}
-	if len(updates) != 8 {
-		t.Fatalf("len(updates) = %d, want 8", len(updates))
+	if len(updates) != len(input) || updates["llm_id"] != input["llm_id"] {
+		t.Fatalf("model settings changed: got %v, want %v", updates, input)
 	}
 	for _, key := range []string{"tenant_llm_id", "ocr_id", "tenant_ocr_id", "decision_id", "tenant_decision_id"} {
 		if value, ok := updates[key]; !ok || value != nil {
