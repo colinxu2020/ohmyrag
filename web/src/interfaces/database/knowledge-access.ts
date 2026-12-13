@@ -17,6 +17,8 @@ export interface AccessPolicy {
 }
 
 export interface AccessView extends AccessPolicy {
+  name: string;
+  status: string;
   revision: string;
   resource_id: string;
   resource_kind: 'dataset' | 'document';

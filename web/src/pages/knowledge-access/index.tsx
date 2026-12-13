@@ -1,7 +1,10 @@
 import { TruncatedText } from '@/components/truncated-text';
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/input';
-import { useAccessResources } from '@/hooks/use-knowledge-access';
+import {
+  useAccessResources,
+  useAccessExpired,
+} from '@/hooks/use-knowledge-access';
 import type { AccessItem } from '@/interfaces/database/knowledge-access';
 import { cn } from '@/lib/utils';
 import { useDebounce } from 'ahooks';
@@ -182,7 +185,7 @@ function Resources({
           <Button
             variant="ghost"
             onClick={prev}
-            disabled={page === 1 || waiting}
+            disabled={locked || page === 1 || waiting}
             aria-label={t('previous')}
           >
             <ChevronLeft />
@@ -191,7 +194,7 @@ function Resources({
           <Button
             variant="ghost"
             onClick={next}
-            disabled={!data?.more || waiting}
+            disabled={locked || !data?.more || waiting}
             aria-label={t('next')}
           >
             <ChevronRight />
@@ -206,6 +209,19 @@ function Resources({
 }
 
 export default function KnowledgeAccess() {
+  const expired = useAccessExpired();
+  const { t } = useTranslation('translation', { keyPrefix: 'knowledgeAccess' });
+  if (expired)
+    return (
+      <main className="mx-auto max-w-lg px-6 py-12" role="alert">
+        <h1 className="mb-3 text-lg font-semibold">{t('title')}</h1>
+        <p>{t('expired')}</p>
+      </main>
+    );
+  return <Workspace />;
+}
+
+function Workspace() {
   const { t } = useTranslation('translation', { keyPrefix: 'knowledgeAccess' });
   const [dataset, setDataset] = useState<AccessItem | null>(null);
   const [document, setDocument] = useState<AccessItem | null>(null);
@@ -239,8 +255,6 @@ export default function KnowledgeAccess() {
                   kind: document ? 'document' : 'dataset',
                   id: item.id,
                 }}
-                name={item.name || item.id}
-                inactive={item.status !== '1'}
                 onLock={setLocked}
               />
             ) : (

@@ -1,4 +1,5 @@
 import message from '@/components/ui/message';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   AccessView,
@@ -10,6 +11,7 @@ import type {
 } from '@/interfaces/request/knowledge-access';
 import {
   listResources,
+  onAccessExpiry,
   findSubjects,
   getPolicy,
   savePolicy,
@@ -17,6 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 const AccessKeys = {
+  all: () => ['knowledge-access'] as const,
   resources: () => ['knowledge-access', 'resources'] as const,
   page: (dataset: string, q: string, page: number) =>
     [...AccessKeys.resources(), dataset, q, page] as const,
@@ -33,6 +36,24 @@ const SessionQuery = {
   refetchOnReconnect: false,
 };
 
+export function useAccessExpired() {
+  const client = useQueryClient();
+  const [expired, setExpired] = useState(false);
+  useEffect(
+    () =>
+      onAccessExpiry(() => {
+        setExpired(true);
+        client.removeQueries({ queryKey: AccessKeys.all() });
+      }),
+    [client],
+  );
+  return expired;
+}
+
+export function useRefreshCatalog() {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: AccessKeys.resources() });
+}
 export function useAccessResources(
   dataset: string,
   query: string,
@@ -63,6 +84,7 @@ export function useSavePolicy(target: AccessTarget) {
   const { t } = useTranslation('translation', { keyPrefix: 'knowledgeAccess' });
   const client = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (data: AccessUpdate) => savePolicy(target, data),
     retry: false,
     onSuccess: (saved: AccessView) => {

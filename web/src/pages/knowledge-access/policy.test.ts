@@ -20,6 +20,8 @@ const team: AccessSubject = {
 const parent: AccessPolicy = { grants: [team], allowed_providers: [] };
 const view: AccessView = {
   resource_id: 'doc-1',
+  name: 'Sample',
+  status: '1',
   resource_kind: 'document',
   acl_mode: 'inherit',
   revision: 'revision-1',

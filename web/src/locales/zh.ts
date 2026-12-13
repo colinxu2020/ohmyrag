@@ -1,6 +1,7 @@
 export default {
   translation: {
     knowledgeAccess: {
+      expired: '公司会话已过期。请从管理后台重新登录，再打开知识库权限页。',
       editing: '编辑中',
       title: '知识库访问权限',
       datasets: '全部知识库',

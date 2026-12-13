@@ -1,6 +1,8 @@
 export default {
   translation: {
     knowledgeAccess: {
+      expired:
+        'Your company session expired. Sign in through the company console, then reopen this page.',
       editing: 'Editing',
       title: 'Knowledge base access',
       datasets: 'All knowledge bases',

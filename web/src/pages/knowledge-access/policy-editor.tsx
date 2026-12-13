@@ -1,7 +1,11 @@
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { usePolicy, useSavePolicy } from '@/hooks/use-knowledge-access';
+import {
+  usePolicy,
+  useSavePolicy,
+  useRefreshCatalog,
+} from '@/hooks/use-knowledge-access';
 import type {
   AccessView,
   AccessSubject,
@@ -30,8 +34,6 @@ import { Readers } from './readers';
 
 type Props = {
   target: AccessTarget;
-  name: string;
-  inactive: boolean;
   onLock: (on: boolean) => void;
 };
 const Destinations: Record<ModelDestination, string> = {
@@ -62,7 +64,6 @@ function Destination({
 function Form({
   view,
   target,
-  inactive,
   onLock,
   reload,
 }: Props & { view: AccessView; reload: () => void }) {
@@ -116,6 +117,7 @@ function Form({
   function submit() {
     save.mutate(accessUpdate(view, draft));
   }
+  if (save.error) return <RequestError error={save.error} retry={reload} />;
   if (view.names_unavailable)
     return <RequestError error={new Error()} retry={reload} />;
 
@@ -197,7 +199,7 @@ function Form({
           </span>
           <ChevronRight className="size-4 shrink-0 text-text-secondary" />
           <span>
-            {inactive
+            {view.status !== '1'
               ? t('inactive')
               : !providers.length
                 ? t('noCloud')
@@ -214,7 +216,6 @@ function Form({
         )}
         {missing && <p className="text-state-error">{t('missing')}</p>}
       </div>
-      {save.error && <RequestError error={save.error} retry={reload} />}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Button
           variant="outline"
@@ -241,9 +242,11 @@ function Form({
 export default function PolicyEditor(props: Props) {
   const { t } = useTranslation('translation', { keyPrefix: 'knowledgeAccess' });
   const { data, error, refetch, isFetching } = usePolicy(props.target);
+  const refreshCatalog = useRefreshCatalog();
   const [reloadCount, setReloadCount] = useState(0);
   function reload() {
     setReloadCount((value) => value + 1);
+    void refreshCatalog();
     void refetch();
   }
   const Icon = props.target.kind === 'document' ? FileText : FolderOpen;
@@ -253,7 +256,7 @@ export default function PolicyEditor(props: Props) {
         <div className="flex min-w-0 items-start gap-2">
           <Icon className="mt-1 size-5 shrink-0 text-text-secondary" />
           <h2 className="min-w-0 break-all text-lg font-semibold">
-            {props.name}
+            {data?.name || data?.resource_id}
           </h2>
         </div>
         {data?.owner_department && (
@@ -262,7 +265,7 @@ export default function PolicyEditor(props: Props) {
             {data.owner_department.name || data.owner_department.id}
           </p>
         )}
-        {props.inactive && (
+        {data && data.status !== '1' && (
           <div className="flex gap-2 text-sm text-text-secondary">
             <LockKeyhole className="size-4" />
             {t('inactiveNote')}

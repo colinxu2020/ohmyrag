@@ -26,12 +26,18 @@ const api = registerNextServer({
 // Never send a local RAGFlow login or put a company credential in web storage.
 const AdminRequest = {
   skipToken: true,
+  skipLoginRedirect: true,
   skipGlobalErrorNotification: true,
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
   validateStatus: (status: number) =>
     status === 200 || status === 401 || status === 403 || status === 409,
 };
 
+const AccessSession = new EventTarget();
+export function onAccessExpiry(expire: () => void) {
+  AccessSession.addEventListener('expired', expire);
+  return () => AccessSession.removeEventListener('expired', expire);
+}
 export class AccessError extends Error {
   constructor(readonly code: number) {
     super('Access request failed');
@@ -44,6 +50,8 @@ function unwrap<T>({
   data: { code?: number; data?: T };
   status: number;
 }): T {
+  if (status === 401 || data?.code === 401)
+    AccessSession.dispatchEvent(new Event('expired'));
   if (status !== 200 || data?.code !== 0 || data.data === undefined)
     throw new AccessError(status === 200 ? (data?.code ?? 500) : status);
   return data.data;
