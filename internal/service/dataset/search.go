@@ -395,6 +395,13 @@ func (d *DatasetService) SearchDatasets(ctx context.Context, req *service.Search
 		}
 
 		filteredChunks = nlp.RetrievalByChildren(filteredChunks, tenantIDs, d.docEngine, ctx)
+		docAggs := retrievalResult.DocAggs
+		if _, employee := permission.PrincipalsFromContext(ctx); employee {
+			filteredChunks, docAggs, err = recheckReadableHits(ctx, datasetIDs, filteredChunks, docAggs)
+			if err != nil {
+				return nil, fmt.Errorf("recheck readable documents: %w", err)
+			}
+		}
 		formatDatasetSearchChunks(filteredChunks, req.IncludeCompiledChunks)
 
 		common.Info("SearchDatasets completed", zap.String("userID", userID), zap.Any("kbID", datasetIDs), zap.String("question", question), zap.Int64("chunkCount", int64(len(filteredChunks))))
@@ -403,7 +410,7 @@ func (d *DatasetService) SearchDatasets(ctx context.Context, req *service.Search
 
 		return &service.SearchDatasetsResponse{
 			Chunks:  pyChunks,
-			DocAggs: retrievalResult.DocAggs,
+			DocAggs: docAggs,
 			Labels:  &labels,
 			Total:   retrievalResult.Total,
 		}, nil

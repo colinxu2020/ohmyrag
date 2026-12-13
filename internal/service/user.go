@@ -808,6 +808,11 @@ func (s *UserService) resolveAPITokenIdentity(ctx context.Context, apiToken *ent
 	if err != nil {
 		return nil, common.CodeUnauthorized, fmt.Errorf("user not found for API token")
 	}
+	// Employees act only through their company token, which carries the
+	// principals document grants need; an API token would carry none.
+	if user.LoginChannel != nil && *user.LoginChannel == EmployeeLoginChannel {
+		return nil, common.CodeUnauthorized, fmt.Errorf("API tokens are not accepted for company employees")
+	}
 	if user.AccessToken == nil || *user.AccessToken == "" {
 		return nil, common.CodeUnauthorized, fmt.Errorf("user has empty access_token in database")
 	}
