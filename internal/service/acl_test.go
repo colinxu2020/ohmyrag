@@ -85,7 +85,8 @@ func setupACL(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}, &entity.ResourceGrant{}); err != nil {
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}, &entity.ResourceGrant{},
+		&entity.RetrievalAudit{}, &entity.GrantAudit{}); err != nil {
 		t.Fatal(err)
 	}
 	valid := string(entity.StatusValid)

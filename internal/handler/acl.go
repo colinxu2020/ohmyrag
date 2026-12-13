@@ -104,3 +104,34 @@ func (h *ACLHandler) SearchPrincipals(c *gin.Context) {
 	found, code, err := h.acl.SearchPrincipals(c.Request.Context(), c.Query("q"), c.Query("type"), limit)
 	respondACL(c, found, code, err)
 }
+
+func auditQuery(c *gin.Context) service.AuditQuery {
+	number := func(key string) int64 {
+		value, _ := strconv.ParseInt(c.Query(key), 10, 64)
+		return value
+	}
+	return service.AuditQuery{
+		EmployeeID:   c.Query("employee_id"),
+		Purpose:      c.Query("purpose"),
+		ResourceKind: c.Query("resource_kind"),
+		ResourceID:   c.Query("resource_id"),
+		SinceMillis:  number("since"),
+		UntilMillis:  number("until"),
+		Page:         int(number("page")),
+		PageSize:     int(number("page_size")),
+	}
+}
+
+// ListRetrievalAudit handles GET /api/v1/acl/audit/retrievals (company super admins only).
+// Filters: employee_id, purpose, since/until (Unix milliseconds), page, page_size.
+func (h *ACLHandler) ListRetrievalAudit(c *gin.Context) {
+	page, code, err := service.ListRetrievalAudit(c.Request.Context(), auditQuery(c))
+	respondACL(c, page, code, err)
+}
+
+// ListGrantAudit handles GET /api/v1/acl/audit/grants (company super admins only).
+// Filters: employee_id, resource_kind, resource_id, since/until, page, page_size.
+func (h *ACLHandler) ListGrantAudit(c *gin.Context) {
+	page, code, err := service.ListGrantAudit(c.Request.Context(), auditQuery(c))
+	respondACL(c, page, code, err)
+}

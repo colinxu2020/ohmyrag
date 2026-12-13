@@ -38,6 +38,9 @@ type Phase1Config struct {
 	TenantID string
 	// Timeout bounds each call to phase1-server.
 	Timeout time.Duration
+	// RetrievalAuditDays is how long employee search audit rows (which hold
+	// the question text) are kept.
+	RetrievalAuditDays int
 }
 
 // Enabled reports whether employee sign-in through phase1-server is configured.
@@ -73,6 +76,11 @@ func (c *Config) parsePhase1Config(v *viper.Viper) error {
 		return fmt.Errorf("invalid phase1 timeout_seconds: %s", value("timeout_seconds", "5"))
 	}
 	cfg.Timeout = time.Duration(seconds) * time.Second
+	days, err := strconv.Atoi(value("retrieval_audit_days", "30"))
+	if err != nil || days <= 0 {
+		return fmt.Errorf("invalid phase1 retrieval_audit_days: %s", value("retrieval_audit_days", "30"))
+	}
+	cfg.RetrievalAuditDays = days
 	if cfg.Enabled() {
 		if !strings.HasPrefix(cfg.URL, "http://") && !strings.HasPrefix(cfg.URL, "https://") {
 			return fmt.Errorf("invalid phase1 url: %s", cfg.URL)

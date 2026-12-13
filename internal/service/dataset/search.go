@@ -26,7 +26,21 @@ func (d *DatasetService) SearchDataset(ctx context.Context, datasetID string, re
 	return d.SearchDatasets(ctx, req.ToSearchDatasetsRequest(datasetID))
 }
 
+// SearchDatasets searches datasets. A company employee's search is audited
+// (question, datasets, documents returned); results are withheld if the audit
+// cannot be written.
 func (d *DatasetService) SearchDatasets(ctx context.Context, req *service.SearchDatasetsRequest) (*service.SearchDatasetsResponse, error) {
+	resp, err := d.searchDatasets(ctx, req)
+	if err != nil || resp == nil {
+		return resp, err
+	}
+	if err := service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeDisplay, req.DatasetIDs, req.Question, resp.Chunks); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+func (d *DatasetService) searchDatasets(ctx context.Context, req *service.SearchDatasetsRequest) (*service.SearchDatasetsResponse, error) {
 	if req.Question == "" {
 		return nil, fmt.Errorf("question is required")
 	}
