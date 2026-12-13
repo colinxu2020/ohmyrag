@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -186,5 +187,19 @@ func TestDeleteDatasetsRespondsExactlyOnceOnMalformedRequest(t *testing.T) {
 	}
 	if _, ok := parsed["data"]; ok {
 		t.Fatalf("error body must omit absent data: body=%s", resp.Body.String())
+	}
+}
+
+// The company grant fields pass the field whitelist: a wrongly typed value now
+// fails JSON decoding instead of "extra inputs are not permitted".
+func TestCreateDatasetAcceptsGrantFields(t *testing.T) {
+	r := newDatasetErrorResponseRouter(http.MethodPost, "/api/v1/datasets", func(c *gin.Context) {
+		h := &DatasetsHandler{}
+		h.CreateDataset(c)
+	})
+	body := assertDatasetErrorBodyOmitsData(t, r, http.MethodPost, "/api/v1/datasets",
+		`{"name":"kb","owner_department_id":"d","allowed_providers":"not-a-list"}`, common.CodeDataError)
+	if msg, _ := body["message"].(string); strings.Contains(msg, "extra inputs") {
+		t.Fatalf("grant fields rejected by the whitelist: %s", msg)
 	}
 }

@@ -411,7 +411,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		filteredChunks = nlp.RetrievalByChildren(filteredChunks, tenantIDs, d.docEngine, ctx)
 		docAggs := retrievalResult.DocAggs
 		if _, employee := permission.PrincipalsFromContext(ctx); employee {
-			filteredChunks, docAggs, err = recheckReadableHits(ctx, datasetIDs, filteredChunks, docAggs)
+			filteredChunks, docAggs, err = service.RecheckReadableHits(ctx, datasetIDs, filteredChunks, docAggs)
 			if err != nil {
 				return nil, fmt.Errorf("recheck readable documents: %w", err)
 			}

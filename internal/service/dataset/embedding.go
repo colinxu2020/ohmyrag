@@ -53,7 +53,10 @@ func (d *DatasetService) CheckEmbedding(ctx context.Context, datasetID string, r
 		code, permissionErr := permissionresponse.Normalize(err)
 		return nil, code, permissionErr
 	}
-	if err := permission.NewDatabaseChecker(dao.DB).CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: datasetID}, permission.OperationUse); err != nil {
+	// Samples chunks from every document, so it needs the right to change the
+	// dataset (owners and tenant members of ohmyrag datasets hold it; company
+	// employees only when they manage the dataset).
+	if err := permission.NewDatabaseChecker(dao.DB).CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: datasetID}, permission.OperationUpdate); err != nil {
 		code, permissionErr := permissionresponse.Normalize(err)
 		return nil, code, permissionErr
 	}

@@ -211,11 +211,7 @@ func describe(ctx context.Context, tags []string) ([]ACLPrincipal, error) {
 			refs = append(refs, phase1.PrincipalRef{Type: principalType, ID: id})
 		}
 	}
-	client, err := directory()
-	if err != nil {
-		return nil, err
-	}
-	found, err := client.ResolvePrincipals(ctx, refs)
+	found, err := resolveInBatches(ctx, refs)
 	if err != nil {
 		return nil, err
 	}
@@ -234,6 +230,27 @@ func describe(ctx context.Context, tags []string) ([]ACLPrincipal, error) {
 			Detail: principal.Detail, OwnerDepartmentID: principal.OwnerDepartmentID, Active: principal.Active})
 	}
 	return out, nil
+}
+
+// resolveBatchSize is phase1-server's limit on one resolve request.
+const resolveBatchSize = 500
+
+// resolveInBatches resolves any number of principals within phase1-server's
+// per-request limit (a full grant list plus the owner department exceeds it).
+func resolveInBatches(ctx context.Context, refs []phase1.PrincipalRef) ([]phase1.Principal, error) {
+	client, err := directory()
+	if err != nil {
+		return nil, err
+	}
+	var found []phase1.Principal
+	for start := 0; start < len(refs); start += resolveBatchSize {
+		batch, err := client.ResolvePrincipals(ctx, refs[start:min(start+resolveBatchSize, len(refs))])
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, batch...)
+	}
+	return found, nil
 }
 
 // validateGrants checks a requested grant list and returns its tags. Every

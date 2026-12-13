@@ -334,6 +334,13 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 
 	// Enrich with child chunks
 	chunks := nlp.RetrievalByChildren(result.Chunks, []string{kb.TenantID}, h.docEngine, c.Request.Context())
+	if _, employee := permission.PrincipalsFromContext(ctx); employee {
+		var recheckErr error
+		if chunks, _, recheckErr = service.RecheckReadableHits(ctx, []string{req.KnowledgeID}, chunks, nil); recheckErr != nil {
+			common.Respond(c, http.StatusInternalServerError, common.CodeServerError, nil, recheckErr.Error())
+			return
+		}
+	}
 
 	// KG retrieval (optional)
 	hasMetadataFilter := req.MetadataCondition != nil && len(req.MetadataCondition.Conditions) > 0

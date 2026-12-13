@@ -408,6 +408,8 @@ var createDatasetAllowedFields = map[string]bool{
 	"name": true, "embedding_model": true, "parser_config": true,
 	"language": true, "permission": true, "parser_id": true,
 	"pipeline_id": true, "pipeline_version_id": true, "parse_type": true,
+	// Company document grants (see service.NewDatasetOwnership).
+	"owner_department_id": true, "allowed_providers": true,
 }
 
 // updateDatasetAllowedFields mirrors the field set of Python's UpdateDatasetReq
@@ -785,6 +787,11 @@ func (h *DatasetsHandler) GetKnowledgeGraph(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	// The graph is built from every document of the dataset.
+	if err := service.RequireWholeDatasetAccess(ctx, datasetID); err != nil {
+		respondPermissionError(c, err, false)
+		return
+	}
 	datasetInstance, code, err := h.datasetsService.GetDataset(ctx, datasetID)
 	if err != nil {
 		common.RespondError(c, code, err.Error())

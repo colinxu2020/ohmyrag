@@ -43,8 +43,8 @@ const DefaultAllowedProviders = "deepseek"
 // subtree because an employee's tags list every ancestor department.
 type ResourceGrant struct {
 	ID           string `gorm:"column:id;size:32;primaryKey" json:"id"`
-	ResourceKind string `gorm:"column:resource_kind;size:16;not null;uniqueIndex:idx_resource_grant_target_principal,priority:1;index:idx_resource_grant_target,priority:1" json:"resource_kind"`
-	ResourceID   string `gorm:"column:resource_id;size:32;not null;uniqueIndex:idx_resource_grant_target_principal,priority:2;index:idx_resource_grant_target,priority:2" json:"resource_id"`
+	ResourceKind string `gorm:"column:resource_kind;size:16;not null;uniqueIndex:idx_resource_grant_target_principal,priority:1" json:"resource_kind"`
+	ResourceID   string `gorm:"column:resource_id;size:32;not null;uniqueIndex:idx_resource_grant_target_principal,priority:2" json:"resource_id"`
 	PrincipalTag string `gorm:"column:principal_tag;size:40;not null;uniqueIndex:idx_resource_grant_target_principal,priority:3;index:idx_resource_grant_principal_tag" json:"principal_tag"`
 	CreatedBy    string `gorm:"column:created_by;size:32;not null;default:''" json:"created_by"`
 	BaseModel
