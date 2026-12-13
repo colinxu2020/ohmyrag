@@ -24,6 +24,7 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
 	"ragflow/internal/permission"
+	"ragflow/internal/phase1"
 	"ragflow/internal/server/local"
 	"ragflow/internal/service"
 	"ragflow/internal/service/billing"
@@ -68,6 +69,22 @@ type userTokenResolver interface {
 	ResolveAPIToken(ctx context.Context, token string) (*service.AuthIdentity, common.ErrorCode, error)
 }
 
+// employeeTokenResolver is implemented by UserService when ohmyrag accepts
+// phase1-server employee tokens. It is optional so test stubs need not provide it.
+type employeeTokenResolver interface {
+	ResolveEmployeeToken(ctx context.Context, authorization string) (*service.AuthIdentity, common.ErrorCode, error)
+}
+
+// resolveEmployee tries the employee token last, after ohmyrag's own tokens.
+func (h *AuthHandler) resolveEmployee(ctx context.Context, authorization string) (*service.AuthIdentity, error) {
+	resolver, ok := h.userService.(employeeTokenResolver)
+	if !ok {
+		return nil, service.ErrEmployeeAuthDisabled
+	}
+	identity, _, err := resolver.ResolveEmployeeToken(ctx, authorization)
+	return identity, err
+}
+
 // NewAuthHandler create auth handler
 func NewAuthHandler() *AuthHandler {
 	return &AuthHandler{
@@ -91,12 +108,22 @@ func (h *AuthHandler) AuthMiddleware() gin.HandlerFunc {
 		identity, code, err := h.userService.ResolveAccessToken(ctx, token)
 		if err != nil {
 			identity, code, err = h.userService.ResolveAPIToken(ctx, token)
+			if err == nil {
+				authViaAPIToken = true
+			} else if employee, employeeErr := h.resolveEmployee(ctx, token); employeeErr == nil {
+				identity, err = employee, nil
+			} else if errors.Is(employeeErr, phase1.ErrUnavailable) {
+				// Do not report an identity-service outage as a bad token.
+				common.Error("employee sign-in unavailable", employeeErr)
+				common.Respond(c, http.StatusServiceUnavailable, common.CodeServerError, nil, "Identity service unavailable")
+				c.Abort()
+				return
+			}
 			if err != nil {
 				common.Respond(c, http.StatusUnauthorized, code, nil, "Invalid access token")
 				c.Abort()
 				return
 			}
-			authViaAPIToken = true
 		}
 
 		if authViaAPIToken {
@@ -136,5 +163,10 @@ func setAuthIdentity(c *gin.Context, identity *service.AuthIdentity) {
 	c.Set("user", identity.User)
 	c.Set("user_id", identity.User.ID)
 	c.Set("tenant_id", identity.TenantID)
-	c.Request = c.Request.WithContext(permission.WithIdentity(c.Request.Context(), identity.User.ID, identity.TenantID))
+	ctx := permission.WithIdentity(c.Request.Context(), identity.User.ID, identity.TenantID)
+	if identity.Principals != nil {
+		ctx = permission.WithPrincipals(ctx, *identity.Principals)
+		c.Set("employee_id", identity.Principals.EmployeeID)
+	}
+	c.Request = c.Request.WithContext(ctx)
 }
