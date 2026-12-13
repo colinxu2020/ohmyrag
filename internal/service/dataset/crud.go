@@ -324,6 +324,9 @@ func (d *DatasetService) CreateDataset(ctx context.Context, req *service.CreateD
 		if err := d.kbDAO.Create(ctx, tx, kb); err != nil {
 			return err
 		}
+		if err := service.RecordDatasetCreatedGrants(ctx, tx, kb); err != nil {
+			return err
+		}
 		if err := permission.NewDatabaseChecker(tx).GrantResourceOwner(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: kb.ID}); err != nil {
 			return err
 		}

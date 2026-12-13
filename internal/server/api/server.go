@@ -51,6 +51,9 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 
 	globalConfig := server.GetConfig()
 
+	// Employee search audit holds question text: delete it after the retention period.
+	go service.RunRetrievalAuditRetention(ctx)
+
 	// Initialize service layer
 	userService := service.NewUserService()
 	userTenantService := service.NewUserTenantService()

@@ -97,6 +97,13 @@ ohmyrag 的权限包已经有可替换的策略（`newPolicy` → `communityPoli
 
 规则：授权对象必须在 phase1-server 里存在（员工须在职）；部门管理员新加的组必须归属在自己范围内（超级管理员加的保留不受影响）；数据集归属部门只能改成自己管理的部门；模型只能是 `deepseek`、`openai`。返回的授权列表带名称，phase1-server 里已经不存在的对象标 `missing`。授权变更的审计记录放在第 6 批。
 
+**第 6 批已实现**：
+
+- `retrieval_audit`：每次员工检索记一行：员工、用途（`display` 给员工看 / `model` 发给模型，带模型名 / `retrieval_test` 管理员的检索测试）、**提问原文**、检索的数据集、返回了哪些文档、命中条数。写不进审计时不返回检索结果。ohmyrag 自己的用户不记录。
+- 保留期：`phase1.retrieval_audit_days`（默认 30 天）；API 服务启动后每天删除过期记录，多个实例同时跑也没问题。
+- `grant_audit`：每次改归属部门、允许的模型、继承 / 覆盖、授权列表，在同一个事务里记一行，只记改动的字段（改前、改后）；没有实际变化不记；被拒绝的修改不留记录。长期保留。
+- 查看：`GET /api/v1/acl/audit/retrievals`（筛选 `employee_id`、`purpose`、`since` / `until` 毫秒时间戳、`page`、`page_size`）和 `GET /api/v1/acl/audit/grants`（筛选 `employee_id`、`resource_kind`、`resource_id`、时间、分页），**只有超级管理员能看**，只看本租户。
+
 ## 6. 各个入口
 
 | 入口 | 规则 |

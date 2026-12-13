@@ -152,7 +152,21 @@ func NewChunkService() *ChunkService {
 //     - Builds doc_aggs by aggregating chunks per document
 //  7. knowledge graph retrieval (not implemented)
 //  8. Apply retrieval by children to group child chunks under parent chunks
+//
+// RetrievalTest runs a dataset manager's retrieval test. A company employee's
+// test is audited like a search; results are withheld if the audit fails.
 func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.RetrievalTestRequest) (*service.RetrievalTestResponse, error) {
+	resp, err := s.retrievalTest(ctx, req)
+	if err != nil || resp == nil {
+		return resp, err
+	}
+	if err := service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeTest, []string(req.Datasets), req.Question, resp.Chunks); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+func (s *ChunkService) retrievalTest(ctx context.Context, req *service.RetrievalTestRequest) (*service.RetrievalTestResponse, error) {
 	common.Info("RetrievalTest started", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets), zap.String("question", req.Question))
 
 	common.Debug(fmt.Sprintf("RetrievalTest request:\n"+
