@@ -51,7 +51,21 @@ func Credential(headers http.Header) string {
 
 // NewHandler authenticates every request and binds legacy SSE sessions to their
 // owner. Wire framing, initialization and dispatch remain SDK responsibilities.
+// resolve maps the request credential to a user ID.
 func NewHandler(resolve func(context.Context, string) (string, error), connector func() Connector, opts Options) *Handler {
+	return NewIdentityHandler(func(ctx context.Context, credential string) (context.Context, error) {
+		userID, err := resolve(ctx, credential)
+		if err != nil {
+			return nil, err
+		}
+		return permission.WithIdentity(ctx, userID, permission.TenantIDFromContext(ctx)), nil
+	}, connector, opts)
+}
+
+// NewIdentityHandler is NewHandler for resolvers that return the request
+// context carrying the caller's whole identity (user, tenant and, for company
+// employees, their principals). The context must name a user.
+func NewIdentityHandler(resolve func(context.Context, string) (context.Context, error), connector func() Connector, opts Options) *Handler {
 	lifetime, cancel := context.WithCancel(context.Background())
 	var mu sync.Mutex
 	sessions := make(map[string]sseSession)
@@ -128,13 +142,12 @@ func NewHandler(resolve func(context.Context, string) (string, error), connector
 		defer stop()
 		detach := context.AfterFunc(lifetime, stop)
 		defer detach()
-		userID, err := resolve(ctx, Credential(r.Header))
-		if err != nil || userID == "" {
+		authenticated, err := resolve(ctx, Credential(r.Header))
+		if err != nil || authenticated == nil || permission.UserIDFromContext(authenticated) == "" {
 			http.Error(w, "invalid authorization", http.StatusUnauthorized)
 			return
 		}
-		ctx = permission.WithIdentity(ctx, userID, permission.TenantIDFromContext(ctx))
-		mux.ServeHTTP(w, r.WithContext(ctx))
+		mux.ServeHTTP(w, r.WithContext(authenticated))
 	})
 	return &Handler{handler: protected, cancel: cancel}
 }

@@ -28,7 +28,11 @@ package permission
 //     overrides uses its own. A dataset is readable when its own grants match
 //     or when one of its overriding documents is readable;
 //   - nothing else, and never across tenants: only datasets in the employee's
-//     tenant (the company tenant) are considered.
+//     tenant (the company tenant) are considered;
+//   - when the passages go to a cloud model (WithModelProvider), a document is
+//     readable only if that model is among its allowed providers (the
+//     document's own list when it overrides, otherwise its dataset's). This
+//     holds for managers too.
 //
 // Two paths enforce the same rule and must stay in step:
 //   - databaseSource.GetResources shapes each dataset/document Resource for the
@@ -81,7 +85,11 @@ func (p *ohmyragPolicy) QueryScope(ctx context.Context, query ScopeQuery) (Query
 	case query.Kind == ResourceKindDataset && query.Parent.ID == "" && query.Parent.Kind == "":
 		return employeeDatasetReadScope(source.db, principals, tenantID), true, nil
 	case query.Kind == ResourceKindDocument && query.Parent.Kind == ResourceKindDataset && strings.TrimSpace(query.Parent.ID) != "":
-		return employeeDocumentReadScope(source.db, principals, tenantID, []string{strings.TrimSpace(query.Parent.ID)}), true, nil
+		scope := employeeDocumentReadScope(source.db, principals, tenantID, []string{strings.TrimSpace(query.Parent.ID)})
+		if provider, toModel := ModelProviderFromContext(ctx); toModel {
+			scope = scope.Intersect(documentProviderScope(source.db, provider))
+		}
+		return scope, true, nil
 	}
 	return p.communityPolicy.QueryScope(ctx, query)
 }
@@ -134,6 +142,53 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 		}
 		return query.Where("document.kb_id IN ? AND EXISTS (?)", orNone(datasetIDs), dataset)
 	}}
+}
+
+// providerMatch is a portable SQL test that a comma-separated provider list
+// column contains provider (stored lists are lowercase without spaces).
+func providerMatch(column, provider string) (string, []any) {
+	return "(" + column + " = ? OR " + column + " LIKE ? OR " + column + " LIKE ? OR " + column + " LIKE ?)",
+		[]any{provider, provider + ",%", "%," + provider, "%," + provider + ",%"}
+}
+
+// documentProviderScope limits a document query to documents whose effective
+// allowed providers include provider. An unknown or empty provider matches nothing.
+func documentProviderScope(db *gorm.DB, provider string) QueryScope {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
+		if provider == "" || strings.ContainsAny(provider, ",%_") {
+			return query.Where("1 = 0")
+		}
+		ownSQL, ownArgs := providerMatch("document.allowed_providers", provider)
+		datasetSQL, datasetArgs := providerMatch("provider_dataset.allowed_providers", provider)
+		inherited := db.Table("knowledgebase AS provider_dataset").Select("1").
+			Where("provider_dataset.id = document.kb_id AND "+datasetSQL, datasetArgs...)
+		args := append([]any{entity.ACLModeOverride}, ownArgs...)
+		args = append(args, entity.ACLModeOverride, inherited)
+		return query.Where("((document.acl_mode = ? AND "+ownSQL+") OR (document.acl_mode <> ? AND EXISTS (?)))", args...)
+	}}
+}
+
+// providerAllowed reports whether a comma-separated provider list contains provider.
+func providerAllowed(list, provider string) bool {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	if provider == "" {
+		return false
+	}
+	for _, item := range strings.Split(list, ",") {
+		if strings.ToLower(strings.TrimSpace(item)) == provider {
+			return true
+		}
+	}
+	return false
+}
+
+// documentAllowsProvider applies the document's effective allowed providers.
+func documentAllowsProvider(document *entity.Document, dataset *entity.Knowledgebase, provider string) bool {
+	if document.ACLMode == entity.ACLModeOverride {
+		return document.AllowedProviders != nil && providerAllowed(*document.AllowedProviders, provider)
+	}
+	return providerAllowed(dataset.AllowedProviders, provider)
 }
 
 // employeeGrantFacts is what one employee may do with a batch of datasets and documents.
@@ -228,7 +283,12 @@ func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Princi
 			if document == nil {
 				continue
 			}
-			if dataset := datasetsByID[document.KbID]; dataset == nil || dataset.TenantID != tenantID {
+			dataset := datasetsByID[document.KbID]
+			if dataset == nil || dataset.TenantID != tenantID {
+				resources[i] = employeeResource(resource, userID, false, false)
+				continue
+			}
+			if provider, toModel := ModelProviderFromContext(ctx); toModel && !documentAllowsProvider(document, dataset, provider) {
 				resources[i] = employeeResource(resource, userID, false, false)
 				continue
 			}
