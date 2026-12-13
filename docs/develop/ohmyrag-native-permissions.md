@@ -70,6 +70,16 @@ ohmyrag 的权限包已经有可替换的策略（`newPolicy` → `communityPoli
 - **范围查询**：`ListReadableDocumentIDs` / `Scope` 用一条 SQL 把“授权标签 ∩ 生效授权”换成文档 ID 列表。检索链路（`internal/service/dataset/search.go`）已经按这个列表过滤；列表为空时用现有的“无匹配”哨兵 ID，**绝不退化成不过滤**。
 - **结果复查**：检索结果返回后，在新的查询里按当前授权再过滤一遍（检索期间授权可能被收回）。
 
+**第 3 批已实现**：
+
+- 表结构（`AutoMigrate` 自动建，已写入 `database_change_log.md`）：新表 `resource_grant`（`resource_kind`、`resource_id`、`principal_tag`，授权直接存标签，如 `d:<部门>`）；数据集加 `owner_department_id`、`allowed_providers`（默认 `deepseek`）；文档加 `acl_mode`（`inherit` / `override`）、`allowed_providers`。
+- `ohmyragPolicy` 成为默认策略（内嵌社区策略）。只有带员工身份（`Principals`）的请求按授权判断，ohmyrag 自己的用户仍按原规则。
+- 两条路径保证同一套规则：`databaseSource.GetResources` 按当前员工改写数据集 / 文档资源（能管理 → 拥有者，全部操作；有授权 → 只读共享；否则 → 拒绝），因此单个检查、逐个筛选、权限展示都一致；`QueryScope` 用 SQL 处理数据集列表和每个数据集的可读文档列表（检索靠它过滤）。只看公司租户，不跨租户。
+- 文件管理里和数据集关联的原始文件：对员工去掉“整个租户可见”的共享，避免绕过授权。
+- 员工检索结束后按当前授权复查命中的文档（`recheckReadableHits`），检索期间被收回的不返回。
+- 员工改数据集（新建、修改、删除等）要求是超级管理员或有管理范围（`CheckDatasetRole`）；具体能改哪个数据集再按归属部门判断。员工的 API 令牌一律拒绝。
+- 暂未做：新建数据集时设置归属部门、管理授权的接口（第 5 批）。在此之前，部门管理员新建的数据集没有归属部门，只有超级管理员能管理。
+
 ## 6. 各个入口
 
 | 入口 | 规则 |

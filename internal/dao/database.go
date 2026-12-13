@@ -706,6 +706,7 @@ func autoMigrateModels() []interface{} {
 		&entity.Task{},
 		&entity.APIToken{},
 		&entity.Knowledgebase{},
+		&entity.ResourceGrant{},
 		&entity.InvitationCode{},
 		&entity.Document{},
 		&entity.UserCanvas{},

@@ -47,6 +47,11 @@ type Document struct {
 	ContentHash       *string    `gorm:"column:content_hash;size:32;index;default:''" json:"content_hash,omitempty"`
 	Suffix            string     `gorm:"column:suffix;size:32;not null;index" json:"suffix"`
 	Status            *string    `gorm:"column:status;size:1;index;default:'1'" json:"status,omitempty"`
+	// ACLMode is "inherit" (the dataset's grants and allowed providers apply) or
+	// "override" (the document's own grants and AllowedProviders apply).
+	ACLMode string `gorm:"column:acl_mode;size:16;not null;default:inherit" json:"acl_mode"`
+	// AllowedProviders is the document's own cloud-model list, used only when it overrides.
+	AllowedProviders *string `gorm:"column:allowed_providers;size:64" json:"allowed_providers,omitempty"`
 	// RestoredVersion is the dataset version the current content was replayed
 	// from, when it came from a restore rather than a parse: the chunk history
 	// at or before that number was written back to the document engine. It is

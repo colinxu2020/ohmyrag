@@ -92,8 +92,11 @@ func CheckDocumentManage(ctx context.Context, documentID, datasetID string, data
 	return checker.CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDocument, ID: documentID}, documentOperation)
 }
 
-// CheckDatasetRole is a no-op in the community edition, which has no role-based feature restrictions.
-func CheckDatasetRole(context.Context, permission.Action) error { return nil }
+// CheckDatasetRole has no role restrictions for ohmyrag's own users; company
+// employees follow employeeDatasetRole.
+func CheckDatasetRole(ctx context.Context, action permission.Action) error {
+	return employeeDatasetRole(ctx, action)
+}
 
 // configExtras is empty in the community edition.
 type configExtras struct{}

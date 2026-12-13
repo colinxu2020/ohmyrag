@@ -111,10 +111,16 @@ type Knowledgebase struct {
 	EmbdID       string  `gorm:"column:embd_id;size:128;not null;index" json:"embd_id"`
 	TenantEmbdID *string `gorm:"column:tenant_embd_id;size:35;index" json:"tenant_embd_id,omitempty"`
 	Permission   string  `gorm:"column:permission;size:16;not null;default:me;index" json:"permission"`
-	CreatedBy    string  `gorm:"column:created_by;size:32;not null;index" json:"created_by"`
-	DocNum       int64   `gorm:"column:doc_num;default:0;index" json:"doc_num"`
-	TokenNum     int64   `gorm:"column:token_num;default:0;index" json:"token_num"`
-	ChunkNum     int64   `gorm:"column:chunk_num;default:0;index" json:"chunk_num"`
+	// OwnerDepartmentID is the company department that owns the dataset: super
+	// admins and the admins whose scope covers it manage it (see resource_grant).
+	OwnerDepartmentID *string `gorm:"column:owner_department_id;size:36;index" json:"owner_department_id,omitempty"`
+	// AllowedProviders lists the cloud models (comma separated, e.g. "deepseek" or
+	// "deepseek,openai") the dataset's passages may be sent to; empty means none.
+	AllowedProviders string `gorm:"column:allowed_providers;size:64;not null;default:deepseek" json:"allowed_providers"`
+	CreatedBy        string `gorm:"column:created_by;size:32;not null;index" json:"created_by"`
+	DocNum           int64  `gorm:"column:doc_num;default:0;index" json:"doc_num"`
+	TokenNum         int64  `gorm:"column:token_num;default:0;index" json:"token_num"`
+	ChunkNum         int64  `gorm:"column:chunk_num;default:0;index" json:"chunk_num"`
 	// Version is the number of the latest dataset version. It is redundant with
 	// MAX(dataset_version.version) and kept so lists and CAS checks do not need
 	// an aggregate. It advances only through the version recorder.
