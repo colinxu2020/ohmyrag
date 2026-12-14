@@ -41,13 +41,16 @@ package permission
 //   - ohmyragPolicy.QueryScope turns the rule into SQL for dataset listings and
 //     for the readable-document lists that scope every search.
 //
-// Requests without Principals (ohmyrag's own users) keep the community rules.
+// A dataset can additionally require membership in a specific employee group.
+// This constraint applies before grants and management, including to native
+// users (who have no employee groups).
 
 import (
 	"context"
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"ragflow/internal/entity"
@@ -105,10 +108,32 @@ func orNone(values []string) []string {
 	return values
 }
 
+// RequireDatasetGroup constrains queries on knowledgebase before considering
+// any grants, document overrides or manager privileges. Only canonical group
+// tags from the trusted identity service match. Missing identity, an empty
+// stored value, user/department tags and group names cannot unlock a dataset.
+func RequireDatasetGroup(query *gorm.DB, principals Principals) *gorm.DB {
+	var ids []string
+	for _, tag := range principals.Tags {
+		raw, group := strings.CutPrefix(tag, "g:")
+		if !group {
+			continue
+		}
+		if id, err := uuid.Parse(raw); err == nil && id != uuid.Nil && id.String() == raw {
+			ids = append(ids, raw)
+		}
+	}
+	if len(ids) == 0 {
+		return query.Where("knowledgebase.required_group_id IS NULL")
+	}
+	return query.Where("(knowledgebase.required_group_id IS NULL OR knowledgebase.required_group_id IN ?)", ids)
+}
+
 // employeeDatasetReadScope limits a knowledgebase query to datasets the employee may read.
 func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID string) QueryScope {
 	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
 		query = query.Where("knowledgebase.status = ? AND knowledgebase.tenant_id = ?", string(entity.StatusValid), tenantID)
+		query = RequireDatasetGroup(query, principals)
 		if principals.SuperAdmin {
 			return query
 		}
@@ -146,6 +171,7 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 		dataset := db.Model(&entity.Knowledgebase{}).Select("1").
 			Where("knowledgebase.id = document.kb_id AND knowledgebase.status = ? AND knowledgebase.tenant_id = ?",
 				string(entity.StatusValid), tenantID)
+		dataset = RequireDatasetGroup(dataset, principals)
 		// Managers can find inactive rows in the management UI to restore them.
 		// Never include those rows in a model-bound scope or a reader's list.
 		if toModel {

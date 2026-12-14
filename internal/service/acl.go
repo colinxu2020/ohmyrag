@@ -635,6 +635,7 @@ func ListACLResources(ctx context.Context, datasetID, q string, page int) (*ACLR
 		return nil, common.CodeArgumentError, fmt.Errorf("invalid page or search")
 	}
 	datasets := dao.DB.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("tenant_id = ? AND status = ?", permission.TenantIDFromContext(ctx), string(entity.StatusValid))
+	datasets = permission.RequireDatasetGroup(datasets, p)
 	if !p.SuperAdmin {
 		datasets = datasets.Where("owner_department_id IN ?", p.ManagedDepartmentIDs)
 	}

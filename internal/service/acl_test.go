@@ -417,3 +417,33 @@ func TestACLWritesLockInDeleteOrderBeforeReadingGrants(t *testing.T) {
 		t.Fatalf("first queries %v, error %v", queries, err)
 	}
 }
+
+func TestACLManagementRespectsRequiredGroup(t *testing.T) {
+	db := setupACL(t)
+	if err := db.Exec("UPDATE knowledgebase SET required_group_id=? WHERE id=?", finGroup, "ds-fin").Error; err != nil {
+		t.Fatal(err)
+	}
+	acl := NewACLService()
+	for _, ctx := range []context.Context{superAdmin, finAdmin} {
+		for _, id := range []string{"", "ds-fin"} {
+			page, _, err := ListACLResources(ctx, id, "", 1)
+			if err != nil || len(page.Items) != 0 {
+				t.Fatalf("picker returned %v %v", page, err)
+			}
+		}
+		if _, _, err := acl.GetDatasetACL(ctx, "ds-fin"); err == nil {
+			t.Fatal("dataset grant visible")
+		}
+		if _, _, err := acl.GetDocumentACL(ctx, "doc-1"); err == nil {
+			t.Fatal("document grant visible")
+		}
+	}
+	member := employeeCtx("boss", permission.Principals{EmployeeID: "boss", SuperAdmin: true, Tags: []string{"g:" + finGroup}})
+	page, _, err := ListACLResources(member, "ds-fin", "", 1)
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("member picker %v %v", page, err)
+	}
+	if _, _, err = acl.GetDocumentACL(member, "doc-1"); err != nil {
+		t.Fatal(err)
+	}
+}

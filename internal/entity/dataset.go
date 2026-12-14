@@ -114,6 +114,9 @@ type Knowledgebase struct {
 	// OwnerDepartmentID is the company department that owns the dataset: super
 	// admins and the admins whose scope covers it manage it (see resource_grant).
 	OwnerDepartmentID *string `gorm:"column:owner_department_id;size:36;index" json:"owner_department_id,omitempty"`
+	// RequiredGroupID is an additional operator-managed membership requirement.
+	// NULL keeps ordinary grants. No owner, manager or document override waives it.
+	RequiredGroupID *string `gorm:"column:required_group_id;size:36;->" json:"-"`
 	// AllowedProviders lists the cloud models (comma separated, e.g. "deepseek" or
 	// "deepseek,openai") the dataset's passages may be sent to; empty means none.
 	// A nil pointer requests the database default. A non-nil empty value explicitly forbids all models.

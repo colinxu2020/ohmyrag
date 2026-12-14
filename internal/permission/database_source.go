@@ -272,7 +272,18 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 			if !ok || (ref.Kind == ResourceKindFolder) != (file.Type == "folder") {
 				continue
 			}
-			resources = append(resources, fileResource(ref.Kind, file, fileDatasetIDs[ref.ID], linkedDatasetsByID, linkedOwnerIDsByTenant))
+			// Do not turn a filtered link into a personal file or let a
+			// second, accessible dataset expose the same raw contents.
+			allVisible := true
+			for _, id := range fileDatasetIDs[ref.ID] {
+				if linkedDatasetsByID[id] == nil {
+					allVisible = false
+					break
+				}
+			}
+			if allVisible {
+				resources = append(resources, fileResource(ref.Kind, file, fileDatasetIDs[ref.ID], linkedDatasetsByID, linkedOwnerIDsByTenant))
+			}
 		case ResourceKindSearchApp:
 			if searchApp, ok := searchAppsByID[ref.ID]; ok {
 				resources = append(resources, searchAppResource(searchApp))
@@ -690,6 +701,8 @@ func (s *databaseSource) loadDatasets(ctx context.Context, ids []string) (map[st
 		return datasetsByID, nil, nil
 	}
 	query := s.db.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("id IN ? AND status = ?", ids, string(entity.StatusValid))
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireDatasetGroup(query, principals)
 	var datasets []*entity.Knowledgebase
 	if err := query.Find(&datasets).Error; err != nil {
 		return nil, nil, err
