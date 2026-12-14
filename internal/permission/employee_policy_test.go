@@ -445,3 +445,29 @@ func TestRequiredGroupAlsoProtectsMultiplyLinkedFiles(t *testing.T) {
 		t.Fatal("member manager should retain raw file access")
 	}
 }
+
+func TestSoleOverridingGrantCannotExposeDatasetThroughGuardedSource(t *testing.T) {
+	w := newGrantWorld(t)
+	requireFinanceGroup(t, w)
+	if err := w.db.Create(&entity.ResourceGrant{ID: "special", ResourceKind: entity.GrantResourceDocument, ResourceID: "sales-2", PrincipalTag: "u:eve"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx := as("eve", eve)
+	check := func(want bool) {
+		t.Helper()
+		if w.readable(ctx, ResourceKindDataset, "ds-sales") != want || slices.Contains(w.listedDatasets(ctx), "ds-sales") != want {
+			t.Fatalf("dataset visibility via override should be %v", want)
+		}
+	}
+	check(true)
+	for _, doc := range []string{"sales-2", "fin-1"} {
+		if err := w.db.Create(&entity.File2Document{ID: "link-" + doc, FileID: ptr("same-source"), DocumentID: ptr(doc)}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(false)
+	member := eve
+	member.Tags = append(slices.Clone(eve.Tags), "g:"+requiredGroup)
+	ctx = as("eve", member)
+	check(true)
+}

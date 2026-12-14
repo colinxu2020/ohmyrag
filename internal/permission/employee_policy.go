@@ -118,10 +118,10 @@ func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID strin
 		datasetGrant := db.Model(&entity.ResourceGrant{}).Select("1").
 			Where("resource_grant.resource_kind = ? AND resource_grant.resource_id = knowledgebase.id AND resource_grant.principal_tag IN ?",
 				entity.GrantResourceDataset, orNone(principals.Tags))
-		overridingDocument := db.Table("document AS granted_document").Select("1").
-			Joins("JOIN resource_grant AS document_grant ON document_grant.resource_kind = ? AND document_grant.resource_id = granted_document.id",
+		overridingDocument := RequireDocumentGroups(db.Table("document"), principals).Select("1").
+			Joins("JOIN resource_grant AS document_grant ON document_grant.resource_kind = ? AND document_grant.resource_id = document.id",
 				entity.GrantResourceDocument).
-			Where("granted_document.kb_id = knowledgebase.id AND granted_document.acl_mode = ? AND granted_document.status = ? AND document_grant.principal_tag IN ?",
+			Where("document.kb_id = knowledgebase.id AND document.acl_mode = ? AND document.status = ? AND document_grant.principal_tag IN ?",
 				entity.ACLModeOverride, string(entity.StatusValid), orNone(principals.Tags))
 		return query.Where("(knowledgebase.owner_department_id IN ? OR EXISTS (?) OR EXISTS (?))",
 			orNone(principals.ManagedDepartmentIDs), datasetGrant, overridingDocument)
@@ -272,7 +272,7 @@ func (s *databaseSource) loadEmployeeGrantFacts(ctx context.Context, principals 
 
 	if len(datasetIDs) > 0 {
 		var readableVia []string
-		if err := s.db.WithContext(ctx).Table("document").
+		if err := RequireDocumentGroups(s.db.WithContext(ctx).Table("document"), principals).
 			Joins("JOIN resource_grant ON resource_grant.resource_kind = ? AND resource_grant.resource_id = document.id", entity.GrantResourceDocument).
 			Where("document.kb_id IN ? AND document.acl_mode = ? AND document.status = ? AND resource_grant.principal_tag IN ?",
 				datasetIDs, entity.ACLModeOverride, string(entity.StatusValid), principals.Tags).
