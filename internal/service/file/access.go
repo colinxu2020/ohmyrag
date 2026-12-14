@@ -59,6 +59,9 @@ func checkFileAccessForOwner(ctx context.Context, file *entity.File, operation p
 	if err := permission.NewDatabaseChecker(dao.DB).CheckFeature(ctx, "file", action); err != nil {
 		return err
 	}
+	if err := permission.CheckFileGroups(ctx, dao.DB, []string{file.ID}); err != nil {
+		return err
+	}
 	if file.ParentID == file.ID || (file.SourceType == string(entity.FileSourceKnowledgebase) && file.UserID == "") {
 		if operation == permission.OperationRead || operation == permission.OperationCreate {
 			return nil

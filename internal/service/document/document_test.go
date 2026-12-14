@@ -6028,3 +6028,47 @@ func TestRenameDocumentChunkStore(t *testing.T) {
 		})
 	}
 }
+
+func TestGuardedSourceCannotBePreviewedOrRelinked(t *testing.T) {
+	db := setupServiceTestDB(t)
+	pushServiceDB(t, db)
+	store := useFakeStorage(t)
+	ctx := documentTestContext(t.Context())
+	for _, id := range []string{"guarded", "normal"} {
+		insertTestKB(t, id, "tenant-1", 1, 0, 0)
+		insertTestPreviewDoc(t, db, store, id+"-doc", id, "content")
+	}
+	if err := db.Exec("UPDATE knowledgebase SET required_group_id=? WHERE id=?", "11111111-1111-4111-8111-111111111111", "guarded").Error; err != nil {
+		t.Fatal(err)
+	}
+	raw := &entity.File{ID: "raw", TenantID: "tenant-1", UserID: "user-1", CreatedBy: "user-1", Type: "doc", Name: "sample.txt", SourceType: "knowledgebase"}
+	if err := db.Create(raw).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&entity.File2Document{ID: "a", FileID: sptr("raw"), DocumentID: sptr("guarded-doc")}).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := testDocumentService(t)
+	linker := &File2DocumentService{fileDAO: svc.fileDAO, kbDAO: svc.kbDAO, documentDAO: svc.documentDAO, file2DocumentDAO: svc.file2DocumentDAO, documentSvc: svc}
+	req := &LinkToDatasetsRequest{FileIDs: []string{"raw"}, KbIDs: []string{"normal"}}
+	for _, mode := range []string{"add", "replace"} {
+		if err := linker.LinkToDatasets(ctx, req, mode); err == nil {
+			t.Fatal("link request accepted")
+		}
+		if err := linker.convertFiles(ctx, req.FileIDs, req.KbIDs, mode); !errors.Is(err, permission.ErrResourceNotFound) {
+			t.Fatalf("background conversion: %v", err)
+		}
+	}
+	if _, err := svc.GetDocumentPreview(ctx, "normal-doc"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&entity.File2Document{ID: "b", FileID: sptr("raw"), DocumentID: sptr("normal-doc")}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := service.CheckDocumentAccess(ctx, "normal-doc", "normal", permission.OperationRead); err == nil {
+		t.Fatal("download precheck allowed shared source")
+	}
+	if _, err := svc.GetDocumentPreview(ctx, "normal-doc"); !errors.Is(err, ErrPreviewDocumentNotFound) {
+		t.Fatalf("preview allowed via normal link: %v", err)
+	}
+}

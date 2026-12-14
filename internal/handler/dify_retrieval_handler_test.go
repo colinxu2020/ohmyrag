@@ -170,7 +170,7 @@ func setupDifyTest(t *testing.T, userID string) (*DifyRetrievalHandler, *gin.Eng
 		t.Fatalf("get Dify test database connection: %v", err)
 	}
 	t.Cleanup(func() { _ = sqlDB.Close() })
-	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}); err != nil {
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.File2Document{}, &entity.UserTenant{}); err != nil {
 		t.Fatalf("migrate Dify test tables: %v", err)
 	}
 	previousDB := dao.DB

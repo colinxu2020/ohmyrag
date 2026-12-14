@@ -34,6 +34,9 @@ func (s *FileService) GetFileContent(ctx context.Context, fileID string) (*entit
 // GetStorageAddress gets storage address for a file (fallback for when direct blob is empty)
 // Matches Python's File2DocumentService.get_storage_address function
 func (s *FileService) GetStorageAddress(ctx context.Context, fileID string) (*StorageAddress, error) {
+	if err := permission.CheckFileGroups(ctx, dao.DB, []string{fileID}); err != nil {
+		return nil, err
+	}
 	// Get file2document mapping
 	f2d, err := s.file2DocumentDAO.GetByFileID(ctx, dao.DB, fileID)
 	if err != nil || len(f2d) == 0 {

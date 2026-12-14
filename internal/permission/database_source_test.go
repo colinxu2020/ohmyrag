@@ -213,7 +213,7 @@ func TestDisabledDocumentRemainsReadableWithinDataset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}); err != nil {
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.File2Document{}, &entity.UserTenant{}); err != nil {
 		t.Fatalf("migrate permission tables: %v", err)
 	}
 
@@ -291,7 +291,7 @@ func TestDatasetAndDocumentQueryScopesUseResourceOwners(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}); err != nil {
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.File2Document{}, &entity.UserTenant{}); err != nil {
 		t.Fatalf("migrate permission tables: %v", err)
 	}
 

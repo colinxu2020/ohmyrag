@@ -50,7 +50,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"ragflow/internal/entity"
@@ -106,27 +105,6 @@ func orNone(values []string) []string {
 		return []string{""}
 	}
 	return values
-}
-
-// RequireDatasetGroup constrains queries on knowledgebase before considering
-// any grants, document overrides or manager privileges. Only canonical group
-// tags from the trusted identity service match. Missing identity, an empty
-// stored value, user/department tags and group names cannot unlock a dataset.
-func RequireDatasetGroup(query *gorm.DB, principals Principals) *gorm.DB {
-	var ids []string
-	for _, tag := range principals.Tags {
-		raw, group := strings.CutPrefix(tag, "g:")
-		if !group {
-			continue
-		}
-		if id, err := uuid.Parse(raw); err == nil && id != uuid.Nil && id.String() == raw {
-			ids = append(ids, raw)
-		}
-	}
-	if len(ids) == 0 {
-		return query.Where("knowledgebase.required_group_id IS NULL")
-	}
-	return query.Where("(knowledgebase.required_group_id IS NULL OR knowledgebase.required_group_id IN ?)", ids)
 }
 
 // employeeDatasetReadScope limits a knowledgebase query to datasets the employee may read.
@@ -188,7 +166,7 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 			dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR (document.status = ? AND EXISTS (?)))",
 				orNone(principals.ManagedDepartmentIDs), string(entity.StatusValid), grant)
 		}
-		return query.Where("EXISTS (?)", dataset)
+		return RequireDocumentGroups(query, principals).Where("EXISTS (?)", dataset)
 	}}
 }
 

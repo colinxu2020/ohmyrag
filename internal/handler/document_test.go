@@ -505,6 +505,7 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 		&entity.Knowledgebase{},
 		&entity.UserTenant{},
 		&entity.Document{},
+		&entity.File2Document{},
 	); err != nil {
 		t.Fatalf("failed to migrate permission tables: %v", err)
 	}
@@ -840,6 +841,7 @@ func setupUploadHandlerDB(t *testing.T, role string) *gorm.DB {
 		&entity.UserTenant{},
 		&entity.Knowledgebase{},
 		&entity.Document{},
+		&entity.File2Document{},
 	); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}
@@ -1457,6 +1459,7 @@ func setupHandlerAccessDB(t *testing.T) *gorm.DB {
 		&entity.UserTenant{},
 		&entity.Knowledgebase{},
 		&entity.Document{},
+		&entity.File2Document{},
 	); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}
@@ -2407,6 +2410,29 @@ func TestDownloadDocument_ServiceErrorReturnsServerError(t *testing.T) {
 
 // A logged-in user who is not a member of the dataset's tenant must not be
 // able to download its documents, and must not learn whether they exist.
+func TestDownloadDocument_SharedProtectedOriginalHidden(t *testing.T) {
+	h := downloadHandlerWithAccessDB(t)
+	for _, row := range []any{
+		&entity.Knowledgebase{ID: "gated", TenantID: "tenant-1", Name: "protected", EmbdID: "e", CreatedBy: "user-1", UserID: "user-1"},
+		&entity.Document{ID: "gated-doc", KbID: "gated", CreatedBy: "user-1", ParserConfig: entity.JSONMap{}},
+		&entity.File2Document{ID: "a", FileID: sptr("raw"), DocumentID: sptr("doc-1")},
+		&entity.File2Document{ID: "b", FileID: sptr("raw"), DocumentID: sptr("gated-doc")},
+	} {
+		if err := dao.DB.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := dao.DB.Exec("UPDATE knowledgebase SET required_group_id = ? WHERE id=?", "11111111-1111-4111-8111-111111111111", "gated").Error; err != nil {
+		t.Fatal(err)
+	}
+	c, w := downloadContextAs("user-1", "ds-1", "doc-1")
+	h.DownloadDocument(c)
+	var response map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || response["code"] != float64(common.CodeNotFound) || strings.Contains(w.Body.String(), "document data") {
+		t.Fatalf("protected file download not hidden: %v", err)
+	}
+}
+
 func TestDownloadDocument_ForeignUserRejected(t *testing.T) {
 	h := downloadHandlerWithAccessDB(t)
 	c, w := downloadContextAs("user-2", "ds-1", "doc-1")

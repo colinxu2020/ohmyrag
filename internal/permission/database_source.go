@@ -272,18 +272,7 @@ func (s *databaseSource) GetResources(ctx context.Context, refs []ResourceRef) (
 			if !ok || (ref.Kind == ResourceKindFolder) != (file.Type == "folder") {
 				continue
 			}
-			// Do not turn a filtered link into a personal file or let a
-			// second, accessible dataset expose the same raw contents.
-			allVisible := true
-			for _, id := range fileDatasetIDs[ref.ID] {
-				if linkedDatasetsByID[id] == nil {
-					allVisible = false
-					break
-				}
-			}
-			if allVisible {
-				resources = append(resources, fileResource(ref.Kind, file, fileDatasetIDs[ref.ID], linkedDatasetsByID, linkedOwnerIDsByTenant))
-			}
+			resources = append(resources, fileResource(ref.Kind, file, fileDatasetIDs[ref.ID], linkedDatasetsByID, linkedOwnerIDsByTenant))
 		case ResourceKindSearchApp:
 			if searchApp, ok := searchAppsByID[ref.ID]; ok {
 				resources = append(resources, searchAppResource(searchApp))
@@ -588,6 +577,8 @@ func (s *databaseSource) loadSyncTaskMappings(ctx context.Context, tasks map[str
 	query := s.db.WithContext(ctx).Model(&entity.Connector2Kb{}).
 		Joins("JOIN knowledgebase ON knowledgebase.id = connector2kb.kb_id").
 		Where("connector2kb.connector_id IN ?", connectorIDs)
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireDatasetGroup(query, principals)
 	var links []entity.Connector2Kb
 	if err := query.Find(&links).Error; err != nil {
 		return nil, err
@@ -604,6 +595,8 @@ func (s *databaseSource) loadFiles(ctx context.Context, ids []string) (map[strin
 		return filesByID, nil
 	}
 	query := s.db.WithContext(ctx).Model(&entity.File{}).Where("id IN ?", ids)
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireFileGroups(query, principals)
 	var files []*entity.File
 	if err := query.Find(&files).Error; err != nil {
 		return nil, err
@@ -685,6 +678,8 @@ func (s *databaseSource) loadDocuments(ctx context.Context, ids []string) (map[s
 	}
 	query := s.db.WithContext(ctx).Model(&entity.Document{}).
 		Where("id IN ?", ids)
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireDocumentGroups(query, principals)
 	var documents []*entity.Document
 	if err := query.Find(&documents).Error; err != nil {
 		return nil, err

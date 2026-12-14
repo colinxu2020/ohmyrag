@@ -57,7 +57,7 @@ func newGrantWorld(t *testing.T) *grantWorld {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}, &entity.ResourceGrant{}); err != nil {
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.File2Document{}, &entity.UserTenant{}, &entity.ResourceGrant{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	valid := string(entity.StatusValid)
@@ -432,6 +432,12 @@ func TestRequiredGroupAlsoProtectsMultiplyLinkedFiles(t *testing.T) {
 	}
 	if w.readable(as("boss", boss), ResourceKindFile, "raw") || w.readable(WithIdentity(context.Background(), "native-owner", company), ResourceKindFile, "raw") {
 		t.Fatal("second dataset link bypassed the mandatory group")
+	}
+	for _, p := range []Principals{alice, boss} {
+		ctx := as(p.EmployeeID, p)
+		if w.readable(ctx, ResourceKindDocument, "sales-1") || len(w.readableDocuments(ctx, []string{"sales-1"})) != 0 {
+			t.Fatal("ordinary dataset exposed the same protected source document")
+		}
 	}
 	member := boss
 	member.Tags = []string{"g:" + requiredGroup}
