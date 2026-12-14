@@ -320,10 +320,12 @@ func (s *IngestionTaskService) List(ctx context.Context, datasetID *string, page
 	if userID == "" {
 		return nil, permission.ErrUnauthenticated
 	}
+	p, _ := permission.PrincipalsFromContext(ctx)
+	visible := permission.RequireIngestionGroups(dao.DB.WithContext(ctx), p)
 	if datasetID == nil {
-		return s.ingestionTaskDAO.ListByUserID(ctx, dao.DB, userID, page, pageSize)
+		return s.ingestionTaskDAO.ListByUserID(ctx, visible, userID, page, pageSize)
 	}
-	return s.ingestionTaskDAO.ListByUserIDAndDatasetID(ctx, dao.DB, userID, *datasetID, page, pageSize)
+	return s.ingestionTaskDAO.ListByUserIDAndDatasetID(ctx, visible, userID, *datasetID, page, pageSize)
 }
 
 func (s *IngestionTaskService) CreateForDocuments(ctx context.Context, datasetID string, docIDs []string) ([]*ParseDocumentResponse, error) {

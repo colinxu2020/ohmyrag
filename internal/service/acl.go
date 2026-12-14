@@ -329,13 +329,14 @@ func validateDepartment(ctx context.Context, principals permission.Principals, d
 // aclSnapshot holds only fields that affect access. Its revision also covers
 // the parent, so an editor never saves a stale preview after a dataset change.
 type aclSnapshot struct {
+	RequiredGroupID                                              *string `json:",omitempty"`
 	Name, Status, DatasetName                                    string
 	Kind, ID, DatasetID, Owner, Mode, Providers, ParentProviders string
 	Tags, ParentTags                                             []string
 }
 
 func (s aclSnapshot) revision() string {
-	// The snapshot contains only strings and string slices.
+	// The snapshot contains only strings, optional strings and string slices.
 	encoded, err := json.Marshal(s)
 	if err != nil {
 		panic(err)
@@ -376,12 +377,20 @@ func readACL(ctx context.Context, tx *gorm.DB, kind, id string, lock bool) (aclS
 		s.DatasetID = doc.KbID
 	}
 	var dataset entity.Knowledgebase
-	if err := query().Select("id", "name", "status", "owner_department_id", "allowed_providers").Take(&dataset, "id = ? AND status = ? AND tenant_id = ?", s.DatasetID, string(entity.StatusValid), permission.TenantIDFromContext(ctx)).Error; err != nil {
+	if err := query().Select("id", "name", "status", "owner_department_id", "allowed_providers", "required_group_id").Take(&dataset, "id = ? AND status = ? AND tenant_id = ?", s.DatasetID, string(entity.StatusValid), permission.TenantIDFromContext(ctx)).Error; err != nil {
 		return s, err
 	}
+	s.RequiredGroupID = dataset.RequiredGroupID
 	s.Name, s.Status, s.DatasetName = dataset.Name, *dataset.Status, dataset.Name
 	if err := permission.NewDatabaseChecker(tx).CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: s.DatasetID}, permission.OperationShare); err != nil {
 		return s, err
+	}
+	if kind == entity.GrantResourceDocument {
+		p, _ := permission.PrincipalsFromContext(ctx)
+		documents := tx.Model(&entity.Document{}).Where("document.id = ?", id)
+		if err := permission.RequireDocumentGroups(documents, p).Select("id").Take(&entity.Document{}).Error; err != nil {
+			return s, err
+		}
 	}
 	if dataset.OwnerDepartmentID != nil {
 		s.Owner = *dataset.OwnerDepartmentID
@@ -635,6 +644,7 @@ func ListACLResources(ctx context.Context, datasetID, q string, page int) (*ACLR
 		return nil, common.CodeArgumentError, fmt.Errorf("invalid page or search")
 	}
 	datasets := dao.DB.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("tenant_id = ? AND status = ?", permission.TenantIDFromContext(ctx), string(entity.StatusValid))
+	datasets = permission.RequireDatasetGroup(datasets, p)
 	if !p.SuperAdmin {
 		datasets = datasets.Where("owner_department_id IN ?", p.ManagedDepartmentIDs)
 	}
@@ -644,6 +654,7 @@ func ListACLResources(ctx context.Context, datasetID, q string, page int) (*ACLR
 	} else {
 		query = dao.DB.WithContext(ctx).Model(&entity.Document{}).Select("id, name, status, acl_mode AS mode").
 			Where("kb_id IN (?)", datasets.Select("id").Where("id = ?", datasetID))
+		query = permission.RequireDocumentGroups(query, p)
 	}
 	if q = strings.TrimSpace(q); q != "" {
 		literal := strings.NewReplacer("!", "!!", "_", "!_", "%", "!%").Replace(strings.ToLower(q))

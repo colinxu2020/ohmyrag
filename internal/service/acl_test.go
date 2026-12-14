@@ -86,7 +86,7 @@ func setupACL(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}, &entity.ResourceGrant{},
-		&entity.RetrievalAudit{}, &entity.GrantAudit{}); err != nil {
+		&entity.RetrievalAudit{}, &entity.GrantAudit{}, &entity.File2Document{}); err != nil {
 		t.Fatal(err)
 	}
 	valid := string(entity.StatusValid)
@@ -415,5 +415,58 @@ func TestACLWritesLockInDeleteOrderBeforeReadingGrants(t *testing.T) {
 	})
 	if err != nil || len(queries) < 2 || queries[0] != "document locked" || queries[1] != "knowledgebase locked" {
 		t.Fatalf("first queries %v, error %v", queries, err)
+	}
+}
+
+func TestACLManagementRespectsRequiredGroup(t *testing.T) {
+	db := setupACL(t)
+	if err := db.Exec("UPDATE knowledgebase SET required_group_id=? WHERE id=?", finGroup, "ds-fin").Error; err != nil {
+		t.Fatal(err)
+	}
+	acl := NewACLService()
+	for _, ctx := range []context.Context{superAdmin, finAdmin} {
+		for _, id := range []string{"", "ds-fin"} {
+			page, _, err := ListACLResources(ctx, id, "", 1)
+			if err != nil || len(page.Items) != 0 {
+				t.Fatalf("picker returned %v %v", page, err)
+			}
+		}
+		if _, _, err := acl.GetDatasetACL(ctx, "ds-fin"); err == nil {
+			t.Fatal("dataset grant visible")
+		}
+		if _, _, err := acl.GetDocumentACL(ctx, "doc-1"); err == nil {
+			t.Fatal("document grant visible")
+		}
+	}
+	member := employeeCtx("boss", permission.Principals{EmployeeID: "boss", SuperAdmin: true, Tags: []string{"g:" + finGroup}})
+	page, _, err := ListACLResources(member, "ds-fin", "", 1)
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("member picker %v %v", page, err)
+	}
+	if _, _, err = acl.GetDocumentACL(member, "doc-1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRequiredGroupChangeInvalidatesGrantEditors(t *testing.T) {
+	db := setupACL(t)
+	svc := NewACLService()
+	admin := employeeCtx("boss", permission.Principals{EmployeeID: "boss", Tags: []string{"g:" + finGroup}, SuperAdmin: true})
+	ds, _, err := svc.GetDatasetACL(admin, "ds-fin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _, err := svc.GetDocumentACL(admin, "doc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("UPDATE knowledgebase SET required_group_id=? WHERE id=?", finGroup, "ds-fin").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := svc.UpdateDatasetACL(admin, "ds-fin", UpdateACLRequest{Revision: ds.Revision, Grants: &[]ACLGrant{}}); code != common.CodeConflict {
+		t.Fatalf("dataset edit: %v", code)
+	}
+	if _, code, _ := svc.UpdateDocumentACL(admin, "doc-1", UpdateACLRequest{Revision: doc.Revision, ACLMode: strp("override")}); code != common.CodeConflict {
+		t.Fatalf("document edit: %v", code)
 	}
 }

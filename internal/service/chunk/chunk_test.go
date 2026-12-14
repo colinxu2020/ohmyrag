@@ -2175,6 +2175,7 @@ func setupChunkTestDB(t *testing.T) *gorm.DB {
 		&entity.UserTenant{},
 		&entity.Knowledgebase{},
 		&entity.Document{},
+		&entity.File2Document{},
 		&entity.Task{},
 		&entity.IngestionTask{},
 	}
@@ -2690,7 +2691,7 @@ func TestSwitchChunksUpdatesDocEngineWithAvailableInt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to open sqlite: %v", err)
 	}
-	models := []interface{}{&entity.UserTenant{}, &entity.Knowledgebase{}, &entity.Document{}}
+	models := []interface{}{&entity.UserTenant{}, &entity.Knowledgebase{}, &entity.Document{}, &entity.File2Document{}}
 	models = append(models, chunkIntentTestModels()...)
 	if err := db.AutoMigrate(models...); err != nil {
 		t.Fatalf("failed to migrate sqlite: %v", err)

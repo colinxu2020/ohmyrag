@@ -2915,3 +2915,31 @@ func TestStopRunningTaskTreatsTerminalAsIdempotent(t *testing.T) {
 		t.Fatalf("expected live COMPLETED task, got %+v", got)
 	}
 }
+
+func TestIngestionListExcludesProtectedHistory(t *testing.T) {
+	db := setupServiceTestDB(t)
+	pushServiceDB(t, db)
+	insertTestIngestionTask(t, "a", "owner", "doc-1", "guarded")
+	insertTestIngestionTask(t, "b", "owner", "doc-2", "regular")
+	if err := db.Create(&entity.Knowledgebase{ID: "guarded", Name: "sample", TenantID: "tenant", UserID: "owner", CreatedBy: "owner", EmbdID: "e"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	const group = "11111111-1111-4111-8111-111111111111"
+	if err := db.Exec("UPDATE knowledgebase SET required_group_id=? WHERE id=?", group, "guarded").Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := NewIngestionTaskService()
+	ctx := permission.WithIdentity(t.Context(), "owner", "tenant")
+	all, err := svc.List(ctx, nil, 1, 1)
+	if err != nil || len(all) != 1 || all[0].ID != "b" {
+		t.Fatalf("unscoped list %v %v", all, err)
+	}
+	id := "guarded"
+	if rows, err := svc.List(ctx, &id, 1, 1); err != nil || len(rows) > 0 {
+		t.Fatalf("filtered list %v %v", rows, err)
+	}
+	member := permission.WithPrincipals(ctx, permission.Principals{EmployeeID: "employee", Tags: []string{"g:" + group}})
+	if rows, err := svc.List(member, &id, 1, 1); err != nil || len(rows) != 1 {
+		t.Fatalf("group member list %v %v", rows, err)
+	}
+}

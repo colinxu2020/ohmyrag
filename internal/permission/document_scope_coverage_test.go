@@ -34,7 +34,7 @@ func newDocumentScopeTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&entity.Document{}); err != nil {
+	if err := db.AutoMigrate(&entity.Document{}, &entity.File2Document{}); err != nil {
 		t.Fatalf("migrate document table: %v", err)
 	}
 	return db

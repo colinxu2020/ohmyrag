@@ -57,7 +57,7 @@ func newGrantWorld(t *testing.T) *grantWorld {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.UserTenant{}, &entity.ResourceGrant{}); err != nil {
+	if err := db.AutoMigrate(&entity.Knowledgebase{}, &entity.Document{}, &entity.File2Document{}, &entity.UserTenant{}, &entity.ResourceGrant{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	valid := string(entity.StatusValid)
@@ -338,4 +338,136 @@ func TestInactiveEmployeeDocumentsAgreeAcrossReadPaths(t *testing.T) {
 	if err := w.checker.CheckResource(as("boss", boss), ResourceRef{Kind: ResourceKindDocument, ID: "sales-1"}, OperationUpdate); err != nil {
 		t.Fatalf("manager must still be able to restore the document: %v", err)
 	}
+}
+
+const requiredGroup = "11111111-1111-4111-8111-111111111111"
+
+func requireFinanceGroup(t *testing.T, w *grantWorld) {
+	t.Helper()
+	if err := w.db.Exec("UPDATE knowledgebase SET required_group_id = ? WHERE id = ?", requiredGroup, "ds-finance").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := w.db.Create(&entity.ResourceGrant{ID: "test-group", ResourceKind: entity.GrantResourceDataset, ResourceID: "ds-finance", PrincipalTag: "g:" + requiredGroup}).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRequiredDatasetGroupAppliesBeforeAllGrants(t *testing.T) {
+	w := newGrantWorld(t)
+	requireFinanceGroup(t, w)
+	wrong := boss
+	wrong.Tags = []string{"u:" + requiredGroup, "d:" + requiredGroup, "g:tests", "g:22222222-2222-4222-8222-222222222222"}
+	for _, p := range []Principals{alice, bob, boss, wrong} {
+		ctx := as(p.EmployeeID, p)
+		if slices.Contains(w.listedDatasets(ctx), "ds-finance") || w.readable(ctx, ResourceKindDataset, "ds-finance") ||
+			w.readable(ctx, ResourceKindDocument, "fin-1") || w.readable(ctx, ResourceKindDocument, "fin-2") {
+			t.Errorf("%s without mandatory membership got protected data", p.EmployeeID)
+		}
+		model := WithModelProvider(ctx, "deepseek")
+		datasets, err := ModelDatasetIDs(model, w.db)
+		if err != nil || slices.Contains(datasets, "ds-finance") {
+			t.Errorf("discovery for %s = %v, %v", p.EmployeeID, datasets, err)
+		}
+		for _, candidates := range [][]string{nil, {"fin-1", "fin-2"}} {
+			ids := w.readableDocuments(model, candidates)
+			if slices.Contains(ids, "fin-1") || slices.Contains(ids, "fin-2") {
+				t.Errorf("protected hits returned to %s: %v", p.EmployeeID, ids)
+			}
+		}
+	}
+	native := WithIdentity(context.Background(), "native-owner", company)
+	if w.readable(native, ResourceKindDocument, "fin-1") || slices.Contains(w.listedDatasets(native), "ds-finance") || !w.readable(native, ResourceKindDocument, "sales-1") {
+		t.Fatal("native ownership cannot substitute for employee membership")
+	}
+	member := eve
+	member.Tags = append(slices.Clone(member.Tags), "g:"+requiredGroup)
+	ctx := WithModelProvider(as("eve", member), "deepseek")
+	if !w.readable(ctx, ResourceKindDataset, "ds-finance") || !w.readable(ctx, ResourceKindDocument, "fin-1") ||
+		w.readable(ctx, ResourceKindDocument, "fin-2") || !slices.Equal(w.readableDocuments(ctx, nil), []string{"fin-1"}) {
+		t.Fatal("group + inherited grant must permit fin-1, preserving the narrower fin-2 override")
+	}
+	if ids, err := ModelDatasetIDs(ctx, w.db); err != nil || !slices.Equal(ids, []string{"ds-finance"}) {
+		t.Fatalf("member discovery: %v, %v", ids, err)
+	}
+	if got := w.readableDocuments(WithModelProvider(ctx, "openai"), nil); len(got) != 0 {
+		t.Fatalf("model restriction was lost: %v", got)
+	}
+	if got := w.readableDocuments(as("eve", eve), []string{"fin-1"}); len(got) != 0 {
+		t.Fatal("previously visible citation survived removal")
+	}
+	if got := w.readableDocuments(as("alice", alice), nil); !slices.Equal(got, []string{"sales-1"}) {
+		t.Fatalf("normal dataset changed: %v", got)
+	}
+}
+
+func TestRequiredGroupMissingOrMalformedFailsClosed(t *testing.T) {
+	w := newGrantWorld(t)
+	for _, value := range []string{"", "invalid", "00000000-0000-0000-0000-000000000000"} {
+		if err := w.db.Exec("UPDATE knowledgebase SET required_group_id = ? WHERE id = ?", value, "ds-finance").Error; err != nil {
+			t.Fatal(err)
+		}
+		p := boss
+		p.Tags = []string{"g:" + value}
+		ctx := as("boss", p)
+		if w.readable(ctx, ResourceKindDocument, "fin-1") || slices.Contains(w.listedDatasets(ctx), "ds-finance") {
+			t.Fatal("invalid group enabled access")
+		}
+	}
+}
+
+func TestRequiredGroupAlsoProtectsMultiplyLinkedFiles(t *testing.T) {
+	w := newGrantWorld(t)
+	requireFinanceGroup(t, w)
+	if err := w.db.AutoMigrate(&entity.File{}, &entity.File2Document{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []any{
+		&entity.File{ID: "raw", ParentID: "root", TenantID: company, CreatedBy: "native-owner", Name: "shared.pdf", Type: "pdf"},
+		&entity.File2Document{ID: "a", FileID: ptr("raw"), DocumentID: ptr("sales-1")},
+		&entity.File2Document{ID: "b", FileID: ptr("raw"), DocumentID: ptr("fin-1")},
+	} {
+		if err := w.db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w.readable(as("boss", boss), ResourceKindFile, "raw") || w.readable(WithIdentity(context.Background(), "native-owner", company), ResourceKindFile, "raw") {
+		t.Fatal("second dataset link bypassed the mandatory group")
+	}
+	for _, p := range []Principals{alice, boss} {
+		ctx := as(p.EmployeeID, p)
+		if w.readable(ctx, ResourceKindDocument, "sales-1") || len(w.readableDocuments(ctx, []string{"sales-1"})) != 0 {
+			t.Fatal("ordinary dataset exposed the same protected source document")
+		}
+	}
+	member := boss
+	member.Tags = []string{"g:" + requiredGroup}
+	if !w.readable(as("boss", member), ResourceKindFile, "raw") {
+		t.Fatal("member manager should retain raw file access")
+	}
+}
+
+func TestSoleOverridingGrantCannotExposeDatasetThroughGuardedSource(t *testing.T) {
+	w := newGrantWorld(t)
+	requireFinanceGroup(t, w)
+	if err := w.db.Create(&entity.ResourceGrant{ID: "special", ResourceKind: entity.GrantResourceDocument, ResourceID: "sales-2", PrincipalTag: "u:eve"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx := as("eve", eve)
+	check := func(want bool) {
+		t.Helper()
+		if w.readable(ctx, ResourceKindDataset, "ds-sales") != want || slices.Contains(w.listedDatasets(ctx), "ds-sales") != want {
+			t.Fatalf("dataset visibility via override should be %v", want)
+		}
+	}
+	check(true)
+	for _, doc := range []string{"sales-2", "fin-1"} {
+		if err := w.db.Create(&entity.File2Document{ID: "link-" + doc, FileID: ptr("same-source"), DocumentID: ptr(doc)}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(false)
+	member := eve
+	member.Tags = append(slices.Clone(eve.Tags), "g:"+requiredGroup)
+	ctx = as("eve", member)
+	check(true)
 }

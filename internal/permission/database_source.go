@@ -577,6 +577,8 @@ func (s *databaseSource) loadSyncTaskMappings(ctx context.Context, tasks map[str
 	query := s.db.WithContext(ctx).Model(&entity.Connector2Kb{}).
 		Joins("JOIN knowledgebase ON knowledgebase.id = connector2kb.kb_id").
 		Where("connector2kb.connector_id IN ?", connectorIDs)
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireDatasetGroup(query, principals)
 	var links []entity.Connector2Kb
 	if err := query.Find(&links).Error; err != nil {
 		return nil, err
@@ -593,6 +595,8 @@ func (s *databaseSource) loadFiles(ctx context.Context, ids []string) (map[strin
 		return filesByID, nil
 	}
 	query := s.db.WithContext(ctx).Model(&entity.File{}).Where("id IN ?", ids)
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireFileGroups(query, principals)
 	var files []*entity.File
 	if err := query.Find(&files).Error; err != nil {
 		return nil, err
@@ -674,6 +678,8 @@ func (s *databaseSource) loadDocuments(ctx context.Context, ids []string) (map[s
 	}
 	query := s.db.WithContext(ctx).Model(&entity.Document{}).
 		Where("id IN ?", ids)
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireDocumentGroups(query, principals)
 	var documents []*entity.Document
 	if err := query.Find(&documents).Error; err != nil {
 		return nil, err
@@ -690,6 +696,8 @@ func (s *databaseSource) loadDatasets(ctx context.Context, ids []string) (map[st
 		return datasetsByID, nil, nil
 	}
 	query := s.db.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("id IN ? AND status = ?", ids, string(entity.StatusValid))
+	principals, _ := PrincipalsFromContext(ctx)
+	query = RequireDatasetGroup(query, principals)
 	var datasets []*entity.Knowledgebase
 	if err := query.Find(&datasets).Error; err != nil {
 		return nil, nil, err

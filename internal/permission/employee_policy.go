@@ -41,7 +41,9 @@ package permission
 //   - ohmyragPolicy.QueryScope turns the rule into SQL for dataset listings and
 //     for the readable-document lists that scope every search.
 //
-// Requests without Principals (ohmyrag's own users) keep the community rules.
+// A dataset can additionally require membership in a specific employee group.
+// This constraint applies before grants and management, including to native
+// users (who have no employee groups).
 
 import (
 	"context"
@@ -109,16 +111,17 @@ func orNone(values []string) []string {
 func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID string) QueryScope {
 	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
 		query = query.Where("knowledgebase.status = ? AND knowledgebase.tenant_id = ?", string(entity.StatusValid), tenantID)
+		query = RequireDatasetGroup(query, principals)
 		if principals.SuperAdmin {
 			return query
 		}
 		datasetGrant := db.Model(&entity.ResourceGrant{}).Select("1").
 			Where("resource_grant.resource_kind = ? AND resource_grant.resource_id = knowledgebase.id AND resource_grant.principal_tag IN ?",
 				entity.GrantResourceDataset, orNone(principals.Tags))
-		overridingDocument := db.Table("document AS granted_document").Select("1").
-			Joins("JOIN resource_grant AS document_grant ON document_grant.resource_kind = ? AND document_grant.resource_id = granted_document.id",
+		overridingDocument := RequireDocumentGroups(db.Table("document"), principals).Select("1").
+			Joins("JOIN resource_grant AS document_grant ON document_grant.resource_kind = ? AND document_grant.resource_id = document.id",
 				entity.GrantResourceDocument).
-			Where("granted_document.kb_id = knowledgebase.id AND granted_document.acl_mode = ? AND granted_document.status = ? AND document_grant.principal_tag IN ?",
+			Where("document.kb_id = knowledgebase.id AND document.acl_mode = ? AND document.status = ? AND document_grant.principal_tag IN ?",
 				entity.ACLModeOverride, string(entity.StatusValid), orNone(principals.Tags))
 		return query.Where("(knowledgebase.owner_department_id IN ? OR EXISTS (?) OR EXISTS (?))",
 			orNone(principals.ManagedDepartmentIDs), datasetGrant, overridingDocument)
@@ -146,6 +149,7 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 		dataset := db.Model(&entity.Knowledgebase{}).Select("1").
 			Where("knowledgebase.id = document.kb_id AND knowledgebase.status = ? AND knowledgebase.tenant_id = ?",
 				string(entity.StatusValid), tenantID)
+		dataset = RequireDatasetGroup(dataset, principals)
 		// Managers can find inactive rows in the management UI to restore them.
 		// Never include those rows in a model-bound scope or a reader's list.
 		if toModel {
@@ -162,7 +166,7 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 			dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR (document.status = ? AND EXISTS (?)))",
 				orNone(principals.ManagedDepartmentIDs), string(entity.StatusValid), grant)
 		}
-		return query.Where("EXISTS (?)", dataset)
+		return RequireDocumentGroups(query, principals).Where("EXISTS (?)", dataset)
 	}}
 }
 
@@ -268,7 +272,7 @@ func (s *databaseSource) loadEmployeeGrantFacts(ctx context.Context, principals 
 
 	if len(datasetIDs) > 0 {
 		var readableVia []string
-		if err := s.db.WithContext(ctx).Table("document").
+		if err := RequireDocumentGroups(s.db.WithContext(ctx).Table("document"), principals).
 			Joins("JOIN resource_grant ON resource_grant.resource_kind = ? AND resource_grant.resource_id = document.id", entity.GrantResourceDocument).
 			Where("document.kb_id IN ? AND document.acl_mode = ? AND document.status = ? AND resource_grant.principal_tag IN ?",
 				datasetIDs, entity.ACLModeOverride, string(entity.StatusValid), principals.Tags).

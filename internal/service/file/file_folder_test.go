@@ -787,3 +787,59 @@ func TestMoveFilesSingleFolderWithSubtreeStillMoves(t *testing.T) {
 	movedA := childByName(t, "D", "A")
 	childByName(t, movedA.ID, "B")
 }
+
+func TestProtectedFileIsHiddenFromOwnerAndLegacyBrowser(t *testing.T) {
+	db := setupFolderTestDB(t)
+	ctx := fileTestContext(t, "owner", "tenant")
+	svc := testFileService()
+	for _, row := range []any{
+		&entity.UserTenant{ID: "owner-membership", TenantID: "tenant", UserID: "owner", Role: "owner", Status: sptr(string(entity.StatusValid))},
+		&entity.Knowledgebase{ID: "gated", Name: "gated", TenantID: "tenant", UserID: "owner", CreatedBy: "owner", EmbdID: "e"},
+		&entity.Document{ID: "doc", KbID: "gated", CreatedBy: "owner", ParserConfig: entity.JSONMap{}},
+		&entity.File{ID: "root", ParentID: "root", TenantID: "tenant", Type: "folder", UserID: "owner", CreatedBy: "owner", Name: "root"},
+		&entity.File{ID: "folder", ParentID: "root", TenantID: "tenant", Type: "folder", SourceType: "knowledgebase", UserID: "owner", CreatedBy: "owner", Name: "old-name"},
+		&entity.File{ID: "file", ParentID: "folder", TenantID: "tenant", Type: "doc", SourceType: "knowledgebase", UserID: "owner", CreatedBy: "owner", Name: "restricted.txt", Size: 10},
+		&entity.File{ID: "other", ParentID: "root", TenantID: "tenant", Type: "doc", UserID: "owner", CreatedBy: "owner", Name: "ordinary.txt", Size: 3},
+		&entity.File2Document{ID: "link", FileID: sptr("file"), DocumentID: sptr("doc")},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc.GetFileContent(ctx, "file"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("UPDATE knowledgebase SET required_group_id=?", "11111111-1111-4111-8111-111111111111").Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"", "txt"} {
+		list, err := svc.ListFilesForTenant(ctx, "tenant", "owner", "root", 1, 1, nil, key)
+		if err != nil || list.Total != 1 || len(list.Files) != 1 || list.Files[0]["id"] != "other" {
+			t.Fatalf("file page %q = %+v, %v", key, list, err)
+		}
+	}
+	if _, err := svc.ListFilesForTenant(ctx, "tenant", "owner", "folder", 1, 10, nil, ""); !errors.Is(err, permission.ErrResourceNotFound) {
+		t.Fatalf("protected folder: %v", err)
+	}
+	if size, err := svc.fileDAO.GetFolderSize(ctx, db, "root"); err != nil || size != 3 {
+		t.Fatalf("folder size %d %v", size, err)
+	}
+	if err := svc.initDatasetDocs(ctx, "root", "tenant"); err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	if err := db.Model(&entity.File{}).Where("name = ?", "gated").Count(&n).Error; err != nil || n != 0 {
+		t.Fatal("protected folder materialized")
+	}
+	for _, id := range []string{"owner", ""} {
+		if err := db.Model(&entity.File{}).Where("id=?", "file").Update("user_id", id).Error; err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.GetFileContent(ctx, "file"); !errors.Is(err, permission.ErrResourceNotFound) {
+			t.Fatalf("raw download: %v", err)
+		}
+		if _, err := svc.GetStorageAddress(ctx, "file"); !errors.Is(err, permission.ErrResourceNotFound) {
+			t.Fatalf("file location: %v", err)
+		}
+	}
+}

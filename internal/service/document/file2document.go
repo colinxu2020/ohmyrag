@@ -94,13 +94,11 @@ func (s *File2DocumentService) LinkToDatasets(ctx context.Context, req *LinkToDa
 	}
 
 	// ── 2. Validate KBs exist ────────────────────────────────────────────────
-	kbMap := make(map[string]*entity.Knowledgebase, len(req.KbIDs))
 	for _, kbID := range req.KbIDs {
 		kb, err := s.kbDAO.GetByID(ctx, dao.DB, kbID)
 		if err != nil || kb == nil {
 			return ErrLinkDatasetNotFound
 		}
-		kbMap[kbID] = kb
 	}
 
 	// ── 3. Expand folders to leaf files, then deduplicate ─────────────────────
@@ -159,12 +157,11 @@ func (s *File2DocumentService) LinkToDatasets(ctx context.Context, req *LinkToDa
 		}
 	}
 
-	// ── 5. Validate KB permissions ────────────────────────────────────────────
-	for _, kb := range kbMap {
-		if err := permission.NewDatabaseChecker(dao.DB).CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: kb.ID}, permission.OperationUpdate); err != nil {
-			_, permissionErr := permissionresponse.Normalize(err)
-			return permissionErr
-		}
+	// Check every source as well as the destinations. A replace could
+	// otherwise remove the last guarded link before creating an ordinary one.
+	if err := checkLinkGroups(ctx, dao.DB, allFileIDs, req.KbIDs); err != nil {
+		_, permissionErr := permissionresponse.Normalize(err)
+		return permissionErr
 	}
 
 	// ── 6. Run conversion in background (fire-and-forget) ────────────────────
@@ -182,11 +179,30 @@ func (s *File2DocumentService) LinkToDatasets(ctx context.Context, req *LinkToDa
 	return nil
 }
 
+// Linking is a native file-manager operation. Never copy a protected source
+// to another dataset or detach its last protected link through this path.
+// Direct uploads to a protected dataset still use the employee ACL checks.
+func checkLinkGroups(ctx context.Context, db *gorm.DB, fileIDs, kbIDs []string) error {
+	if err := permission.CheckFileRelink(ctx, db, fileIDs); err != nil {
+		return err
+	}
+	checker := permission.NewDatabaseChecker(db)
+	for _, id := range dedupeStrings(kbIDs) {
+		if err := checker.CheckResource(ctx, permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: id}, permission.OperationUpdate); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // convertFiles mirrors Python _convert_files: keep existing links, remove links
 // outside the requested KBs in replace mode, then add any missing links.
 func (s *File2DocumentService) convertFiles(ctx context.Context, fileIDs, kbIDs []string, mode string) error {
 	// The settings the created documents run under are recorded under the upload
 	// version each dataset allocates at the end: the sink holds them until then.
+	if err := checkLinkGroups(ctx, dao.DB, fileIDs, kbIDs); err != nil {
+		return err
+	}
 	ctx = datasetversion.WithStateSink(ctx)
 	userID := permission.UserIDFromContext(ctx)
 	replaceExisting := mode != "add"
@@ -311,6 +327,9 @@ func (s *File2DocumentService) convertFiles(ctx context.Context, fileIDs, kbIDs 
 	// touches, and half of it would be documents whose addition nothing recorded.
 	if len(prepared) > 0 {
 		if err := dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := checkLinkGroups(ctx, tx, fileIDs, kbIDs); err != nil {
+				return err
+			}
 			for _, p := range prepared {
 				if err := s.documentSvc.insertDocumentTx(ctx, tx, p.doc); err != nil {
 					return fmt.Errorf("convertFiles: create document %s in dataset %s: %w", p.docName, p.kbID, err)

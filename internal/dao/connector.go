@@ -639,7 +639,8 @@ func (dao *ConnectorDAO) listLogs(ctx context.Context, db *gorm.DB, applyScope f
 		Joins("JOIN connector ON sync_logs.connector_id = connector.id").
 		Joins("JOIN connector2kb ON sync_logs.connector_id = connector2kb.connector_id AND sync_logs.kb_id = connector2kb.kb_id").
 		Joins("JOIN knowledgebase ON sync_logs.kb_id = knowledgebase.id")
-	baseQuery = applyScope(baseQuery)
+	principals, _ := permission.PrincipalsFromContext(ctx)
+	baseQuery = permission.RequireDatasetGroup(applyScope(baseQuery), principals)
 
 	if datasetID != "" {
 		baseQuery = baseQuery.Where("sync_logs.kb_id = ?", datasetID)

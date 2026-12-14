@@ -28,7 +28,7 @@ type Principals struct {
 	// Tags are u:<user>, g:<group> and d:<department> for the employee's
 	// department and every ancestor of it.
 	Tags []string
-	// SuperAdmin may manage every dataset and grant to anyone.
+	// SuperAdmin may manage datasets subject to mandatory group membership.
 	SuperAdmin bool
 	// ManagedDepartmentIDs are the departments under the employee's admin
 	// scopes, subtrees included. Empty for non-admins.

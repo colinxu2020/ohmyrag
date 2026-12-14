@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
+	"ragflow/internal/permission"
 	"strings"
 
 	"go.uber.org/zap"
@@ -72,7 +73,10 @@ func (dao *FileDAO) GetByPfID(ctx context.Context, db *gorm.DB, tenantID, pfID s
 }
 
 func (dao *FileDAO) GetByPfIDForOwner(ctx context.Context, db *gorm.DB, tenantID, ownerUserID, pfID string, page, pageSize int, terms []OrderTerm, keywords string) ([]*entity.File, int64, error) {
-	return dao.getByPfID(ctx, db, tenantID, ownerUserID, pfID, page, pageSize, terms, keywords)
+	p, _ := permission.PrincipalsFromContext(ctx)
+	return dao.getByPfID(ctx, db, tenantID, ownerUserID, pfID, page, pageSize, terms, keywords, func(q *gorm.DB) *gorm.DB {
+		return permission.RequireFileGroups(q, p)
+	})
 }
 
 func (dao *FileDAO) getByPfID(ctx context.Context, db *gorm.DB, tenantID, ownerUserID, pfID string, page, pageSize int, terms []OrderTerm, keywords string, visibilityScopes ...func(*gorm.DB) *gorm.DB) ([]*entity.File, int64, error) {
@@ -274,7 +278,8 @@ func (dao *FileDAO) GetFolderSize(ctx context.Context, db *gorm.DB, folderID str
 	var dfs func(parentID string) error
 	dfs = func(parentID string) error {
 		var files []*entity.File
-		if err := db.WithContext(ctx).Select("id", "size", "type").
+		p, _ := permission.PrincipalsFromContext(ctx)
+		if err := permission.RequireFileGroups(db.WithContext(ctx), p).Select("id", "size", "type").
 			Where("parent_id = ? AND id != ?", parentID, parentID).
 			Find(&files).Error; err != nil {
 			return err
@@ -300,7 +305,8 @@ func (dao *FileDAO) GetFolderSize(ctx context.Context, db *gorm.DB, folderID str
 // HasChildFolder checks if folder has child folders
 func (dao *FileDAO) HasChildFolder(ctx context.Context, db *gorm.DB, folderID string) (bool, error) {
 	var count int64
-	err := db.WithContext(ctx).Model(&entity.File{}).
+	p, _ := permission.PrincipalsFromContext(ctx)
+	err := permission.RequireFileGroups(db.WithContext(ctx).Model(&entity.File{}), p).
 		Where("parent_id = ? AND id != ? AND type = ?", folderID, folderID, "folder").
 		Count(&count).Error
 	return count > 0, err
@@ -544,7 +550,8 @@ const DatasetFolderName = ".knowledgebase"
 // concurrent race conditions (TOCTOU).
 func (dao *FileDAO) InitDatasetDocs(ctx context.Context, db *gorm.DB, rootID, tenantID string, file2DocumentDAO *File2DocumentDAO) error {
 	var datasets []entity.Knowledgebase
-	if err := db.WithContext(ctx).Select("id", "name", "user_id", "created_by").
+	p, _ := permission.PrincipalsFromContext(ctx)
+	if err := permission.RequireDatasetGroup(db.WithContext(ctx), p).Select("id", "name", "user_id", "created_by").
 		Where("tenant_id = ?", tenantID).
 		Find(&datasets).Error; err != nil {
 		return err
@@ -600,7 +607,7 @@ func (dao *FileDAO) InitDatasetDocs(ctx context.Context, db *gorm.DB, rootID, te
 		}
 
 		var documents []entity.Document
-		err = db.WithContext(ctx).Where("kb_id = ?", ds.ID).Find(&documents).Error
+		err = permission.RequireDocumentGroups(db.WithContext(ctx), p).Where("kb_id = ?", ds.ID).Find(&documents).Error
 		if err != nil {
 			continue
 		}

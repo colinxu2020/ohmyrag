@@ -55,6 +55,15 @@ check still applies. Identity snapshots follow the sync log's retention. Retaine
 depend on live resources; existing user-deletion and rebuild operations that
 remove whole sync logs keep their behavior.
 
+Migration `000008` adds the nullable `knowledgebase.required_group_id` column.
+Existing rows stay unrestricted by group unless an operator explicitly assigns
+a group UUID. For protected datasets, membership from the identity service is
+required in addition to the usual grants, manager and model rules. The column
+is independent of editable document metadata and the grant editor. Reapplying
+the migration preserves existing assignments. An older binary does not enforce
+this requirement. Keep protected datasets offline during any rollback until the
+same restriction has been restored and verified.
+
 ### Historical baseline execution order
 
 The baseline runs from [the legacy migration wrapper](https://github.com/infiniflow/ragflow/blob/main/internal/migration/legacy.go).

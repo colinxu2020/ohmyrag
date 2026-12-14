@@ -75,7 +75,13 @@ func TestMigrateRemovesLegacyDatabaseVersion(t *testing.T) {
 	if err := migrate(ctx, db, migrateLegacy, nil); err != nil {
 		t.Fatalf("apply historical baseline: %v", err)
 	}
-	if version, err := dao.GetDatabaseMigrationVersion(ctx, db); err != nil || version == "" {
+	// The SQLite baseline only creates missing tables and columns. Seed the
+	// MySQL legacy marker this test is meant to exercise explicitly.
+	legacy := entity.SystemSettings{Name: "mysql_migration.database.version", Source: "test", DataType: "string", Value: "v1.0.0.8"}
+	if err := db.Create(&legacy).Error; err != nil {
+		t.Fatal(err)
+	}
+	if version, err := dao.GetDatabaseMigrationVersion(ctx, db); err != nil || version != legacy.Value {
 		t.Fatalf("expected a legacy version marker, got %q, err = %v", version, err)
 	}
 	setting := entity.SystemSettings{Name: "migration.test_setting", Source: "test", DataType: "string", Value: "keep"}
