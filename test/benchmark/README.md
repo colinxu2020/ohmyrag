@@ -114,6 +114,8 @@ Retrieval command flags
     Retrieval question (required unless provided in --payload).
   --payload
     JSON body for /api/v1/retrieval (see API docs).
+  --profile
+    Request server-side timings and report percentiles by retrieval stage.
   --document-ids
     Comma-separated document IDs for retrieval.
 ```
@@ -125,6 +127,25 @@ Model selection guidance
       {"name": "...", "embedding_model": "<model_name>@<provider>"}
 ```
     Or set tenant defaults via --set-tenant-info with --tenant-embd-id.
+## Profiling retrieval
+
+```sh
+PYTHONPATH=./test uv run -m benchmark retrieval \
+  --base-url http://127.0.0.1:9380 --api-key "$RAGFLOW_API_KEY" \
+  --dataset-id "$DATASET_ID" --question "What does RAG mean?" \
+  --iterations 100 --concurrency 4 --profile --json
+```
+
+The JSON report includes `profile_ms.total` and one entry per observed stage,
+such as `profile_ms.search.p95`. Each entry gives count, average, minimum, P50,
+P90 and P95 in milliseconds. The existing `latency` field measures client time
+in seconds. Omit `--json` for a text report.
+
+Each successful request contributes one sample for each stage it ran. The server
+combines repeated visits within a request. Check the counts before comparing
+optional stages such as reranking. Use the measured total for end-to-end server
+percentiles because the slowest stages can occur in different requests.
+
 ## Interpreting failures and throughput
 
 Each measured request contributes one success or failure, including when using

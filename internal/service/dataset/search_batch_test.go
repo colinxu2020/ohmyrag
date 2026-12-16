@@ -18,6 +18,7 @@ package dataset
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -82,6 +83,34 @@ func seedSearchBatchKBs(t *testing.T, db *gorm.DB, tenantID string, count int) [
 	}
 	ensureDatasetTestMembership(t, tenantID, tenantID, "owner")
 	return ids
+}
+
+func TestSearchDatasetProfileOnEmptyScope(t *testing.T) {
+	db := setupServiceTestDB(t)
+	pushServiceDB(t, db)
+	ctx := withDatasetTestContext(t.Context(), "owner", "owner")
+	ids := seedSearchBatchKBs(t, db, "owner", 1)
+	svc := NewDatasetService()
+	for _, enabled := range []bool{false, true} {
+		result, err := svc.SearchDataset(ctx, ids[0], &service.SearchDatasetRequest{
+			Question: "sensitive query", IncludeCompiledChunks: new(false), Profile: enabled,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(result)
+		if err != nil || strings.Contains(string(raw), "\"profile\"") != enabled {
+			t.Fatalf("profile enabled=%v: response=%s, err=%v", enabled, raw, err)
+		}
+		if enabled {
+			if result.Profile == nil || len(result.Profile.Stages) < 2 || result.Profile.TotalMS < 0 {
+				t.Fatalf("missing timings on empty search: %+v", result.Profile)
+			}
+			if strings.Contains(string(raw), "sensitive query") || strings.Contains(string(raw), ids[0]) {
+				t.Fatalf("profile exposed search input: %s", raw)
+			}
+		}
+	}
 }
 
 func TestSearchDatasetsBatchesDatasetQueries(t *testing.T) {

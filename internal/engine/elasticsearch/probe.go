@@ -23,9 +23,7 @@ import (
 	"ragflow/internal/server/config"
 )
 
-// ProbeClusterStats dials the configured cluster for a one-off stats read. The
-// engine package registers it as the "elasticsearch" service probe, which keeps
-// the client library out of builds that do not link this backend.
+// ProbeClusterStats dials the configured cluster for a one-off stats read.
 func ProbeClusterStats(ctx context.Context, cfg *config.Config) (map[string]interface{}, error) {
 	if cfg == nil || !cfg.IsElasticConfigured() {
 		return nil, errors.New("Elasticsearch configuration not found")

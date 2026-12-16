@@ -1214,16 +1214,6 @@ The above is the content you need to summarize.`,
       quit: 'Напусни',
       sureQuit:
         'Сигурни ли сте, че искате да напуснете екипа, към който сте се присъединили?',
-      secretKey: 'Таен ключ',
-      publicKey: 'Публичен ключ',
-      secretKeyMessage: 'Моля, въведете тайния ключ',
-      publicKeyMessage: 'Моля, въведете публичния ключ',
-      hostMessage: 'Моля, въведете хоста',
-      configuration: 'Конфигурация',
-      langfuseDescription:
-        'Следи, оценки, управление на подсказки и метрики за отстраняване на грешки и подобряване на вашето LLM приложение.',
-      viewLangfuseSDocumentation: 'Вижте документацията на Langfuse',
-      view: 'Преглед',
       modelsToBeAddedTooltip:
         'Ако вашият доставчик на модели не е в списъка, но твърди, че е "OpenAI-съвместим", изберете картата OpenAI-API-compatible, за да добавите съответния(те) модел(и).',
       mcp: 'MCP',

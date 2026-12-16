@@ -57,6 +57,7 @@ import (
 	"ragflow/internal/engine/types"
 	"ragflow/internal/ingestion/component"
 	"ragflow/internal/ingestion/knowledge_compile"
+	"ragflow/internal/observability"
 	"ragflow/internal/service/document"
 	"ragflow/internal/service/nlp"
 	"ragflow/internal/storage"
@@ -156,18 +157,20 @@ func NewChunkService() *ChunkService {
 // RetrievalTest runs a dataset manager's retrieval test. A company employee's
 // test is audited like a search; results are withheld if the audit fails.
 func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.RetrievalTestRequest) (*service.RetrievalTestResponse, error) {
+	ctx, timer := observability.StartRetrieval(ctx)
 	resp, err := s.retrievalTest(ctx, req)
-	if err != nil || resp == nil {
-		return resp, err
+	if err == nil && resp != nil {
+		err = service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeTest, []string(req.Datasets), req.Question, resp.Chunks)
 	}
-	if err := service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeTest, []string(req.Datasets), req.Question, resp.Chunks); err != nil {
+	timer.Finish(ctx, "retrieval_test", err == nil && resp != nil)
+	if err != nil {
 		return nil, err
 	}
 	return resp, nil
 }
 
 func (s *ChunkService) retrievalTest(ctx context.Context, req *service.RetrievalTestRequest) (*service.RetrievalTestResponse, error) {
-	common.Info("RetrievalTest started", zap.String("userID", permission.UserIDFromContext(ctx)), zap.Any("kbID", req.Datasets))
+	timer := observability.RetrievalFrom(ctx)
 
 	if req.Question == "" {
 		return nil, fmt.Errorf("question is required")
@@ -178,6 +181,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 	modelFactory := service.NewModelFactory()
 
 	var tenantIDs []string
+	timer.Enter(observability.Permissions)
 	var kbRecords []*entity.Knowledgebase
 	for _, datasetID := range req.Datasets {
 		if err := permission.NewDatabaseChecker(dao.DB).CheckResource(ctx, permission.ResourceRef{
@@ -203,6 +207,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 		kbRecords = append(kbRecords, kb)
 	}
 
+	timer.Enter(observability.Setup)
 	// Check if all kbs resolve to the same base embedding model
 	if len(kbRecords) > 1 {
 		embdNames := transaction.NewEmbeddingBaseNameResolver(dao.NewKnowledgebaseDAO().EmbeddingBaseName)
@@ -278,6 +283,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 
 	// Apply meta_data_filter to get filtered doc_ids (filter by metadata before retrieval)
 	candidateDocIDs, datasetProductIDs := nlp.SplitRetrievalDocIDs([]string(req.Datasets), req.DocIDs)
+	timer.Enter(observability.Permissions)
 	docIDs, getErr := service.ListReadableDocumentIDs(ctx, []string(req.Datasets), candidateDocIDs)
 	if getErr != nil {
 		return nil, fmt.Errorf("failed to resolve readable documents: %w", getErr)
@@ -287,6 +293,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 		return &service.RetrievalTestResponse{Chunks: []map[string]interface{}{}, DocAggs: []map[string]interface{}{}, Labels: &emptyLabels, Total: 0}, nil
 	}
 	if filter != nil && len(docIDs) > 0 {
+		timer.Enter(observability.Metadata)
 		// Get flattened metadata
 		metadataSvc := service.NewMetadataService()
 		flattedMeta, err := metadataSvc.GetFlattedMetaByKBs(ctx, []string(req.Datasets))
@@ -310,6 +317,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 		return &service.RetrievalTestResponse{Chunks: []map[string]interface{}{}, DocAggs: []map[string]interface{}{}, Labels: &emptyLabels, Total: 0}, nil
 	}
 
+	timer.Enter(observability.Preprocess)
 	// Apply cross_languages and keyword extraction with the tenant default
 	// chat model (gp- group failover applies to both LLM calls).
 	modifiedQuestion := req.Question
@@ -350,6 +358,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 	metadataSvc := service.NewMetadataService()
 	labels := metadataSvc.LabelQuestion(ctx, modifiedQuestion, kbRecords)
 
+	timer.Enter(observability.Models)
 	// Resolved here because search_config is only known after the search_id
 	// block above.
 	similarityThreshold, vectorSimilarityWeight, topK := resolveRetrievalParams(req, searchConfig)
@@ -482,6 +491,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 
 		docAggs := retrievalResult.DocAggs
 		if _, employee := permission.PrincipalsFromContext(ctx); employee {
+			timer.Enter(observability.Recheck)
 			var recheckErr error
 			filteredChunks, docAggs, recheckErr = service.RecheckReadableHits(ctx, []string(req.Datasets), filteredChunks, docAggs)
 			if recheckErr != nil {
@@ -512,6 +522,7 @@ func (s *ChunkService) retrievalTest(ctx context.Context, req *service.Retrieval
 	}
 
 	resolveModels := func(ctx context.Context) (*nlp.RetrievalModels, error) {
+		timer.Enter(observability.Models)
 		embeddingModel, resolveErr := resolveEmbedding(ctx)
 		if resolveErr != nil {
 			return nil, resolveErr

@@ -52,7 +52,7 @@ func RerankByModel(
 	rankFeature map[string]float64,
 	language string,
 ) (sim []float64, tsim []float64, vsim []float64, err error) {
-	defer observability.BeginRetrieval("retrieval_rerank")(&err)
+	observability.RetrievalFrom(ctx).Enter(observability.Rerank)
 	if chunks == nil || len(chunks) == 0 {
 		return []float64{}, []float64{}, []float64{}, nil
 	}

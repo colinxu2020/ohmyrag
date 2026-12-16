@@ -169,6 +169,7 @@ const chunkService = {
     const data = {
       dataset_ids: datasetIds,
       document_ids: rest.document_ids ?? rest.doc_ids,
+      profile: rest.profile,
       question: rest.question,
       page: rest.page,
       page_size: rest.page_size ?? rest.size,

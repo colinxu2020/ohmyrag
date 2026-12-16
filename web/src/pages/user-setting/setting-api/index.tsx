@@ -16,7 +16,6 @@
 
 import ApiKeyModal from '@/components/api-service/api-key-modal';
 import ApiContent from '@/components/api-service/overview/api-content';
-import { LangfuseCard } from '@/pages/user-setting/setting-model/langfuse';
 import apiDoc from '@parent/docs/references/http_api_reference.md?raw';
 import { UserSettingCloseButton } from '../components/user-setting-close-button';
 
@@ -33,7 +32,6 @@ const ApiPage = ({ additionalSource }: { additionalSource?: string }) => {
           source={apiDoc}
           additionalSource={additionalSource}
           renderApiKeyModal={renderApiKeyModal}
-          footer={<LangfuseCard />}
         />
       </div>
     </section>

@@ -48,7 +48,6 @@ interface ApiContentProps {
   additionalSource?: string;
   service?: ApiServiceInfo;
   renderApiKeyModal: (hideModal: () => void) => ReactNode;
-  footer?: ReactNode;
 }
 
 const ApiContent = ({
@@ -56,7 +55,6 @@ const ApiContent = ({
   additionalSource,
   service,
   renderApiKeyModal,
-  footer,
 }: ApiContentProps) => {
   const { t } = useTranslate('setting');
 
@@ -115,7 +113,6 @@ const ApiContent = ({
           </div>
         </Suspense>
       </section>
-      {footer}
       {apiKeyVisible && renderApiKeyModal(hideApiKeyModal)}
     </div>
   );

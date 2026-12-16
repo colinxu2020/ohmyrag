@@ -203,7 +203,13 @@ export interface ITestingResult {
   labels?: Record<string, number>;
 }
 
+export interface RetrievalProfile {
+  total_ms: number;
+  stages: { name: string; duration_ms: number; visits: number }[];
+}
+
 export interface INextTestingResult {
+  profile?: RetrievalProfile;
   chunks: ITestingChunk[];
   doc_aggs: ITestingDocument[];
   total: number;

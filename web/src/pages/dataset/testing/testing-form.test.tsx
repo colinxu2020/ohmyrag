@@ -36,12 +36,6 @@ jest.mock('@/components/cross-language-form-field', () => ({
   CrossLanguageFormField: () => null,
 }));
 
-jest.mock('@/components/form-container', () => ({
-  FormContainer: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-}));
-
 jest.mock('@/components/metadata-filter', () => ({
   MetadataFilter: () => null,
   MetadataFilterSchema: {},
@@ -81,10 +75,10 @@ test('shows localized inline errors instead of native validation for decimals', 
   const [rerankCandidatesInput, topNInput] = screen.getAllByRole('spinbutton');
   fireEvent.change(rerankCandidatesInput, { target: { value: '64.99' } });
   fireEvent.change(topNInput, { target: { value: '10.88' } });
-  fireEvent.change(screen.getByTestId('chat-textarea'), {
+  fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '红楼梦' },
   });
-  fireEvent.click(screen.getByTestId('chat-detail-send'));
+  fireEvent.click(screen.getByRole('button', { name: 'header.search' }));
 
   expect(await screen.findAllByText('请输入整数')).toHaveLength(2);
   expect(refetch).not.toHaveBeenCalled();

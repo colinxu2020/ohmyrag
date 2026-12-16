@@ -21,7 +21,7 @@ from .dataset import (
     wait_for_parse_done,
 )
 from .http_client import HttpClient
-from .metrics import RetrievalSample, request_rates, summarize
+from .metrics import RetrievalSample, request_rates, summarize, summarize_profiles
 from .report import retrieval_report
 from .retrieval import RetrievalError, build_payload, run_retrieval as run_retrieval_request
 from .utils import eprint, load_json_arg, split_csv
@@ -92,6 +92,7 @@ def _parse_args() -> argparse.Namespace:
     )
     retrieval_parser.add_argument("--question", help="Retrieval question")
     retrieval_parser.add_argument("--payload", help="Retrieval payload JSON or @file")
+    retrieval_parser.add_argument("--profile", action="store_true", help="Report server-side retrieval timings by stage")
     retrieval_parser.add_argument("--document-ids", help="Comma-separated document IDs")
 
     return parser.parse_args()
@@ -321,6 +322,8 @@ def run_retrieval(client: HttpClient, args: argparse.Namespace) -> int:
     document_ids = split_csv(args.document_ids) if args.document_ids else None
 
     payload = build_payload(question, dataset_ids, document_ids, payload_override)
+    if args.profile:
+        payload["profile"] = True
 
     samples: List[RetrievalSample] = []
     responses: List[str] = []
@@ -364,6 +367,7 @@ def run_retrieval(client: HttpClient, args: argparse.Namespace) -> int:
     errors = [s.error for s in samples if s.error]
 
     stats = summarize(latencies)
+    profile_ms = summarize_profiles(samples) if payload.get("profile") is True else None
     if args.json:
         payload = {
             "interface": "retrieval",
@@ -377,6 +381,8 @@ def run_retrieval(client: HttpClient, args: argparse.Namespace) -> int:
             "total_duration_s": total_duration,
             **request_rates(success, failure, total_duration),
         }
+        if profile_ms is not None:
+            payload["profile_ms"] = profile_ms
         if args.print_response:
             payload["responses"] = responses
         print(json.dumps(payload, sort_keys=True))
@@ -389,6 +395,7 @@ def run_retrieval(client: HttpClient, args: argparse.Namespace) -> int:
             success=success,
             failure=failure,
             stats=stats,
+            profile_ms=profile_ms,
             errors=[e for e in errors if e],
             created=created,
         )

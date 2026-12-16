@@ -118,7 +118,7 @@ func setupUserDeletionDB(t *testing.T) *gorm.DB {
 		&entity.KnowledgeCompileDataset{}, &entity.WikiDocumentDirty{}, &entity.PipelineOperationLog{},
 		&entity.IngestionTask{}, &entity.IngestionTaskLog{},
 		&entity.TenantModelProvider{}, &entity.TenantModelInstance{}, &entity.TenantModel{},
-		&entity.TenantLangfuse{}, &entity.APIToken{}, &entity.InvitationCode{},
+		&entity.APIToken{}, &entity.InvitationCode{},
 	}
 	models = append(models, fileCommitTestModels()...)
 	db := testutil.SetupTestDB(t, models...)

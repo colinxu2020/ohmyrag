@@ -32,7 +32,6 @@ type Router struct {
 	systemHandler        *handler.SystemHandler
 	statsHandler         *handler.StatsHandler
 	chunkHandler         *handler.ChunkHandler
-	langfuseHandler      *handler.LangfuseHandler
 	connectorHandler     *handler.ConnectorHandler
 	searchHandler        *handler.SearchHandler
 	fileHandler          *handler.FileHandler
@@ -60,7 +59,6 @@ func NewRouter(
 	systemHandler *handler.SystemHandler,
 	statsHandler *handler.StatsHandler,
 	chunkHandler *handler.ChunkHandler,
-	langfuseHandler *handler.LangfuseHandler,
 	connectorHandler *handler.ConnectorHandler,
 	searchHandler *handler.SearchHandler,
 	fileHandler *handler.FileHandler,
@@ -85,7 +83,6 @@ func NewRouter(
 		systemHandler:        systemHandler,
 		statsHandler:         statsHandler,
 		chunkHandler:         chunkHandler,
-		langfuseHandler:      langfuseHandler,
 		connectorHandler:     connectorHandler,
 		searchHandler:        searchHandler,
 		fileHandler:          fileHandler,
@@ -491,15 +488,6 @@ func (r *Router) Setup(engine *gin.Engine) {
 				system.GET("/concurrency", r.systemHandler.GetConcurrency)
 				system.PUT("/concurrency", r.systemHandler.SetConcurrency)
 				system.GET("/quota", r.systemHandler.GetQuota)
-			}
-
-			// Langfuse tracing keys
-			langfuse := v1.Group("/langfuse")
-			{
-				langfuse.POST("/api-key", r.langfuseHandler.SetAPIKey)
-				langfuse.PUT("/api-key", r.langfuseHandler.SetAPIKey)
-				langfuse.GET("/api-key", r.langfuseHandler.GetAPIKey)
-				langfuse.DELETE("/api-key", r.langfuseHandler.DeleteAPIKey)
 			}
 
 			// Dify retrieval routes

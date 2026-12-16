@@ -62,7 +62,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	metadataService := services.MetadataService
 	chunkService := chunk.NewChunkService()
 	tenantService := service.NewTenantService()
-	langfuseService := service.NewLangfuseService()
 	systemService := service.NewSystemService()
 	statsService := service.NewStatsService()
 	connectorService := service.NewConnectorService()
@@ -83,7 +82,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 	systemHandler := handler.NewSystemHandler(systemService)
 	statsHandler := handler.NewStatsHandler(statsService)
 	chunkHandler := handler.NewChunkHandler(chunkService, userService)
-	langfuseHandler := handler.NewLangfuseHandler(langfuseService)
 	connectorHandler := handler.NewConnectorHandler(connectorService, userService)
 	searchHandler := handler.NewSearchHandler(searchService, userService)
 	fileHandler := handler.NewFileHandler(fileService, userService)
@@ -120,7 +118,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 		systemHandler,
 		statsHandler,
 		chunkHandler,
-		langfuseHandler,
 		connectorHandler,
 		searchHandler,
 		fileHandler,

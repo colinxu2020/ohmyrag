@@ -2127,6 +2127,7 @@ Retrieves chunks from specified datasets.
   - `"cross_languages"`: `list[string]`
   - `"metadata_condition"`: `object`
   - `"use_kg"`: `boolean`
+  - `"profile"`: `boolean`
   - `"include_knowledge_compilation"`: `boolean`
   - `"knowledge_compilation_scope"`: `string`
 
@@ -2190,6 +2191,21 @@ curl --request POST \
   The number of approximate nearest-neighbor candidates considered for vector search. It must be greater than or equal to `"knn_top_k"`. Defaults to the greater of `2048` and `"knn_top_k"`. This parameter currently applies only to Elasticsearch.
 - `"rerank_candidates_count"`: `integer`
   The number of initial retrieval candidates to rank. It must be at least `"page"` multiplied by `"page_size"`. Defaults to `64`.
+- `"profile"`: `boolean`
+  Set to `true` to include `data.profile` in a successful response, including a search with no hits. Defaults to `false`. Also supported by `POST /api/v1/datasets/search` and `POST /api/v1/datasets/{dataset_id}/search`. The dataset retrieval test page requests this automatically.
+
+  `total_ms` measures elapsed time inside the retrieval service. It excludes HTTP request parsing, response serialization and network transit. Each entry in `stages` contains a `name`, the accumulated `duration_ms` and the number of `visits` to that stage. Only stages that ran appear, in first-visit order. A retry can increase both the duration and visit count.
+
+  | Stage | Work measured |
+  | --- | --- |
+  | `setup` | Request preparation |
+  | `permissions`, `recheck`, `audit` | Access checks, validation of returned hits and employee audit recording |
+  | `metadata`, `preprocess` | Metadata filtering and query preparation |
+  | `models`, `embedding` | Model selection and query vector generation |
+  | `search`, `scoring`, `rerank` | Index retrieval, local scoring and model reranking |
+  | `postprocess` | Result assembly and enrichment |
+
+  The server logs a `Retrieval profile` event on completion or failure. It records the source, outcome, final stage and timings. The timing fields contain no query or document content. Use the [benchmark CLI](../../test/benchmark/README.md#profiling-retrieval) to compare percentiles across requests.
 - `"include_knowledge_compilation"`: `boolean`
   Whether to include knowledge-compilation chunks in the results. Defaults to `true`.
 - `"knowledge_compilation_scope"`: `string`

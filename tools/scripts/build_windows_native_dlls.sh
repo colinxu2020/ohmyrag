@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds the Windows-only native artifacts the desktop bundle links and ships:
+# Builds the native artifacts for the Windows server and CLI:
 #
 #   <cache>/office_oxide/v<ver>/lib/liboffice_oxide.dll.a    MinGW import library
 #   <cache>/pdfium-static/v<ver>/pdfium.dll                  the DLL itself
@@ -55,7 +55,7 @@ repo_root="$(cd "$here/../.." && pwd)"
 usage() {
   cat <<'EOF'
 Builds the Windows native DLLs, MinGW import libraries and the static pcre2 the
-desktop bundle needs, downloading the pinned release archives when they are
+server and CLI need, downloading the pinned release archives when they are
 missing.
 
   bash tools/scripts/build_windows_native_dlls.sh              # fetch + build
@@ -563,9 +563,7 @@ verify
 
 cat <<EOF
 
-Native libraries are in place; bin/ gets the DLLs from build.sh, and the app
-bundles them via desktop/src-tauri/tauri.windows.conf.json. The C++ tokenizer
-takes libpcre2-8.a from the same cache. Next:
+Native libraries are in place. build.sh stages the DLLs in bin/.
 
-    bash desktop/build.sh
+    bash build.sh --go
 EOF

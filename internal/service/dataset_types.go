@@ -1,6 +1,10 @@
 package service
 
-import "fmt"
+import (
+	"fmt"
+
+	"ragflow/internal/observability"
+)
 
 // CheckEmbeddingRequest is the request structure for checking embedding compatibility.
 type CheckEmbeddingRequest struct {
@@ -65,15 +69,17 @@ type SearchDatasetsRequest struct {
 	VectorSimilarityWeight   *float64               `json:"vector_similarity_weight,omitempty"`
 	IncludeCompiledChunks    *bool                  `json:"include_knowledge_compilation,omitempty"`
 
+	Profile                   bool   `json:"profile,omitempty"`
 	KnowledgeCompilationScope string `json:"knowledge_compilation_scope,omitempty"`
 }
 
 // SearchDatasetsResponse is the response structure for dataset search results.
 type SearchDatasetsResponse struct {
-	Chunks  []map[string]interface{} `json:"chunks"`
-	DocAggs []map[string]interface{} `json:"doc_aggs"`
-	Labels  *map[string]float64      `json:"labels"`
-	Total   int64                    `json:"total"`
+	Profile *observability.RetrievalProfile `json:"profile,omitempty"`
+	Chunks  []map[string]interface{}        `json:"chunks"`
+	DocAggs []map[string]interface{}        `json:"doc_aggs"`
+	Labels  *map[string]float64             `json:"labels"`
+	Total   int64                           `json:"total"`
 }
 
 // SearchDatasetRequest is the request structure for searching chunks within one dataset.
@@ -100,6 +106,7 @@ type SearchDatasetRequest struct {
 	VectorSimilarityWeight   *float64               `json:"vector_similarity_weight,omitempty"`
 	IncludeCompiledChunks    *bool                  `json:"include_knowledge_compilation,omitempty"`
 
+	Profile                   bool   `json:"profile,omitempty"`
 	KnowledgeCompilationScope string `json:"knowledge_compilation_scope,omitempty"`
 }
 
@@ -132,6 +139,7 @@ func (req *SearchDatasetRequest) ToSearchDatasetsRequest(datasetID string) *Sear
 		VectorSimilarityWeight:   req.VectorSimilarityWeight,
 		IncludeCompiledChunks:    req.IncludeCompiledChunks,
 
+		Profile:                   req.Profile,
 		KnowledgeCompilationScope: req.KnowledgeCompilationScope,
 	}
 }

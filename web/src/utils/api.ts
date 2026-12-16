@@ -322,7 +322,6 @@ const apiEndpoints = {
   createSystemToken: `${restAPIv1}/system/keys`,
   removeSystemToken: `${restAPIv1}/system/keys`,
   getSystemConfig: `${restAPIv1}/system/config`,
-  setLangfuseConfig: `${restAPIv1}/langfuse/api-key`,
 
   // compilation templates
   compilationTemplates: `${restAPIv1}/compilation-templates`,

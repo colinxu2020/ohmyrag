@@ -24,14 +24,20 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
+	"ragflow/internal/observability"
 	"ragflow/internal/permission"
 )
 
 func TestEmployeeSearchesAreAudited(t *testing.T) {
 	db := setupACL(t)
 	chunks := []map[string]interface{}{{"document_id": "doc-b"}, {"doc_id": "doc-a"}, {"document_id": "doc-b"}, {"id": "no-doc"}}
-	if err := RecordEmployeeRetrieval(reader, entity.RetrievalPurposeDisplay, []string{"ds-2", "ds-1", "ds-1"}, "报销标准是多少", chunks); err != nil {
+	ctx, timer := observability.StartRetrieval(reader)
+	if err := RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeDisplay, []string{"ds-2", "ds-1", "ds-1"}, "报销标准是多少", chunks); err != nil {
 		t.Fatal(err)
+	}
+	profile := timer.Finish(ctx, "test", true)
+	if last := profile.Stages[len(profile.Stages)-1]; last.Name != observability.Audit {
+		t.Fatalf("expected audit timing, got %+v", profile)
 	}
 	if err := RecordEmployeeRetrieval(permission.WithModelProvider(reader, "deepseek"), entity.RetrievalPurposeDisplay, []string{"ds-1"}, "给模型的问题", nil); err != nil {
 		t.Fatal(err)

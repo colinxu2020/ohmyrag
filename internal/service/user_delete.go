@@ -35,7 +35,6 @@ import (
 // DeleteUserResult result of delete user operation
 type DeleteUserResult struct {
 	Username        string   `json:"username"`
-	LangfuseCount   int      `json:"langfuse_count"`
 	MetadataTable   string   `json:"metadata_table"`
 	TenantCount     int      `json:"tenant_count"`
 	UserTenantCount int      `json:"user_tenant_count"`
@@ -629,11 +628,6 @@ func (data *userDeletionData) deleteDatabaseRows(ctx context.Context, tx *gorm.D
 				return err
 			}
 		}
-		langfuseCount, err := remove("Langfuse credentials", &entity.TenantLangfuse{}, "tenant_id = ?", owner)
-		if err != nil {
-			return err
-		}
-		result.LangfuseCount = int(langfuseCount)
 		result.MetadataTable = BuildMetadataIndexName(owner)
 		ownerMemberships, err := remove("tenant memberships", &entity.UserTenant{}, "tenant_id = ?", owner)
 		if err != nil {

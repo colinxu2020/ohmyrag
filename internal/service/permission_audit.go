@@ -36,6 +36,7 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
+	"ragflow/internal/observability"
 	"ragflow/internal/permission"
 	"ragflow/internal/server"
 )
@@ -50,6 +51,7 @@ func RecordEmployeeRetrieval(ctx context.Context, purpose string, datasetIDs []s
 	if !employee {
 		return nil
 	}
+	observability.RetrievalFrom(ctx).Enter(observability.Audit)
 	provider := ""
 	if model, toModel := permission.ModelProviderFromContext(ctx); toModel {
 		purpose, provider = entity.RetrievalPurposeModel, model

@@ -33,6 +33,7 @@ import (
 	"ragflow/internal/dao"
 	"ragflow/internal/engine"
 	"ragflow/internal/engine/clickhouse"
+	"ragflow/internal/engine/elasticsearch"
 	"ragflow/internal/engine/kvrocks"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
@@ -847,11 +848,7 @@ func (s *Service) getESClusterStats(ctx context.Context, serviceType string) map
 	name := "elasticsearch"
 	startTime := time.Now()
 
-	// The backend registers its own probe; this package never imports one. A
-	// build that does not link Elasticsearch — the desktop edition — has no
-	// probe for it and reports the backend as absent, which is the truth: the
-	// process has nowhere to dial.
-	clusterStats, err := engine.ProbeService(ctx, name, server.GetConfig())
+	clusterStats, err := elasticsearch.ProbeClusterStats(ctx, server.GetConfig())
 	if err != nil {
 		return map[string]interface{}{
 			"type":    serviceType,

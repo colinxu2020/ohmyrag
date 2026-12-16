@@ -86,9 +86,7 @@ type ChatResponse struct {
 	Usage         *TokenUsage              `json:"usage,omitempty"`
 }
 
-// TokenUsage holds token usage split for one LLM call. Consumed by
-// LLMBundle for accurate Langfuse reporting and run aggregation.
-// Mirrors Python's common.token_utils.usage_from_response() split.
+// TokenUsage holds token usage split for one LLM call.
 type TokenUsage struct {
 	PromptTokens     int `json:"prompt_tokens"  mapstructure:"prompt_tokens"`
 	CompletionTokens int `json:"completion_tokens"  mapstructure:"completion_tokens"`

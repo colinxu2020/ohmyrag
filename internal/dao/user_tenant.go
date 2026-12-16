@@ -187,9 +187,6 @@ type TenantMemberItem struct {
 // update_date is formatted as "2006-01-02T15:04:05" (no timezone) to match the Python API.
 func (dao *UserTenantDAO) GetMembersByTenantID(ctx context.Context, db *gorm.DB, tenantID string) ([]*TenantMemberItem, error) {
 	var results []*TenantMemberItem
-	// The desktop build's SQLite store has no DATE_FORMAT; strftime produces
-	// the same shape. It renders in the process's timezone because the stored
-	// value carries an offset, which strftime would otherwise fold to UTC.
 	updateDateExpr := "DATE_FORMAT(user.update_date, '%Y-%m-%dT%H:%i:%s')"
 	if db.Dialector.Name() == "sqlite" {
 		updateDateExpr = "strftime('%Y-%m-%dT%H:%M:%S', user.update_date, 'localtime')"

@@ -173,12 +173,13 @@ const (
 // - Build chunks
 // - Build document aggregation if specified
 func (s *RetrievalService) Retrieval(ctx context.Context, req *RetrievalRequest) (result *RetrievalResult, err error) {
-	defer observability.BeginRetrieval("retrieval")(&err)
+	timer := observability.RetrievalFrom(ctx)
 	common.InfoCtx(ctx, "Retrieval START", zap.Int("page", req.Page), zap.Int("pageSize", req.PageSize))
 	if req.Question == "" {
 		return &RetrievalResult{Chunks: []map[string]interface{}{}, DocAggs: []map[string]interface{}{}, Total: 0}, nil
 	}
 	if !req.DocumentPermissionsChecked && permission.UserIDFromContext(ctx) != "" && len(req.KbIDs) > 0 {
+		timer.Enter(observability.Permissions)
 		candidateDocIDs, datasetProductIDs := SplitRetrievalDocIDs(req.KbIDs, req.DocIDs)
 		readableDocIDs, err := permission.ListReadableDocumentIDs(ctx, dao.DB, req.KbIDs, candidateDocIDs)
 		if err != nil {
@@ -190,6 +191,7 @@ func (s *RetrievalService) Retrieval(ctx context.Context, req *RetrievalRequest)
 		}
 	}
 
+	timer.Enter(observability.Preprocess)
 	// Apply default values
 	if req.KNNTopK == nil {
 		req.KNNTopK = func() *int { v := 1024; return &v }()
@@ -303,6 +305,7 @@ func (s *RetrievalService) Retrieval(ctx context.Context, req *RetrievalRequest)
 		return &RetrievalResult{Chunks: []map[string]interface{}{}, DocAggs: []map[string]interface{}{}, Total: 0}, nil
 	}
 
+	timer.Enter(observability.Postprocess)
 	// Sort indices (positions into search results) by score descending
 	// After sorting by score descending, we process chunks in relevance order
 	type idxScore struct {
@@ -612,6 +615,7 @@ func (s *RetrievalService) scoreSearchResult(ctx context.Context, req *Retrieval
 		return sim, tsim, vsim, nil
 	}
 
+	observability.RetrievalFrom(ctx).Enter(observability.Scoring)
 	if useInfinity {
 		sim := make([]float64, len(searchResult.IDs))
 		for i, id := range searchResult.IDs {
@@ -908,6 +912,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 	}
 
 	// queryVector tracks the query vector for reranking
+	timer := observability.RetrievalFrom(ctx)
 	var engineResult *types.SearchResult
 	var queryVector []float64
 	var err error
@@ -919,10 +924,12 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 			searchRequest.OrderBy.Asc("chunk_order_int").Asc("page_num_int").Asc("top_int").Desc("create_timestamp_flt")
 		}
 		searchRequest.MatchExprs = []interface{}{}
+		timer.Enter(observability.Search)
 		engineResult, err = s.docEngine.Search(ctx, searchRequest)
 		if err != nil {
 			return nil, fmt.Errorf("search failed: %w", err)
 		}
+		timer.Enter(observability.Postprocess)
 	} else {
 		// Non-empty question
 
@@ -939,6 +946,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 			searchRequestWithRank.MatchExprs = []interface{}{matchText}
 			searchRequestWithRank.RankFeature = req.RankFeature
 
+			timer.Enter(observability.Search)
 			engineResult, err = s.docEngine.Search(ctx, &searchRequestWithRank)
 			if err != nil {
 				return nil, fmt.Errorf("search failed: %w", err)
@@ -954,6 +962,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 			if err != nil {
 				return nil, fmt.Errorf("GetVector failed: %w", err)
 			}
+			timer.Enter(observability.Preprocess)
 			denseTemplate := cloneDenseExpr(matchDense)
 
 			// Execute search with fusion — unless this is a VECTOR-ONLY
@@ -987,6 +996,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 			}
 			searchRequest.RankFeature = req.RankFeature
 
+			timer.Enter(observability.Search)
 			engineResult, err = s.docEngine.Search(ctx, searchRequest)
 			if err != nil {
 				return nil, fmt.Errorf("search failed: %w", err)
@@ -1013,6 +1023,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 					// vector similarity threshold (0.17 vs default 0.1-0.2).
 					// This provides a second chance for queries that were too
 					// strict on the first attempt.
+					timer.Enter(observability.Preprocess)
 					relaxedText, _ := GetQueryBuilder().Question(req.Question, "qa", minMatch(req.VectorSimilarityWeight, 0.1), req.Language)
 					matchDense = cloneDenseExpr(denseTemplate)
 					matchDense.ExtraOptions["similarity"] = 0.17
@@ -1023,6 +1034,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 					}
 					searchRequest.RankFeature = req.RankFeature
 
+					timer.Enter(observability.Search)
 					engineResult, err = s.docEngine.Search(ctx, searchRequest)
 					if err != nil {
 						return nil, fmt.Errorf("search retry failed: %w", err)
@@ -1041,6 +1053,7 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 			queryVector = matchDense.EmbeddingData
 		}
 
+		timer.Enter(observability.Postprocess)
 		// Build kwds from keywords with fine-grained tokenization
 		tok := tokenizer.New(req.Language)
 		for _, k := range keywords {
@@ -1128,6 +1141,7 @@ func (s *RetrievalService) searchDenseOnly(ctx context.Context, searchRequest *t
 	matchDense := cloneDenseExpr(denseTemplate)
 	matchDense.ExtraOptions["similarity"] = 0.17
 	searchRequest.MatchExprs = []any{matchDense}
+	observability.RetrievalFrom(ctx).Enter(observability.Search)
 	return s.docEngine.Search(ctx, searchRequest)
 }
 
@@ -1140,7 +1154,7 @@ func cloneDenseExpr(source *types.MatchDenseExpr) *types.MatchDenseExpr {
 
 // GetVector computes query vector and returns MatchDenseExpr for hybrid search
 func (s *RetrievalService) GetVector(ctx context.Context, txt string, embModel *models.EmbeddingModel, knnTopK, numCandidates int, similarity float64) (result *types.MatchDenseExpr, err error) {
-	defer observability.BeginRetrieval("retrieval_embedding")(&err)
+	observability.RetrievalFrom(ctx).Enter(observability.Embedding)
 	embeddingConfig := &models.EmbeddingConfig{
 		Dimension: 0,
 	}

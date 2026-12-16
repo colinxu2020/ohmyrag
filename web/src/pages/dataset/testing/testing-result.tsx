@@ -12,6 +12,7 @@ import { t } from 'i18next';
 import classNames from 'classnames';
 import camelCase from 'lodash/camelCase';
 import { useMemo } from 'react';
+import { RetrievalTimings } from './retrieval-timings';
 
 const similarityList: Array<{ field: keyof ITestingChunk; label: string }> = [
   { field: 'similarity', label: 'Hybrid Similarity' },
@@ -77,6 +78,8 @@ export function TestingResult({
           <FilterButton></FilterButton>
         </FilterPopover>
       </header>
+
+      {!loading && data.profile && <RetrievalTimings profile={data.profile} />}
 
       <>
         {data.chunks?.length > 0 && !loading && (

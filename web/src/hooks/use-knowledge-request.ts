@@ -146,6 +146,7 @@ export const useTestRetrieval = () => {
       document_ids: filterValue.doc_ids,
       highlight: true,
       include_knowledge_compilation: false,
+      profile: true,
     };
   }, [filterValue, knowledgeBaseId, values]);
 
@@ -179,7 +180,7 @@ export const useTestRetrieval = () => {
     [mutation, queryParams, setFilterValue],
   );
 
-  const data = useMemo(
+  const data = useMemo<INextTestingResult>(
     () =>
       mutation.data ?? {
         chunks: [],

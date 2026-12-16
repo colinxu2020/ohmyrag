@@ -1262,16 +1262,6 @@ Beispiel: Virtual Hosted Style`,
       quit: 'Verlassen',
       sureQuit:
         'Sind Sie sicher, dass Sie das Team, dem Sie beigetreten sind, verlassen möchten?',
-      secretKey: 'Geheimer Schlüssel',
-      publicKey: 'Öffentlicher Schlüssel',
-      secretKeyMessage: 'Bitte geben Sie den geheimen Schlüssel ein',
-      publicKeyMessage: 'Bitte geben Sie den öffentlichen Schlüssel ein',
-      hostMessage: 'Bitte geben Sie den Host ein',
-      configuration: 'Konfiguration',
-      langfuseDescription:
-        'Traces, Evals, Prompt-Management und Metriken zum Debuggen und Verbessern Ihrer LLM-Anwendung.',
-      viewLangfuseSDocumentation: 'Langfuse-Dokumentation ansehen',
-      view: 'Ansehen',
       modelsToBeAddedTooltip:
         'Wenn Ihr Modellanbieter nicht aufgeführt ist, aber behauptet, „OpenAI-kompatibel“ zu sein, wählen Sie die Karte OpenAI-API-compatible, um das/die entsprechende(n) Modell(e) hinzuzufügen.',
       mcp: 'MCP',

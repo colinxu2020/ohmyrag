@@ -17,6 +17,7 @@ import (
 	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
+	"ragflow/internal/observability"
 	"ragflow/internal/testutil"
 
 	"github.com/glebarez/sqlite"
@@ -476,7 +477,8 @@ func TestRetrievalFirstPageWithRerankModelCallsReranker(t *testing.T) {
 	vectorWeight := 0.3
 	aggs := false
 
-	_, err := service.Retrieval(t.Context(), &RetrievalRequest{
+	ctx, timer := observability.StartRetrieval(t.Context())
+	_, err := service.Retrieval(ctx, &RetrievalRequest{
 		Question:               "alpha",
 		TenantIDs:              []string{"tenant-1"},
 		Page:                   1,
@@ -489,6 +491,10 @@ func TestRetrievalFirstPageWithRerankModelCallsReranker(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Retrieval failed on page 1 with a rerank model: %v", err)
+	}
+	profile := timer.Finish(ctx, "test", true)
+	if !slices.ContainsFunc(profile.Stages, func(s observability.StageTiming) bool { return s.Name == observability.Rerank }) {
+		t.Fatalf("missing model rerank: %+v", profile)
 	}
 	if len(driver.documents) != 1 {
 		t.Fatalf("reranker received %d documents, want 1", len(driver.documents))
@@ -1820,13 +1826,22 @@ func TestRetrievalReturnsNothingWhenDocumentScopeHasNoRelevantContent(t *testing
 	// Every scored pass misses, so Retrieval would once have gone on to scan
 	// the document without a match expression and hand these rows back.
 	docEngine := &unscoredDocScopeEngine{unscoredRows: irrelevantRows}
-	result, err := NewRetrievalService(docEngine, &dao.DocumentDAO{}).Retrieval(t.Context(), &RetrievalRequest{
+	ctx, timer := observability.StartRetrieval(t.Context())
+	result, err := NewRetrievalService(docEngine, &dao.DocumentDAO{}).Retrieval(ctx, &RetrievalRequest{
 		Question: "alpha", TenantIDs: []string{"tenant-1"}, KbIDs: []string{"kb-1"}, DocIDs: []string{"doc-1"},
 		Page: 1, PageSize: 10, VectorSimilarityWeight: new(0.3),
 		EmbeddingModel: &modelModule.EmbeddingModel{ModelDriver: &captureEmbeddingDriver{}},
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	profile := timer.Finish(ctx, "test", true)
+	visits := map[observability.RetrievalStage]int{}
+	for _, stage := range profile.Stages {
+		visits[stage.Name] = stage.Visits
+	}
+	if visits[observability.Embedding] != 1 || visits[observability.Search] != docEngine.scoredCalls || visits[observability.Rerank] != 0 {
+		t.Fatalf("empty retrieval profile = %+v, engine calls = %d", profile, docEngine.scoredCalls)
 	}
 	if docEngine.reachedFilterOnly != 0 {
 		t.Fatalf("filter-only calls = %d, want 0 — no leg may issue a query without a MATCH expression", docEngine.reachedFilterOnly)

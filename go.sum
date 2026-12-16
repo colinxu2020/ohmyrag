@@ -394,8 +394,6 @@ github.com/infiniflow/infinity/go v0.0.0-20261212003242-d24c93833646 h1:TyjUiTvv
 github.com/infiniflow/infinity/go v0.0.0-20261212003242-d24c93833646/go.mod h1:hw3z5AwNFsGy1cdrE0Mfjot2y9jqVHTxBufUx9VzZ+0=
 github.com/infiniflow/onnxruntime_go v1.29.0 h1:pI6v4Bcc7BJdKRF+ZZZkaf4HV6Of6Kl6XryaW2aGbGQ=
 github.com/infiniflow/onnxruntime_go v1.29.0/go.mod h1:dFFL0KdgeeEDXoE9cjrg/ipQg0wEvD0tkGIg2UH0jdE=
-github.com/infiniflow/pebbis v0.1.2 h1:RG1eNPTY6UmjbWC8+17rtI+vDkZrQSqB1/RvAe+PLOw=
-github.com/infiniflow/pebbis v0.1.2/go.mod h1:Wkx6SCWkU8jGuFK/uf59LtcNhBJl3CoiIeUyW2JB55E=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
 github.com/jackc/pgpassfile v1.0.0/go.mod h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg=
 github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=
@@ -706,8 +704,6 @@ github.com/valyala/bytebufferpool v1.0.0 h1:GqA5TC/0021Y/b9FG4Oi9Mr3q7XYx6Kllzaw
 github.com/valyala/bytebufferpool v1.0.0/go.mod h1:6bBcMArwyJ5K/AmCkWv1jt77kVWyCJ6HpOuEn7z0Csc=
 github.com/valyala/fasthttp v1.77.0 h1:6mxBJdHabRmU4Cmw79Uqhgvjzsp6pjOaQk2t8COflzo=
 github.com/valyala/fasthttp v1.77.0/go.mod h1:m8oTPC8riDDky07invpl+Gz3RixnAN5BbwyUuVB5H2o=
-github.com/versity/versitygw v1.11.0 h1:uCgThnHlSGcyz+kY3YlqyueP2j62IUSEdYCxiddGJFs=
-github.com/versity/versitygw v1.11.0/go.mod h1:8l2nFIW9LgAMLjj+M8jVJxJU1QKmTVvXPddFQy2uFqk=
 github.com/wI2L/jsondiff v0.7.0 h1:1lH1G37GhBPqCfp/lrs91rf/2j3DktX6qYAKZkLuCQQ=
 github.com/wI2L/jsondiff v0.7.0/go.mod h1:KAEIojdQq66oJiHhDyQez2x+sRit0vIzC9KeK0yizxM=
 github.com/wasilibs/go-pgquery v0.0.0-20260602005934-b9208c775dfd h1:NrIqAioMCj7FCvqIPG7umnqHucJtEEyXGuWYSDRJF6U=

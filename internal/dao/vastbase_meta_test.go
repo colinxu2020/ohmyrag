@@ -104,7 +104,6 @@ func TestVastbaseUpsertModelsHaveNoReturningFields(t *testing.T) {
 	db := openVastbaseMetaForSQL(t)
 	for _, model := range []interface{}{
 		&entity.SystemSettings{}, // migration version marker upsert
-		&entity.TenantLangfuse{}, // SaveByTenantID upsert
 	} {
 		stmt := &gorm.Statement{DB: db, Dest: model}
 		if err := stmt.Parse(model); err != nil {

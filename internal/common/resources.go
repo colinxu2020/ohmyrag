@@ -31,16 +31,11 @@ const SystemResourceDir = "/usr/share/infinity/resource"
 var resourceMarker = filepath.Join("rag", "huqie.trie")
 
 // ResourceDir returns the directory holding the analyzer dictionaries, WordNet
-// and the spaCy models — the `resource/` tree the desktop app ships.
-//
-// One resolver for both entry points: the packaged app finds the copy inside its
-// bundle, and a CLI run from bin/ finds the tree beside the binary, without
-// either needing RAGFLOW_DICT_PATH set. The order is
+// and the spaCy models. Search order follows below.
 //
 //  1. RAGFLOW_DICT_PATH — an explicit choice, returned as is (even if it is
 //     wrong: the caller's error message names the path it was given);
-//  2. resource/ next to the executable, ../resource, and ../Resources/resource
-//     (the macOS bundle layout, where the binary is Contents/MacOS/<name>);
+//  2. resource/ next to the executable and ../resource;
 //  3. ~/.ragflow/resource, for a per-user install;
 //  4. SystemResourceDir.
 func ResourceDir() string {
@@ -62,7 +57,6 @@ func resourceCandidates() []string {
 		dirs = append(dirs,
 			filepath.Join(exeDir, "resource"),
 			filepath.Join(exeDir, "..", "resource"),
-			filepath.Join(exeDir, "..", "Resources", "resource"),
 		)
 	}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -82,9 +76,7 @@ func hasResourceMarker(dir string) bool {
 // confFilePath resolves a file inside the configuration directory. It reads the
 // same RAGFLOW_CONF_DIR override as internal/utility.ConfDir — either the conf
 // directory itself or the project root containing it — but lives here because
-// utility depends on this package, not the other way round. The desktop shell
-// always exports the variable, so a packaged app finds its copy; a source or
-// deploy tree keeps the working-directory-relative default.
+// utility depends on this package.
 func confFilePath(name string) string {
 	dir := GetEnv(EnvRAGFlowConfDir)
 	if dir == "" {

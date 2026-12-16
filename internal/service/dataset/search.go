@@ -3,17 +3,17 @@ package dataset
 import (
 	"context"
 	"fmt"
-	"strings"
-
-	"ragflow/internal/dao"
-	"ragflow/internal/permission"
 	"slices"
+	"strings"
 
 	"go.uber.org/zap"
 
 	"ragflow/internal/common"
+	"ragflow/internal/dao"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
+	"ragflow/internal/observability"
+	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/service"
 	"ragflow/internal/service/nlp"
@@ -30,11 +30,23 @@ func (d *DatasetService) SearchDataset(ctx context.Context, datasetID string, re
 // (question, datasets, documents returned); results are withheld if the audit
 // cannot be written.
 func (d *DatasetService) SearchDatasets(ctx context.Context, req *service.SearchDatasetsRequest) (*service.SearchDatasetsResponse, error) {
-	resp, err := d.searchDatasets(ctx, req)
-	if err != nil || resp == nil {
-		return resp, err
+	// MCP starts the same profile before it resolves accessible datasets.
+	timer := observability.RetrievalFrom(ctx)
+	ownProfile := timer == nil
+	if ownProfile {
+		ctx, timer = observability.StartRetrieval(ctx)
 	}
-	if err := service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeDisplay, req.DatasetIDs, req.Question, resp.Chunks); err != nil {
+	resp, err := d.searchDatasets(ctx, req)
+	if err == nil && resp != nil {
+		err = service.RecordEmployeeRetrieval(ctx, entity.RetrievalPurposeDisplay, req.DatasetIDs, req.Question, resp.Chunks)
+	}
+	if ownProfile {
+		report := timer.Finish(ctx, "dataset", err == nil && resp != nil)
+		if req.Profile && err == nil && resp != nil {
+			resp.Profile = report
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	return resp, nil
@@ -59,7 +71,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		return nil, err
 	}
 	userID := permission.UserIDFromContext(ctx)
-	common.Info("SearchDatasets started", zap.String("userID", userID), zap.Any("datasets", req.DatasetIDs))
+	timer := observability.RetrievalFrom(ctx)
 
 	page := common.DefaultPage
 	if req.Page != nil {
@@ -139,6 +151,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 
 	// Access check for all datasets in one batch, preserving request order and
 	// the first authorization error.
+	timer.Enter(observability.Permissions)
 	loaded, loadErr := service.LoadAuthorizedKBs(ctx, dao.DB, permission.NewDatabaseChecker(dao.DB), d.kbDAO, datasetIDs, permission.OperationUse)
 	if loadErr != nil {
 		common.Warn("SearchDatasets access denied", zap.String("userID", userID), zap.Error(loadErr))
@@ -161,6 +174,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		kbRecords = append(kbRecords, kb)
 	}
 
+	timer.Enter(observability.Setup)
 	// Check if all kbs have the same embedding model
 	if err := service.ValidateDatasetEmbeddingModels(ctx, dao.DB, kbRecords); err != nil {
 		return nil, err
@@ -267,11 +281,13 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 	if method, _ := metadataFilter["method"].(string); method == "manual" && len(docIDs) == 0 {
 		// A bounded metadata selection can be intersected with the ACL in SQL,
 		// avoiding a full readable-document list before the intersection.
+		timer.Enter(observability.Metadata)
 		meta, metaErr := service.NewMetadataService().GetFlattedMetaByKBs(ctx, datasetIDs)
 		if metaErr == nil {
 			manualCandidates = service.ApplyMetaDataFilter(ctx, metadataFilter, meta, question, nil, nil, datasetIDs)
 			const maxMetadataACLCandidates = 1000
 			if len(manualCandidates) > 0 && len(manualCandidates) <= maxMetadataACLCandidates && manualCandidates[0] != service.NoMatchDocIDSentinel {
+				timer.Enter(observability.Permissions)
 				readableIDs, err := service.ListReadableDocumentIDs(ctx, datasetIDs, manualCandidates)
 				if err != nil {
 					return nil, fmt.Errorf("failed to resolve readable documents: %w", err)
@@ -290,6 +306,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 	coveredAllDocuments := false
 	listedDocuments := 0
 	if !metadataApplied {
+		timer.Enter(observability.Permissions)
 		docIDs, coveredAllDocuments, err = service.ListReadableDocumentScope(ctx, datasetIDs, docIDs)
 		listedDocuments = len(docIDs)
 		if err != nil {
@@ -302,6 +319,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		return &service.SearchDatasetsResponse{Chunks: []map[string]interface{}{}, DocAggs: []map[string]interface{}{}, Labels: &emptyLabels, Total: 0}, nil
 	}
 	if !metadataApplied && len(docIDs) > 0 && manualCandidates != nil {
+		timer.Enter(observability.Metadata)
 		matching := make(map[string]struct{}, len(manualCandidates))
 		for _, id := range manualCandidates {
 			matching[id] = struct{}{}
@@ -315,6 +333,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		}
 	}
 	if !metadataApplied && len(metadataFilter) > 0 && manualCandidates == nil && len(docIDs) > 0 {
+		timer.Enter(observability.Metadata)
 		metadataSvc := service.NewMetadataService()
 		flattedMeta, err := metadataSvc.GetFlattedMetaByKBs(ctx, datasetIDs)
 		if err != nil {
@@ -342,6 +361,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 	elideDocScope := coveredAllDocuments && len(docIDs) == listedDocuments
 
 	// Apply cross_languages and keyword extraction
+	timer.Enter(observability.Preprocess)
 	modifiedQuestion := question
 	if len(crossLanguages) > 0 {
 		translated, err := service.CrossLanguages(ctx, tenantIDs[0], "", question, crossLanguages)
@@ -419,6 +439,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 		filteredChunks = d.searchPassages(ctx, filteredChunks, tenantIDs)
 		docAggs := retrievalResult.DocAggs
 		if _, employee := permission.PrincipalsFromContext(ctx); employee {
+			timer.Enter(observability.Recheck)
 			if _, toModel := permission.ModelProviderFromContext(ctx); toModel {
 				if err := service.RecheckEmployee(ctx); err != nil {
 					return nil, err
@@ -428,10 +449,9 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 			if err != nil {
 				return nil, fmt.Errorf("recheck readable documents: %w", err)
 			}
+			timer.Enter(observability.Postprocess)
 		}
 		formatDatasetSearchChunks(filteredChunks, req.IncludeCompiledChunks)
-
-		common.Info("SearchDatasets completed", zap.String("userID", userID), zap.Any("kbID", datasetIDs), zap.Int64("chunkCount", int64(len(filteredChunks))))
 
 		pyChunks := common.ConvertFloatsToPyFormat(filteredChunks).([]map[string]interface{})
 
@@ -444,6 +464,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 	}
 
 	if len(targets) == 0 {
+		timer.Enter(observability.Models)
 		// Get embedding model
 		var embeddingModel *modelModule.EmbeddingModel
 		if embdRef != "" {
@@ -464,6 +485,7 @@ func (d *DatasetService) searchDatasets(ctx context.Context, req *service.Search
 	}
 
 	resolveModels := func(ctx context.Context) (*nlp.RetrievalModels, error) {
+		timer.Enter(observability.Models)
 		var embeddingModel *modelModule.EmbeddingModel
 		if embdRef != "" {
 			m, rerr := modelFactory.NewEmbeddingModel(permission.WithTenantID(ctx, tenantIDs[0]), embdRef)

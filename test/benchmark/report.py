@@ -46,6 +46,7 @@ def retrieval_report(
     stats: Dict[str, Optional[float]],
     errors: List[str],
     created: Dict[str, str],
+    profile_ms: Optional[dict] = None,
 ) -> str:
     lines = [
         f"Interface: {interface}",
@@ -63,6 +64,11 @@ def retrieval_report(
             *_request_rate_lines(success, failure, total_duration_s),
         ]
     )
+    if profile_ms is not None:
+        lines.append("Server retrieval timings (ms)" if profile_ms else "No server retrieval profiles returned")
+        for name, timing in profile_ms.items():
+            metrics = " ".join(f"{key}={timing[key]:.3f}" for key in ("avg", "min", "p50", "p90", "p95"))
+            lines.append(f"  {name}  n={timing['count']} {metrics}")
     if errors:
         lines.append("Errors: " + "; ".join(errors[:5]))
     return render_report(lines)

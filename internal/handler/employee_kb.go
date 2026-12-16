@@ -6,6 +6,7 @@ import (
 
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
+	"ragflow/internal/observability"
 	"ragflow/internal/permission"
 	"ragflow/internal/service"
 	"ragflow/internal/service/chunk"
@@ -33,11 +34,14 @@ func employeeToolContext(ctx context.Context) (context.Context, error) {
 	return withEmployeeModelProvider(ctx)
 }
 
-func (kb *employeeKB) Search(ctx context.Context, query string, limit int) (string, error) {
-	ctx, err := employeeToolContext(ctx)
+func (kb *employeeKB) Search(ctx context.Context, query string, limit int) (text string, err error) {
+	ctx, err = employeeToolContext(ctx)
 	if err != nil {
 		return "", err
 	}
+	ctx, timer := observability.StartRetrieval(ctx)
+	defer func() { timer.Finish(ctx, "employee_mcp", err == nil) }()
+	timer.Enter(observability.Permissions)
 	ids, err := permission.ModelDatasetIDs(ctx, dao.DB)
 	if err != nil {
 		return "", err
@@ -55,6 +59,7 @@ func (kb *employeeKB) Search(ctx context.Context, query string, limit int) (stri
 	if err != nil {
 		return "", err
 	}
+	timer.Enter(observability.Postprocess)
 	return renderEmployeePassages(result.Chunks)
 }
 

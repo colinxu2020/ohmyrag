@@ -9,6 +9,7 @@ import (
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
 	"ragflow/internal/mcp"
+	"ragflow/internal/observability"
 	"ragflow/internal/permission"
 	"ragflow/internal/server"
 	"ragflow/internal/service"
@@ -87,7 +88,7 @@ func mcpRetrieval(ctx context.Context, ds mcpDatasetService, req mcp.RetrievalRe
 	return mcpRetrievalWithDocs(ctx, ds, document.NewDocumentService(), req)
 }
 
-func mcpRetrievalWithDocs(ctx context.Context, ds mcpDatasetService, docs mcpDocumentService, req mcp.RetrievalRequest) (string, error) {
+func mcpRetrievalWithDocs(ctx context.Context, ds mcpDatasetService, docs mcpDocumentService, req mcp.RetrievalRequest) (text string, err error) {
 	if permission.UserIDFromContext(ctx) == "" {
 		return "", permission.ErrUnauthenticated
 	}
@@ -98,10 +99,13 @@ func mcpRetrievalWithDocs(ctx context.Context, ds mcpDatasetService, docs mcpDoc
 	if err := validateRetrievalWindow(req.Page, req.PageSize); err != nil {
 		return "", err
 	}
+	ctx, timer := observability.StartRetrieval(ctx)
+	defer func() { timer.Finish(ctx, "mcp", err == nil) }()
 	// Resolve dataset IDs: if none provided, fetch ALL accessible datasets
 	// across all pages (matching Python _fetch_all_datasets behaviour).
 	datasetIDs := req.DatasetIDs
 	if len(datasetIDs) == 0 {
+		timer.Enter(observability.Permissions)
 		ids, err := fetchAllDatasetIDs(func(page, pageSize int) ([]map[string]interface{}, int64, error) {
 			data, total, _, err := ds.ListDatasets(ctx,
 				"", "", page, pageSize, []dao.OrderTerm{{Column: "create_time", Desc: true}},
@@ -162,6 +166,7 @@ func mcpRetrievalWithDocs(ctx context.Context, ds mcpDatasetService, docs mcpDoc
 		return "", err
 	}
 
+	timer.Enter(observability.Postprocess)
 	// Metadata reads use the same authorized service paths as the REST API.
 	datasetNames := make(map[string]string)
 	documentMetadata := make(map[string]map[string]any)

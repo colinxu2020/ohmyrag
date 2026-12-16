@@ -488,9 +488,7 @@ def infinity_package_asset(tag, goos, goarch, checksums, formats):
 
 
 INFINITY_REQUIRED_FILES = (
-    "usr/lib/libinfinity_embedded.a",
     "usr/lib/librag_analyzer.a",
-    "usr/include/infinity/infinity_embedded.h",
     "usr/include/infinity/rag_analyzer_c_api.h",
     "usr/share/infinity-dev/resource/rag/huqie.trie",
     "usr/share/infinity-dev/resource/opencc/zht2zhs.ini",

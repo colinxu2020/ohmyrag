@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import {
   useAgreeTenant,
-  useDeleteLangfuseConfig,
   useDeleteTenantUser,
   useFetchSystemVersion,
   useFetchTenantInfo,
@@ -11,7 +10,6 @@ import {
 
 const mockGetSystemVersion = jest.fn();
 const mockGetTenantInfo = jest.fn();
-const mockDeleteLangfuseConfig = jest.fn();
 const mockRemoveToken = jest.fn();
 const mockDeleteTenantUser = jest.fn();
 const mockAgreeTenant = jest.fn();
@@ -22,7 +20,6 @@ jest.mock('@/services/user-service', () => ({
   __esModule: true,
   default: {
     getSystemVersion: () => mockGetSystemVersion(),
-    deleteLangfuseConfig: () => mockDeleteLangfuseConfig(),
     removeToken: (...args: unknown[]) => mockRemoveToken(...args),
     getTenantInfo: () => mockGetTenantInfo(),
   },
@@ -135,25 +132,6 @@ it('reads the system version from data.version', async () => {
   expect(result.current.version).toBe('v1.2.3');
   expect(result.current.loading).toBe(false);
 });
-
-it.each(['success', 'Have not record any Langfuse keys.'])(
-  'handles Langfuse deletion without data: %s',
-  async (message) => {
-    mockDeleteLangfuseConfig.mockResolvedValue({
-      data: { code: 0, message },
-    });
-    const { result } = renderHook(() => useDeleteLangfuseConfig(), {
-      wrapper: createWrapper(),
-    });
-
-    await act(async () => {
-      expect(await result.current.deleteLangfuseConfig()).toBe(0);
-    });
-
-    expect(mockSuccess).toHaveBeenCalledWith('message.deleted');
-    expect(mockWarning).not.toHaveBeenCalled();
-  },
-);
 
 it.each([0, 102])(
   'uses code %s for acknowledgments without data',

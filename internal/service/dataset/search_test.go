@@ -88,6 +88,7 @@ func TestSearchDatasetRequestToSearchDatasetsRequest(t *testing.T) {
 	rerankID := "rerank-1"
 	includeKnowledgeCompilation := false
 	req := &service.SearchDatasetRequest{
+		Profile:                true,
 		Question:               "hello world",
 		Page:                   &page,
 		PageSize:               &pageSize,
@@ -111,7 +112,7 @@ func TestSearchDatasetRequestToSearchDatasetsRequest(t *testing.T) {
 	if len(converted.DatasetIDs) != 1 || converted.DatasetIDs[0] != "dataset-1" {
 		t.Fatalf("dataset_ids=%v want [dataset-1]", converted.DatasetIDs)
 	}
-	if converted.Question != req.Question || converted.Page != req.Page || converted.PageSize != req.PageSize {
+	if !converted.Profile || converted.Question != req.Question || converted.Page != req.Page || converted.PageSize != req.PageSize {
 		t.Fatalf("converted request did not preserve pagination/question fields: %#v", converted)
 	}
 	if len(converted.DocumentIDs) != 2 || converted.DocumentIDs[0] != "doc-1" || converted.DocumentIDs[1] != "doc-2" {

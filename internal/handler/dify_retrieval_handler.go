@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"ragflow/internal/dao"
+	"ragflow/internal/observability"
 	"ragflow/internal/permission"
 	"strconv"
 	"strings"
@@ -227,7 +228,11 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 		return
 	}
 
-	ctx := c.Request.Context()
+	retrievalCtx, timer := observability.StartRetrieval(c.Request.Context())
+	success := false
+	defer func() { timer.Finish(retrievalCtx, "dify", success) }()
+	timer.Enter(observability.Permissions)
+	ctx := retrievalCtx
 	kb, err := h.kbSvc.GetKnowledgebaseByID(ctx, req.KnowledgeID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -261,6 +266,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 		pageSize = *topK
 	}
 
+	timer.Enter(observability.Models)
 	// Get embedding model
 	ctx = permission.WithTenantID(ctx, kb.TenantID)
 	embModel, err := h.modelFactory.NewEmbeddingModel(ctx, kb.EmbdID)
@@ -273,6 +279,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 	// the same as the dataset retrieval path. Only conditions that were
 	// actually supplied, and matched nothing, narrow the search to the
 	// no-match sentinel.
+	timer.Enter(observability.Metadata)
 	metas, metaErr := h.metadataSvc.GetFlattedMetaByKBs(ctx, []string{req.KnowledgeID})
 	var docIDs []string
 	if metaErr == nil && req.MetadataCondition != nil && len(req.MetadataCondition.Conditions) > 0 {
@@ -286,6 +293,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 			docIDs = []string{service.NoMatchDocIDSentinel}
 		}
 	}
+	timer.Enter(observability.Permissions)
 	docIDs, err = service.ListReadableDocumentIDs(ctx, []string{req.KnowledgeID}, docIDs)
 	if err != nil {
 		common.Respond(c, http.StatusInternalServerError, common.CodeServerError, nil, fmt.Sprintf("failed to resolve readable documents: %v", err))
@@ -300,6 +308,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 	// rank-feature clause", while a nil pointer would let the nlp layer substitute
 	// its {pagerank_fea: 10} default and add a clause the reference never sends.
 	kbs := []*entity.Knowledgebase{kb}
+	timer.Enter(observability.Preprocess)
 	rankFeature := h.metadataSvc.LabelQuestion(ctx, req.Query, kbs)
 
 	// Chunk retrieval. Without RerankCandidatesCount the service defaults the
@@ -322,7 +331,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 	}
 	sr.RankFeature = &rankFeature
 
-	result, err := h.retrievalSvc.Retrieval(c.Request.Context(), sr)
+	result, err := h.retrievalSvc.Retrieval(retrievalCtx, sr)
 	if err != nil {
 		if strings.Contains(err.Error(), "not_found") {
 			common.Respond(c, http.StatusNotFound, common.CodeNotFound, nil, "No chunk found! Check the chunk status please!")
@@ -335,6 +344,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 	// Enrich with child chunks
 	chunks := nlp.RetrievalByChildren(result.Chunks, []string{kb.TenantID}, h.docEngine, c.Request.Context())
 	if _, employee := permission.PrincipalsFromContext(ctx); employee {
+		timer.Enter(observability.Recheck)
 		var recheckErr error
 		if chunks, _, recheckErr = service.RecheckReadableHits(ctx, []string{req.KnowledgeID}, chunks, nil); recheckErr != nil {
 			common.Respond(c, http.StatusInternalServerError, common.CodeServerError, nil, recheckErr.Error())
@@ -350,6 +360,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 	hasMetadataFilter := req.MetadataCondition != nil && len(req.MetadataCondition.Conditions) > 0
 	canReadWholeDataset := false
 	if req.UseKG && !hasMetadataFilter && len(readableDocumentIDs) > 0 {
+		timer.Enter(observability.Recheck)
 		var totalDocuments int64
 		if err := dao.DB.WithContext(ctx).Model(&entity.Document{}).
 			Where("kb_id = ?", req.KnowledgeID).Count(&totalDocuments).Error; err != nil {
@@ -359,6 +370,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 		}
 	}
 	if req.UseKG && canReadWholeDataset {
+		timer.Enter(observability.Graph)
 		chatModel, kgErr := h.modelFactory.NewDefaultChatModel(ctx)
 		if kgErr != nil {
 			common.Warn("KG retrieval: failed to get chat model", zap.String("kbID", req.KnowledgeID), zap.Error(kgErr))
@@ -380,6 +392,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 	}
 
 	// Collect doc IDs and fetch documents
+	timer.Enter(observability.Postprocess)
 	docIDSet := make(map[string]struct{})
 	for _, ch := range chunks {
 		if docID, ok := ch["doc_id"].(string); ok && docID != "" {
@@ -457,6 +470,7 @@ func (h *DifyRetrievalHandler) Retrieval(c *gin.Context) {
 		common.Respond(c, http.StatusInternalServerError, common.CodeServerError, nil, err.Error())
 		return
 	}
+	success = true
 	c.JSON(http.StatusOK, gin.H{"records": records})
 }
 

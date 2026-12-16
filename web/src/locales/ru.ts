@@ -1330,16 +1330,6 @@ export default {
       quit: 'Выйти',
       sureQuit:
         'Вы уверены, что хотите выйти из команды, к которой присоединились?',
-      secretKey: 'Секретный ключ',
-      publicKey: 'Публичный ключ',
-      secretKeyMessage: 'Пожалуйста, введите секретный ключ',
-      publicKeyMessage: 'Пожалуйста, введите публичный ключ',
-      hostMessage: 'Пожалуйста, введите хост',
-      configuration: 'Конфигурация',
-      langfuseDescription:
-        'Трассировки, оценки, управление промптами и метрики для отладки и улучшения вашего LLM приложения.',
-      viewLangfuseSDocumentation: 'Посмотреть документацию Langfuse',
-      view: 'Просмотр',
       modelsToBeAddedTooltip:
         'Если ваш провайдер моделей не указан, но заявляет о "совместимости с OpenAI-API", выберите карточку OpenAI-API-compatible, чтобы добавить соответствующие модели. ',
       mcp: 'MCP',

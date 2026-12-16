@@ -14,17 +14,10 @@ jest.mock(
 
 jest.mock('@/components/api-service/overview/api-content', () => ({
   __esModule: true,
-  default: ({
-    source,
-    footer,
-  }: {
-    source: string;
-    footer?: React.ReactNode;
-  }) => (
+  default: ({ source }: { source: string }) => (
     <div>
       <div>API content</div>
       <div>{source}</div>
-      {footer}
     </div>
   ),
 }));
@@ -32,10 +25,6 @@ jest.mock('@/components/api-service/overview/api-content', () => ({
 jest.mock('@/components/api-service/api-key-modal', () => ({
   __esModule: true,
   default: () => <div>API key modal</div>,
-}));
-
-jest.mock('@/pages/user-setting/setting-model/langfuse', () => ({
-  LangfuseCard: () => <div>Langfuse configuration</div>,
 }));
 
 describe('ApiPage', () => {
@@ -58,7 +47,6 @@ describe('ApiPage', () => {
 
     expect(screen.getByText('API content')).toBeInTheDocument();
     expect(screen.getByText('OSS API documentation')).toBeInTheDocument();
-    expect(screen.getByText('Langfuse configuration')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'common.close' }));
 
     expect(screen.getByText('Datasets page')).toBeInTheDocument();

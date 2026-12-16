@@ -46,6 +46,26 @@ def summarize(values: List[float]) -> dict:
     }
 
 
+def summarize_profiles(samples: List[RetrievalSample]) -> dict:
+    """Use one accumulated duration per stage per successful request."""
+    durations: dict[str, list[float]] = {}
+    for sample in samples:
+        if sample.error is not None or not isinstance(sample.response, dict):
+            continue
+        data = sample.response.get("data")
+        profile = data.get("profile") if isinstance(data, dict) else None
+        if not isinstance(profile, dict) or not isinstance(profile.get("stages"), list):
+            continue
+        values = {"total": profile.get("total_ms")}
+        for stage in profile["stages"]:
+            if isinstance(stage, dict) and isinstance(stage.get("name"), str):
+                values.setdefault(stage["name"], stage.get("duration_ms"))
+        for name, ms in values.items():
+            if type(ms) in (int, float) and math.isfinite(ms) and ms >= 0:
+                durations.setdefault(name, []).append(ms)
+    return {name: summarize(values) for name, values in durations.items()}
+
+
 def request_rates(success: int, failure: int, total_duration_s: float | None) -> dict:
     """Separate attempted throughput from successfully completed work."""
     total = success + failure

@@ -11,19 +11,12 @@
 // Usage:
 //
 //	go run ./tools/machorename --redefine-syms=rename.map librag_tokenizer_c_api.a
-//	go run ./tools/machorename --list-syms libinfinity_embedded.a
 //
 // The map file holds one `old new` pair per line, exactly like objcopy's
 // --redefine-syms. Every renamed symbol is pointed at its new name appended to
 // the member's string table, so no section, relocation or symbol index moves.
 // Member sizes change, therefore the archive's table of contents is dropped
 // and regenerated with ranlib (part of the base macOS toolchain).
-//
-// --list-syms prints the archive's defined external symbols, which is how the
-// build writes that map for a big third-party archive: Apple's nm refuses the
-// objects a recent Rust staticlib carries ("Not an int attribute"), so it would
-// silently leave symbols out of the map. The listing goes through this tool's
-// own Mach-O reader instead.
 package main
 
 import (
@@ -59,39 +52,21 @@ const (
 	lcSymtab     = 0x2
 	nlist64Len   = 16
 	nlist32Len   = 12
-	// nlist.n_type bits and values.
-	nStab     = 0xe0 // N_STAB: a debug entry, not a real symbol
-	nTypeMask = 0x0e // N_TYPE
-	nUndef    = 0x0  // N_UNDF, the only N_TYPE value that defines nothing
-	nExt      = 0x01 // N_EXT
 )
 
 func main() {
 	mapPath := flag.String("redefine-syms", "", "file holding one `old new` symbol pair per line")
-	listSyms := flag.Bool("list-syms", false, "print the defined external symbols, one per line, instead of renaming")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(),
-			"usage: machorename --redefine-syms=rename.map <archive>\n"+
-				"       machorename --list-syms <archive>\n")
+			"usage: machorename --redefine-syms=rename.map <archive>\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if flag.NArg() != 1 || (*mapPath == "" && !*listSyms) {
+	if flag.NArg() != 1 || *mapPath == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
 	archivePath := flag.Arg(0)
-
-	if *listSyms {
-		syms, err := archiveSymbols(archivePath)
-		if err != nil {
-			fatal(err)
-		}
-		for _, name := range syms {
-			fmt.Println(name)
-		}
-		return
-	}
 
 	renames, err := readRenameMap(*mapPath)
 	if err != nil {
@@ -376,65 +351,6 @@ func thinSymtab(obj []byte) (symtabInfo, error) {
 		p += cmdsize
 	}
 	return st, nil
-}
-
-// objectSymbols lists the symbols one object defines and exports (defined,
-// external, not a debug entry).
-func objectSymbols(obj []byte) ([]string, error) {
-	st, err := thinSymtab(obj)
-	if err != nil {
-		return nil, err
-	}
-	if st.cmdOffset < 0 {
-		return nil, nil
-	}
-	if int(st.stroff)+int(st.strsize) > len(obj) || int(st.symoff)+int(st.nsyms)*st.nlistSize > len(obj) {
-		return nil, errors.New("symbol table outside the object")
-	}
-	strtab := obj[st.stroff : st.stroff+st.strsize]
-	names := make([]string, 0, st.nsyms)
-	for i := 0; i < int(st.nsyms); i++ {
-		e := int(st.symoff) + i*st.nlistSize
-		nType := obj[e+4]
-		if nType&nStab != 0 || nType&nExt == 0 || nType&nTypeMask == nUndef {
-			continue
-		}
-		strx := st.order.Uint32(obj[e : e+4])
-		if strx >= st.strsize {
-			continue
-		}
-		name, _, _ := strings.Cut(string(strtab[strx:]), "\x00")
-		names = append(names, name)
-	}
-	return names, nil
-}
-
-// archiveSymbols lists the defined external symbols of every Mach-O member.
-func archiveSymbols(path string) ([]string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	members, err := parseArchive(data)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	var out []string
-	for _, m := range members {
-		if isTableOfContents(m.name) {
-			continue
-		}
-		names, err := objectSymbols(m.object)
-		if err != nil {
-			if errors.Is(err, errNotMachO) {
-				fmt.Fprintf(os.Stderr, "machorename: warning: %s: %v\n", m.name, err)
-				continue
-			}
-			return nil, fmt.Errorf("%s: %w", m.name, err)
-		}
-		out = append(out, names...)
-	}
-	return out, nil
 }
 
 // renameObject rewrites the symbol names of one Mach-O object. New names are

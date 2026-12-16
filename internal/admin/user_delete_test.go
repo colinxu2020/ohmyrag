@@ -60,7 +60,7 @@ func TestDeleteUserCleanupWarningsPrecedeDone(t *testing.T) {
 		&entity.KnowledgeCompileDataset{}, &entity.WikiDocumentDirty{}, &entity.PipelineOperationLog{},
 		&entity.IngestionTask{}, &entity.IngestionTaskLog{},
 		&entity.TenantModelProvider{}, &entity.TenantModelInstance{}, &entity.TenantModel{},
-		&entity.TenantLangfuse{}, &entity.APIToken{}, &entity.InvitationCode{},
+		&entity.APIToken{}, &entity.InvitationCode{},
 	}
 	models = append(models, fileCommitAdminTestModels()...)
 	db := testutil.SetupTestDB(t, models...)
