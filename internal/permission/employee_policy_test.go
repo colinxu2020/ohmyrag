@@ -18,6 +18,7 @@ package permission
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"testing"
@@ -322,6 +323,11 @@ func TestInactiveEmployeeDocumentsAgreeAcrossReadPaths(t *testing.T) {
 	if err := w.db.Model(&entity.Document{}).Where("id = ?", "sales-1").Update("status", string(entity.StatusInvalid)).Error; err != nil {
 		t.Fatal(err)
 	}
+	// boss holds a grant, so the inactive status is the only thing hiding the document.
+	if err := w.db.Create(&entity.ResourceGrant{ID: "g-boss-sales", ResourceKind: entity.GrantResourceDataset,
+		ResourceID: "ds-sales", PrincipalTag: "u:boss"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	for _, ctx := range []context.Context{as("alice", alice), toModel(as("boss", boss), "deepseek")} {
 		if w.readable(ctx, ResourceKindDocument, "sales-1") || len(w.readableDocuments(ctx, []string{"sales-1"})) != 0 {
 			t.Fatal("inactive document readable")
@@ -357,6 +363,14 @@ func TestRequiredDatasetGroupAppliesBeforeAllGrants(t *testing.T) {
 	requireFinanceGroup(t, w)
 	wrong := boss
 	wrong.Tags = []string{"u:" + requiredGroup, "d:" + requiredGroup, "g:tests", "g:22222222-2222-4222-8222-222222222222"}
+	// Everyone holds a grant, so only the required group can block them.
+	for i, tag := range []string{"u:bob", "u:boss", "u:" + requiredGroup} {
+		grant := &entity.ResourceGrant{ID: fmt.Sprintf("test-own-%d", i), ResourceKind: entity.GrantResourceDataset,
+			ResourceID: "ds-finance", PrincipalTag: tag}
+		if err := w.db.Create(grant).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, p := range []Principals{alice, bob, boss, wrong} {
 		ctx := as(p.EmployeeID, p)
 		if slices.Contains(w.listedDatasets(ctx), "ds-finance") || w.readable(ctx, ResourceKindDataset, "ds-finance") ||
