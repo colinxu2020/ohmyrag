@@ -52,7 +52,11 @@ func TestModelBoundReadsHonourAllowedProviders(t *testing.T) {
 		t.Error("CheckResource must agree with the scope: fin-2 never goes to a model")
 	}
 
-	// Managers are bound by the providers too; list matching handles every position.
+	// A manager with a grant is bound by the providers too; list matching handles every position.
+	if err := w.db.Create(&entity.ResourceGrant{ID: "g-fin", ResourceKind: entity.GrantResourceDataset,
+		ResourceID: "ds-finance", PrincipalTag: "d:dept-fin"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	bob := as("bob", bob)
 	for _, provider := range []string{"deepseek", "openai"} {
 		if got := w.readableDocuments(toModel(bob, provider), nil); !slices.Equal(got, []string{"fin-1"}) {
@@ -99,7 +103,7 @@ func TestModelDatasetIDsExcludeDisplayOnlyDatasets(t *testing.T) {
 		{toModel(as("alice", alice), "deepseek"), []string{"ds-sales"}},
 		{toModel(as("alice", alice), "openai"), nil},
 		{toModel(as("eve", eve), "deepseek"), nil},
-		{toModel(as("boss", boss), "deepseek"), []string{"ds-finance", "ds-sales"}},
+		{toModel(as("boss", boss), "deepseek"), nil},
 	}
 	for _, tc := range tests {
 		got, err := ModelDatasetIDs(tc.ctx, w.db)
@@ -109,5 +113,106 @@ func TestModelDatasetIDsExcludeDisplayOnlyDatasets(t *testing.T) {
 	}
 	if _, err := ModelDatasetIDs(as("alice", alice), w.db); err == nil {
 		t.Fatal("unbound destination accepted")
+	}
+}
+
+// Passages for a model follow the asker's own grants. Managing a dataset
+// gives no extra reach there; the management paths keep it.
+func TestModelBoundReadsIgnoreManagement(t *testing.T) {
+	w := newGrantWorld(t)
+	bob := as("bob", bob) // manages ds-finance, which has no dataset grants
+	if got := w.readableDocuments(toModel(bob, "deepseek"), nil); len(got) != 0 {
+		t.Errorf("to a model bob gets %v, want nothing without a grant", got)
+	}
+	if w.readable(toModel(bob, "deepseek"), ResourceKindDocument, "fin-1") {
+		t.Error("CheckResource must agree: managing ds-finance does not open fin-1 to a model")
+	}
+	if got := w.readableDocuments(bob, nil); !slices.Equal(got, []string{"fin-1", "fin-2"}) {
+		t.Errorf("for management bob reads %v, want fin-1 fin-2", got)
+	}
+	if w.readable(toModel(bob, "deepseek"), ResourceKindDataset, "ds-finance") {
+		t.Error("to a model managing ds-finance does not make the dataset readable")
+	}
+	if !w.readable(bob, ResourceKindDataset, "ds-finance") {
+		t.Error("for management bob reads ds-finance")
+	}
+
+	boss := as("boss", boss)
+	if got := w.readableDocuments(toModel(boss, "deepseek"), nil); len(got) != 0 {
+		t.Errorf("to a model the super admin gets %v, want nothing without a grant", got)
+	}
+	if got := w.readableDocuments(boss, nil); !slices.Equal(got, []string{"fin-1", "fin-2", "sales-1", "sales-2"}) {
+		t.Errorf("for management the super admin reads %v", got)
+	}
+	if ids, err := ModelDatasetIDs(toModel(boss, "deepseek"), w.db); err != nil || len(ids) != 0 {
+		t.Errorf("discovery for the super admin = %v, %v; want none", ids, err)
+	}
+	if w.readable(toModel(boss, "deepseek"), ResourceKindDataset, "ds-finance") {
+		t.Error("to a model the super admin does not read ds-finance without a grant")
+	}
+	if !w.readable(boss, ResourceKindDataset, "ds-finance") {
+		t.Error("for management the super admin reads ds-finance")
+	}
+	for _, id := range []string{"fin-1", "sales-1"} {
+		if w.readable(toModel(boss, "deepseek"), ResourceKindDocument, id) {
+			t.Errorf("to a model the super admin must not read %s without a grant", id)
+		}
+	}
+}
+
+// Dataset listings follow the same rule: with a model, management lists nothing.
+func TestModelBoundDatasetListingsIgnoreManagement(t *testing.T) {
+	w := newGrantWorld(t)
+	bob, boss := as("bob", bob), as("boss", boss)
+	if got := w.listedDatasets(toModel(bob, "deepseek")); len(got) != 0 {
+		t.Errorf("to a model bob lists %v, want nothing without a grant", got)
+	}
+	if got := w.listedDatasets(toModel(boss, "deepseek")); len(got) != 0 {
+		t.Errorf("to a model the super admin lists %v, want nothing without a grant", got)
+	}
+	if got := w.listedDatasets(bob); !slices.Equal(got, []string{"ds-finance"}) {
+		t.Errorf("for management bob lists %v, want ds-finance", got)
+	}
+	if got := w.listedDatasets(boss); !slices.Equal(got, []string{"ds-finance", "ds-sales"}) {
+		t.Errorf("for management the super admin lists %v, want both company datasets", got)
+	}
+
+	for _, g := range []*entity.ResourceGrant{
+		{ID: "g-fin", ResourceKind: entity.GrantResourceDataset, ResourceID: "ds-finance", PrincipalTag: "d:dept-fin"},
+		{ID: "g-boss", ResourceKind: entity.GrantResourceDataset, ResourceID: "ds-sales", PrincipalTag: "u:boss"},
+	} {
+		if err := w.db.Create(g).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := w.listedDatasets(toModel(bob, "deepseek")); !slices.Equal(got, []string{"ds-finance"}) {
+		t.Errorf("to a model bob with a grant lists %v, want ds-finance", got)
+	}
+	if got := w.listedDatasets(toModel(boss, "deepseek")); !slices.Equal(got, []string{"ds-sales"}) {
+		t.Errorf("to a model the super admin with a grant lists %v, want ds-sales", got)
+	}
+	if got := w.listedDatasets(bob); !slices.Equal(got, []string{"ds-finance"}) {
+		t.Errorf("management listing for bob changed: %v", got)
+	}
+	if got := w.listedDatasets(boss); !slices.Equal(got, []string{"ds-finance", "ds-sales"}) {
+		t.Errorf("management listing for the super admin changed: %v", got)
+	}
+}
+
+func TestModelBoundManagersReadWhatIsGrantedToThem(t *testing.T) {
+	w := newGrantWorld(t)
+	for _, g := range []*entity.ResourceGrant{
+		{ID: "g-fin", ResourceKind: entity.GrantResourceDataset, ResourceID: "ds-finance", PrincipalTag: "d:dept-fin"},
+		{ID: "g-boss", ResourceKind: entity.GrantResourceDataset, ResourceID: "ds-sales", PrincipalTag: "u:boss"},
+	} {
+		if err := w.db.Create(g).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := w.readableDocuments(toModel(as("bob", bob), "deepseek"), nil); !slices.Equal(got, []string{"fin-1"}) {
+		t.Errorf("bob with a department grant gets %v, want fin-1 (fin-2 overrides to alice only)", got)
+	}
+	if got := w.readableDocuments(toModel(as("boss", boss), "deepseek"), nil); !slices.Equal(got, []string{"sales-1"}) {
+		t.Errorf("super admin with a personal grant gets %v, want sales-1 (sales-2 overrides with no grants)", got)
 	}
 }

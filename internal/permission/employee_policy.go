@@ -32,7 +32,12 @@ package permission
 //   - when the passages go to a cloud model (WithModelProvider), a document is
 //     readable only if that model is among its allowed providers (the
 //     document's own list when it overrides, otherwise its dataset's). This
-//     holds for managers too.
+//     holds for managers too;
+//   - management gives no read access there: super admins and department
+//     admins need a matching grant like anyone else. Management pages, file
+//     lists and grant editing (requests without a model) keep the manage
+//     rights above. Raw files and folders are management-only: no model-bound
+//     path opens them, and their check does not look at the model marker.
 //
 // Two paths enforce the same rule and must stay in step:
 //   - databaseSource.GetResources shapes each dataset/document Resource for the
@@ -85,7 +90,8 @@ func (p *ohmyragPolicy) QueryScope(ctx context.Context, query ScopeQuery) (Query
 	tenantID := strings.TrimSpace(TenantIDFromContext(ctx))
 	switch {
 	case query.Kind == ResourceKindDataset && query.Parent.ID == "" && query.Parent.Kind == "":
-		return employeeDatasetReadScope(source.db, principals, tenantID), true, nil
+		_, toModel := ModelProviderFromContext(ctx)
+		return employeeDatasetReadScope(source.db, principals, tenantID, toModel), true, nil
 	case query.Kind == ResourceKindDocument && query.Parent.Kind == ResourceKindDataset && strings.TrimSpace(query.Parent.ID) != "":
 		provider, toModel := ModelProviderFromContext(ctx)
 		scope := employeeDocumentReadScope(source.db, principals, tenantID, toModel).Intersect(QueryScope{apply: func(q *gorm.DB) *gorm.DB {
@@ -108,11 +114,12 @@ func orNone(values []string) []string {
 }
 
 // employeeDatasetReadScope limits a knowledgebase query to datasets the employee may read.
-func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID string) QueryScope {
+// For a model (toModel) management opens nothing: only the grant clauses count.
+func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID string, toModel bool) QueryScope {
 	return QueryScope{apply: func(query *gorm.DB) *gorm.DB {
 		query = query.Where("knowledgebase.status = ? AND knowledgebase.tenant_id = ?", string(entity.StatusValid), tenantID)
 		query = RequireDatasetGroup(query, principals)
-		if principals.SuperAdmin {
+		if principals.SuperAdmin && !toModel {
 			return query
 		}
 		datasetGrant := db.Model(&entity.ResourceGrant{}).Select("1").
@@ -123,6 +130,9 @@ func employeeDatasetReadScope(db *gorm.DB, principals Principals, tenantID strin
 				entity.GrantResourceDocument).
 			Where("document.kb_id = knowledgebase.id AND document.acl_mode = ? AND document.status = ? AND document_grant.principal_tag IN ?",
 				entity.ACLModeOverride, string(entity.StatusValid), orNone(principals.Tags))
+		if toModel {
+			return query.Where("(EXISTS (?) OR EXISTS (?))", datasetGrant, overridingDocument)
+		}
 		return query.Where("(knowledgebase.owner_department_id IN ? OR EXISTS (?) OR EXISTS (?))",
 			orNone(principals.ManagedDepartmentIDs), datasetGrant, overridingDocument)
 	}}
@@ -155,7 +165,8 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 		if toModel {
 			query = query.Where("document.status = ?", string(entity.StatusValid))
 		}
-		if !principals.SuperAdmin {
+		// Management gives no read access to a model: there only grants count.
+		if toModel || !principals.SuperAdmin {
 			grant := db.Model(&entity.ResourceGrant{}).Select("1").
 				Where("resource_grant.principal_tag IN ? AND ("+
 					"(document.acl_mode = ? AND resource_grant.resource_kind = ? AND resource_grant.resource_id = document.id) OR "+
@@ -163,8 +174,13 @@ func employeeDocumentReadScope(db *gorm.DB, principals Principals, tenantID stri
 					orNone(principals.Tags),
 					entity.ACLModeOverride, entity.GrantResourceDocument,
 					entity.ACLModeOverride, entity.GrantResourceDataset)
-			dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR (document.status = ? AND EXISTS (?)))",
-				orNone(principals.ManagedDepartmentIDs), string(entity.StatusValid), grant)
+			if toModel {
+				// The outer query already requires a valid document for a model.
+				dataset = dataset.Where("EXISTS (?)", grant)
+			} else {
+				dataset = dataset.Where("(knowledgebase.owner_department_id IN ? OR (document.status = ? AND EXISTS (?)))",
+					orNone(principals.ManagedDepartmentIDs), string(entity.StatusValid), grant)
+			}
 		}
 		return RequireDocumentGroups(query, principals).Where("EXISTS (?)", dataset)
 	}}
@@ -298,11 +314,14 @@ func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Princi
 	if err != nil {
 		return nil, err
 	}
+	// Passages for a model follow grants only: management does not make a
+	// dataset or document readable there.
+	provider, toModel := ModelProviderFromContext(ctx)
 	for i, resource := range resources {
 		switch resource.Ref.Kind {
 		case ResourceKindDataset:
 			id := resource.Ref.ID
-			resources[i] = employeeResource(resource, userID, facts.manages[id],
+			resources[i] = employeeResource(resource, userID, facts.manages[id] && !toModel,
 				facts.datasetGranted[id] || facts.overrideReadable[id])
 		case ResourceKindDocument:
 			document := documentsByID[resource.Ref.ID]
@@ -314,7 +333,6 @@ func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Princi
 				resources[i] = employeeResource(resource, userID, false, false)
 				continue
 			}
-			provider, toModel := ModelProviderFromContext(ctx)
 			active := document.Status != nil && *document.Status == string(entity.StatusValid)
 			if (!active && (toModel || !facts.manages[document.KbID])) ||
 				(toModel && !documentAllowsProvider(document, dataset, provider)) {
@@ -325,7 +343,7 @@ func (s *databaseSource) shapeForEmployee(ctx context.Context, principals Princi
 			if document.ACLMode == entity.ACLModeOverride {
 				readable = facts.documentGranted[document.ID]
 			}
-			resources[i] = employeeResource(resource, userID, facts.manages[document.KbID], readable)
+			resources[i] = employeeResource(resource, userID, facts.manages[document.KbID] && !toModel, readable)
 		case ResourceKindFile, ResourceKindFolder:
 			linked := fileDatasetIDs[resource.Ref.ID]
 			if len(linked) == 0 {
