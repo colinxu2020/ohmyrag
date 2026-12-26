@@ -79,6 +79,11 @@ type ACLView struct {
 	NamesUnavailable bool       `json:"names_unavailable,omitempty"`
 	ResourceKind     string     `json:"resource_kind"`
 	ResourceID       string     `json:"resource_id"`
+	// This dataset prerequisite is independent of grants and cannot be edited here.
+	DatasetGroupRequired bool   `json:"dataset_group_required"`
+	DatasetGroupName     string `json:"dataset_group_name,omitempty"`
+	// A shared source can require membership in other groups too.
+	SourceGroupRequired bool `json:"source_group_required,omitempty"`
 	// DatasetID is the dataset a document belongs to.
 	DatasetID string `json:"dataset_id,omitempty"`
 	// OwnerDepartment is the department that manages a dataset.
@@ -114,9 +119,24 @@ func NewACLService() *ACLService { return &ACLService{} }
 type aclError struct {
 	code    common.ErrorCode
 	message string
+	refusal *GrantRefusal
 }
 
 func (e *aclError) Error() string { return e.message }
+
+// GrantRefusal identifies a submitted reader, never a directory record.
+type GrantRefusal struct {
+	ACLGrant
+	Reason string `json:"reason"`
+}
+
+func RejectedGrant(err error) *GrantRefusal {
+	var failure *aclError
+	if stderrors.As(err, &failure) {
+		return failure.refusal
+	}
+	return nil
+}
 
 func aclFail(code common.ErrorCode, format string, args ...any) (*ACLView, common.ErrorCode, error) {
 	return nil, code, &aclError{code: code, message: fmt.Sprintf(format, args...)}
@@ -287,16 +307,21 @@ func validateGrants(ctx context.Context, principals permission.Principals, curre
 	for _, principal := range found {
 		byTag[phase1.Tag(principal.Type, principal.ID)] = principal
 	}
-	for _, tag := range tags {
+	for i, tag := range tags {
 		principal, ok := byTag[tag]
+		rejected := func(code common.ErrorCode, reason, message string) error {
+			return &aclError{code: code, message: message + tag, refusal: &GrantRefusal{
+				ACLGrant: ACLGrant{Type: refs[i].Type, ID: refs[i].ID}, Reason: reason,
+			}}
+		}
 		switch {
 		case !ok:
-			return nil, &aclError{code: common.CodeArgumentError, message: "unknown principal " + tag}
+			return nil, rejected(common.CodeArgumentError, "unknown_principal", "unknown principal ")
 		case principal.Type == phase1.PrincipalUser && !principal.Active:
-			return nil, &aclError{code: common.CodeArgumentError, message: "disabled user " + tag}
+			return nil, rejected(common.CodeArgumentError, "disabled_user", "disabled user ")
 		case principal.Type == phase1.PrincipalGroup && !slices.Contains(current, tag) && !principals.SuperAdmin &&
 			(principal.OwnerDepartmentID == nil || !manages(principals, *principal.OwnerDepartmentID)):
-			return nil, &aclError{code: common.CodeForbidden, message: "granting to a group outside your admin scope needs a super admin: " + tag}
+			return nil, rejected(common.CodeForbidden, "group_out_of_scope", "granting to a group outside your admin scope needs a super admin: ")
 		}
 	}
 	sort.Strings(tags)
@@ -330,13 +355,14 @@ func validateDepartment(ctx context.Context, principals permission.Principals, d
 // the parent, so an editor never saves a stale preview after a dataset change.
 type aclSnapshot struct {
 	RequiredGroupID                                              *string `json:",omitempty"`
+	SourceGroupRequired                                          bool    `json:",omitempty"`
 	Name, Status, DatasetName                                    string
 	Kind, ID, DatasetID, Owner, Mode, Providers, ParentProviders string
 	Tags, ParentTags                                             []string
 }
 
 func (s aclSnapshot) revision() string {
-	// The snapshot contains only strings, optional strings and string slices.
+	// The snapshot contains only JSON-serializable fields.
 	encoded, err := json.Marshal(s)
 	if err != nil {
 		panic(err)
@@ -391,6 +417,18 @@ func readACL(ctx context.Context, tx *gorm.DB, kind, id string, lock bool) (aclS
 		if err := permission.RequireDocumentGroups(documents, p).Select("id").Take(&entity.Document{}).Error; err != nil {
 			return s, err
 		}
+		// After checking this manager's access, ask whether the dataset's own
+		// group would suffice. Do not reveal the other datasets or groups.
+		var datasetOnly permission.Principals
+		if s.RequiredGroupID != nil {
+			datasetOnly.Tags = []string{phase1.Tag(phase1.PrincipalGroup, *s.RequiredGroupID)}
+		}
+		var count int64
+		source := tx.Model(&entity.Document{}).Where("document.id = ?", id)
+		if err := permission.RequireDocumentGroups(source, datasetOnly).Count(&count).Error; err != nil {
+			return s, err
+		}
+		s.SourceGroupRequired = count == 0
 	}
 	if dataset.OwnerDepartmentID != nil {
 		s.Owner = *dataset.OwnerDepartmentID
@@ -431,6 +469,9 @@ func aclForEdit(ctx context.Context, kind, id string) (s aclSnapshot, err error)
 // become unavailable; return the committed IDs instead of reporting a failed save.
 func (s aclSnapshot) view(ctx context.Context) (*ACLView, error) {
 	tags := slices.Concat(s.Tags, s.ParentTags)
+	if s.RequiredGroupID != nil {
+		tags = append(tags, phase1.Tag(phase1.PrincipalGroup, *s.RequiredGroupID))
+	}
 	if s.Owner != "" {
 		tags = append(tags, phase1.Tag(phase1.PrincipalDepartment, s.Owner))
 	}
@@ -451,11 +492,20 @@ func (s aclSnapshot) view(ctx context.Context) (*ACLView, error) {
 	}
 	view := &ACLView{
 		Name: s.Name, Status: s.Status, Revision: s.revision(),
-		ResourceKind: s.Kind, ResourceID: s.ID, ACLMode: s.Mode,
+		DatasetGroupRequired: s.RequiredGroupID != nil,
+		SourceGroupRequired:  s.SourceGroupRequired,
+		ResourceKind:         s.Kind, ResourceID: s.ID, ACLMode: s.Mode,
 		Grants: labels[:len(s.Tags)], AllowedProviders: splitProviders(s.Providers), NamesUnavailable: unavailable,
 	}
 	if s.Owner != "" {
 		view.OwnerDepartment = &labels[len(labels)-1]
+	}
+	if s.RequiredGroupID != nil {
+		group := labels[len(s.Tags)+len(s.ParentTags)]
+		p, _ := permission.PrincipalsFromContext(ctx)
+		if group.Active && (p.SuperAdmin || (group.OwnerDepartmentID != nil && manages(p, *group.OwnerDepartmentID))) {
+			view.DatasetGroupName = group.Name
+		}
 	}
 	view.Effective = ACLPolicy{Grants: view.Grants, AllowedProviders: view.AllowedProviders}
 	if s.Kind == entity.GrantResourceDocument {
