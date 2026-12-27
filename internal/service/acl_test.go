@@ -495,11 +495,29 @@ func TestACLManagementRespectsRequiredGroup(t *testing.T) {
 	}
 }
 
-func TestACLGroupOutsideManagementScopeHidesName(t *testing.T) {
-	db := setupACL(t)
-	if err := db.Model(&entity.Knowledgebase{}).Where("id = ?", "ds-fin").Update("required_group_id", salesTeam).Error; err != nil {
+// RequiredGroupID is read-only in GORM. Seed the operator-managed column
+// directly in the test database and verify the value the service will read.
+func setACLRequiredGroup(t *testing.T, db *gorm.DB, datasetID, groupID string) {
+	t.Helper()
+	result := db.Exec("UPDATE knowledgebase SET required_group_id = ? WHERE id = ?", groupID, datasetID)
+	if result.Error != nil {
+		t.Fatal(result.Error)
+	}
+	if result.RowsAffected != 1 {
+		t.Fatalf("setting required group on %q affected %d rows, want 1", datasetID, result.RowsAffected)
+	}
+	var dataset entity.Knowledgebase
+	if err := db.Select("required_group_id").Take(&dataset, "id = ?", datasetID).Error; err != nil {
 		t.Fatal(err)
 	}
+	if dataset.RequiredGroupID == nil || *dataset.RequiredGroupID != groupID {
+		t.Fatalf("dataset %q did not retain the required group", datasetID)
+	}
+}
+
+func TestACLGroupOutsideManagementScopeHidesName(t *testing.T) {
+	db := setupACL(t)
+	setACLRequiredGroup(t, db, "ds-fin", salesTeam)
 	member := employeeCtx("fin-admin", permission.Principals{EmployeeID: "fa", ManagedDepartmentIDs: []string{deptFin}, Tags: []string{"g:" + salesTeam}})
 	view, _, err := NewACLService().GetDocumentACL(member, "doc-1")
 	if err != nil || !view.DatasetGroupRequired || view.DatasetGroupName != "" {
@@ -516,7 +534,7 @@ func TestDocumentACLReportsAdditionalSourceRestriction(t *testing.T) {
 		t.Fatalf("unlinked document %+v: %v", before, err)
 	}
 	for _, row := range []any{
-		&entity.Knowledgebase{ID: "other", TenantID: aclTenant, CreatedBy: "ops", UserID: "ops", Name: "other", EmbdID: "e", RequiredGroupID: strp(salesTeam)},
+		&entity.Knowledgebase{ID: "other", TenantID: aclTenant, CreatedBy: "ops", UserID: "ops", Name: "other", EmbdID: "e"},
 		&entity.Document{ID: "doc-2", KbID: "other", CreatedBy: "ops", ParserConfig: entity.JSONMap{}},
 		&entity.File2Document{ID: "link-1", FileID: strp("source"), DocumentID: strp("doc-1")},
 		&entity.File2Document{ID: "link-2", FileID: strp("source"), DocumentID: strp("doc-2")},
@@ -525,6 +543,7 @@ func TestDocumentACLReportsAdditionalSourceRestriction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	setACLRequiredGroup(t, db, "other", salesTeam)
 	view, _, err := svc.GetDocumentACL(member, "doc-1")
 	if err != nil || !view.SourceGroupRequired || view.DatasetGroupRequired || view.Revision == before.Revision {
 		t.Fatalf("linked document %+v: %v", view, err)
