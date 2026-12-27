@@ -16,6 +16,10 @@ export interface AccessPolicy {
   allowed_providers: ModelDestination[];
 }
 
+export interface GrantRefusal extends Pick<AccessSubject, 'id' | 'type'> {
+  reason: 'unknown_principal' | 'disabled_user' | 'group_out_of_scope';
+}
+
 export interface AccessView extends AccessPolicy {
   name: string;
   status: string;
@@ -27,6 +31,9 @@ export interface AccessView extends AccessPolicy {
   acl_mode?: AccessMode;
   owner_department?: AccessSubject;
   names_unavailable?: boolean;
+  readonly dataset_group_required?: boolean;
+  readonly dataset_group_name?: string;
+  readonly source_group_required?: boolean;
 }
 
 export interface AccessItem {

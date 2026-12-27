@@ -77,6 +77,7 @@ export function usePolicy(target: AccessTarget) {
   return useQuery({
     ...SessionQuery,
     queryKey: AccessKeys.policy(target),
+    networkMode: 'always',
     queryFn: ({ signal }) => getPolicy(target, signal),
   });
 }
@@ -86,6 +87,8 @@ export function useSavePolicy(target: AccessTarget) {
   return useMutation({
     gcTime: 0,
     mutationFn: (data: AccessUpdate) => savePolicy(target, data),
+    // An offline save must fail visibly, never queue a write for reconnect.
+    networkMode: 'always',
     retry: false,
     onSuccess: (saved: AccessView) => {
       message.success(t('saved'));

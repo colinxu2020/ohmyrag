@@ -53,6 +53,10 @@ func respondACL[T any](c *gin.Context, result T, code common.ErrorCode, err erro
 			common.RespondError(c, code, "grant management unavailable")
 			return
 		}
+		if refusal := service.RejectedGrant(err); refusal != nil {
+			common.RespondError(c, code, err.Error(), common.ResponseOptions{Detail: refusal})
+			return
+		}
 		common.RespondError(c, code, err.Error())
 		return
 	}

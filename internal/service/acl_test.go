@@ -18,6 +18,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
@@ -198,6 +199,29 @@ func TestDepartmentAdminManagesDatasetGrants(t *testing.T) {
 	}
 	if _, code, _ := acl.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{OwnerDepartmentID: strp(deptSales)}); code != common.CodeForbidden {
 		t.Errorf("moving the dataset out of the admin's scope: code %v", code)
+	}
+}
+
+func TestGrantRefusalIdentifiesOnlyTheSubmittedReader(t *testing.T) {
+	setupACL(t)
+	svc := NewACLService()
+	for _, test := range []struct {
+		grant  ACLGrant
+		reason string
+	}{
+		{ACLGrant{"group", salesTeam}, "group_out_of_scope"},
+		{ACLGrant{"user", nobody}, "unknown_principal"},
+		{ACLGrant{"user", userGone}, "disabled_user"},
+	} {
+		grants := []ACLGrant{{"user", userAlice}, {"user", userAlice}, test.grant}
+		_, _, err := svc.UpdateDatasetACL(finAdmin, "ds-fin", UpdateACLRequest{Grants: &grants})
+		refusal := RejectedGrant(err)
+		if refusal == nil || refusal.Reason != test.reason || refusal.ACLGrant != test.grant {
+			t.Fatalf("unexpected refusal for %v: %+v", test.grant, refusal)
+		}
+	}
+	if _, _, err := svc.GetDatasetACL(reader, "ds-fin"); err == nil || RejectedGrant(err) != nil {
+		t.Fatal("an inaccessible dataset is not a reader validation error")
 	}
 }
 
@@ -443,8 +467,93 @@ func TestACLManagementRespectsRequiredGroup(t *testing.T) {
 	if err != nil || len(page.Items) != 1 {
 		t.Fatalf("member picker %v %v", page, err)
 	}
-	if _, _, err = acl.GetDocumentACL(member, "doc-1"); err != nil {
+	ds, _, err := acl.GetDatasetACL(member, "ds-fin")
+	if err != nil {
 		t.Fatal(err)
+	}
+	doc, _, err := acl.GetDocumentACL(member, "doc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	override, _, err := acl.UpdateDocumentACL(member, "doc-1", UpdateACLRequest{
+		Revision: doc.Revision, ACLMode: strp("override"), Grants: &[]ACLGrant{{Type: "user", ID: userAlice}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range []*ACLView{ds, doc, override} {
+		body, err := json.Marshal(view)
+		if err != nil || !strings.Contains(string(body), `"dataset_group_required":true`) {
+			t.Fatalf("missing group prerequisite on %s: %v", view.ResourceID, err)
+		}
+		if view.DatasetGroupName != "财务小组" || strings.Contains(string(body), finGroup) {
+			t.Fatal("the prerequisite should show the managed name without exposing the group ID")
+		}
+	}
+	if _, _, err := acl.GetDocumentACL(superAdmin, "doc-1"); err == nil {
+		t.Fatal("a document override must not remove the dataset prerequisite")
+	}
+}
+
+// RequiredGroupID is read-only in GORM. Seed the operator-managed column
+// directly in the test database and verify the value the service will read.
+func setACLRequiredGroup(t *testing.T, db *gorm.DB, datasetID, groupID string) {
+	t.Helper()
+	result := db.Exec("UPDATE knowledgebase SET required_group_id = ? WHERE id = ?", groupID, datasetID)
+	if result.Error != nil {
+		t.Fatal(result.Error)
+	}
+	if result.RowsAffected != 1 {
+		t.Fatalf("setting required group on %q affected %d rows, want 1", datasetID, result.RowsAffected)
+	}
+	var dataset entity.Knowledgebase
+	if err := db.Select("required_group_id").Take(&dataset, "id = ?", datasetID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if dataset.RequiredGroupID == nil || *dataset.RequiredGroupID != groupID {
+		t.Fatalf("dataset %q did not retain the required group", datasetID)
+	}
+}
+
+func TestACLGroupOutsideManagementScopeHidesName(t *testing.T) {
+	db := setupACL(t)
+	setACLRequiredGroup(t, db, "ds-fin", salesTeam)
+	member := employeeCtx("fin-admin", permission.Principals{EmployeeID: "fa", ManagedDepartmentIDs: []string{deptFin}, Tags: []string{"g:" + salesTeam}})
+	view, _, err := NewACLService().GetDocumentACL(member, "doc-1")
+	if err != nil || !view.DatasetGroupRequired || view.DatasetGroupName != "" {
+		t.Fatalf("unexpected prerequisite %+v: %v", view, err)
+	}
+}
+
+func TestDocumentACLReportsAdditionalSourceRestriction(t *testing.T) {
+	db := setupACL(t)
+	member := employeeCtx("boss", permission.Principals{EmployeeID: "boss", SuperAdmin: true, Tags: []string{"g:" + salesTeam}})
+	svc := NewACLService()
+	before, _, err := svc.GetDocumentACL(member, "doc-1")
+	if err != nil || before.SourceGroupRequired {
+		t.Fatalf("unlinked document %+v: %v", before, err)
+	}
+	for _, row := range []any{
+		&entity.Knowledgebase{ID: "other", TenantID: aclTenant, CreatedBy: "ops", UserID: "ops", Name: "other", EmbdID: "e"},
+		&entity.Document{ID: "doc-2", KbID: "other", CreatedBy: "ops", ParserConfig: entity.JSONMap{}},
+		&entity.File2Document{ID: "link-1", FileID: strp("source"), DocumentID: strp("doc-1")},
+		&entity.File2Document{ID: "link-2", FileID: strp("source"), DocumentID: strp("doc-2")},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	setACLRequiredGroup(t, db, "other", salesTeam)
+	view, _, err := svc.GetDocumentACL(member, "doc-1")
+	if err != nil || !view.SourceGroupRequired || view.DatasetGroupRequired || view.Revision == before.Revision {
+		t.Fatalf("linked document %+v: %v", view, err)
+	}
+	body, err := json.Marshal(view)
+	if err != nil || strings.Contains(string(body), salesTeam) || strings.Contains(string(body), "销售小组") {
+		t.Fatal("a shared source must not disclose other groups")
+	}
+	if _, _, err := svc.GetDocumentACL(superAdmin, "doc-1"); err == nil {
+		t.Fatal("a non-member must not read the linked document's grants")
 	}
 }
 
@@ -459,6 +568,9 @@ func TestRequiredGroupChangeInvalidatesGrantEditors(t *testing.T) {
 	doc, _, err := svc.GetDocumentACL(admin, "doc-1")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if ds.DatasetGroupRequired || doc.DatasetGroupRequired {
+		t.Fatal("an unrestricted dataset must not show a membership requirement")
 	}
 	if err := db.Exec("UPDATE knowledgebase SET required_group_id=? WHERE id=?", finGroup, "ds-fin").Error; err != nil {
 		t.Fatal(err)

@@ -26,7 +26,19 @@ export default {
       denied:
         'Open this page from the company console with an administrator account.',
       conflict:
-        'Access changed while you were editing. Reload the latest settings before editing again.',
+        'Access changed while you were editing. Reload to compare the latest settings with your draft.',
+      saveUnknown:
+        'The save result is unknown. Reload to check the current settings. Your draft stays on this page.',
+      compareDraft:
+        'Previous draft for reference. Review the latest settings below and reapply only the changes you still want.',
+      matchesDraft:
+        'The current settings match your selection. You do not need to save again.',
+      outsideScope:
+        'You cannot add “{{name}}” from outside your scope. Remove this group or ask a super administrator.',
+      disabledReader: '“{{name}}” was disabled. Remove this reader to save.',
+      unknownReader:
+        '“{{name}}” could not be found. Remove this entry and check the directory.',
+      invalidDraft: 'Check the reader list and model settings before saving.',
       failed:
         'Access could not be confirmed. Reload and check the current settings.',
       reload: 'Reload',
@@ -40,9 +52,15 @@ export default {
       after: 'After saving',
       current: 'Current access',
       noReaders: 'No employee grants',
-      managersOnly: 'Managers only',
+      managersOnly: 'No grants for model use',
+      namedGroup:
+        'Readers and managers must also belong to “{{name}}”. File permissions cannot change this requirement.',
+      requiredGroup:
+        'Readers and managers must also belong to the required knowledge base group. File permissions cannot change this requirement.',
+      sourceGroup:
+        'This file shares a source with restricted content. Readers and managers must also meet the group requirements of that source.',
       managerNote:
-        'Managers retain read access within their scope. The same model restrictions apply.',
+        'Management rights alone do not let the assistant use a file. Managers also need a reader grant and an allowed model.',
       missing:
         'Remove inactive or missing entries. Edit inherited grants in the knowledge base defaults.',
       cancel: 'Discard changes',
